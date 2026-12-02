@@ -1,3 +1,5 @@
+> **🎮 KI-Garage:** In diesem Repo steckt ein Handyspiel, in dem du deine eigene KI baust: vom Chatbot über Funktionen und Server bis zu Abo-Preisen, die nur funktionieren, wenn die Leute dein Produkt mögen. Das Spiel liegt in [`public/ki-garage/`](public/ki-garage/) (nach dem Deploy unter `/ki-garage/index.html`). Anleitung und Entwickler-Infos: [`tools/ki-garage/README.md`](tools/ki-garage/README.md).
+
 # Netlify Developer Portfolio Starter (auto-annotated)
 
 ![Developer Portfolio](https://assets.stackbit.com/docs/personal-nextjs-starter-thumb.png)

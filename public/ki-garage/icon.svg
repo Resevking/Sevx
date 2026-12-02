@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>KI-Garage</title>
+  <rect width="512" height="512" rx="112" fill="#2F54FF"/>
+  <g fill="#ffffff" opacity="0.16">
+    <circle cx="64" cy="64" r="10"/><circle cx="128" cy="64" r="10"/><circle cx="192" cy="64" r="10"/><circle cx="256" cy="64" r="10"/><circle cx="320" cy="64" r="10"/><circle cx="384" cy="64" r="10"/><circle cx="448" cy="64" r="10"/>
+    <circle cx="64" cy="448" r="10"/><circle cx="128" cy="448" r="10"/><circle cx="192" cy="448" r="10"/><circle cx="256" cy="448" r="10"/><circle cx="320" cy="448" r="10"/><circle cx="384" cy="448" r="10"/><circle cx="448" cy="448" r="10"/>
+  </g>
+  <line x1="256" y1="92" x2="256" y2="138" stroke="#141826" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="256" cy="84" r="22" fill="#FFC23F" stroke="#141826" stroke-width="12"/>
+  <rect x="108" y="150" width="296" height="236" rx="44" fill="#141826" transform="translate(14 14)"/>
+  <rect x="108" y="150" width="296" height="236" rx="44" fill="#ffffff" stroke="#141826" stroke-width="16"/>
+  <rect x="146" y="196" width="220" height="118" rx="22" fill="#E2E8FF" stroke="#141826" stroke-width="12"/>
+  <rect x="190" y="230" width="38" height="46" rx="10" fill="#141826"/>
+  <rect x="284" y="230" width="38" height="46" rx="10" fill="#141826"/>
+  <path d="M206 342 q50 30 100 0" fill="none" stroke="#141826" stroke-width="16" stroke-linecap="round"/>
+  <rect x="86" y="236" width="22" height="70" rx="10" fill="#FFC23F" stroke="#141826" stroke-width="10"/>
+  <rect x="404" y="236" width="22" height="70" rx="10" fill="#FFC23F" stroke="#141826" stroke-width="10"/>
+</svg>
