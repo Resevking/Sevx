@@ -63,14 +63,14 @@ node tools/ki-garage/build.js standalone # eine einzige Offline-HTML-Datei
 node tools/ki-garage/build.js artifact   # Fragment für ein claude.ai-Artifact
 ```
 
-**Balancing-Stand** (`sim.js`, 7 Spieljahre, je 3 Seeds; 1 Spieltag = 2 Sekunden bei 1×):
+**Balancing-Stand** (`sim.js`, 7 Spieljahre; Ausgewogen und Wucherer je 15 Seeds, die anderen je 5; 1 Spieltag = 2 Sekunden bei 1×):
 
 | Spielertyp | Ergebnis |
 |---|---|
-| Ausgewogen | meist gutes Superhirn-Ende nach ~4,7–4,9 Jahren (~1 Stunde bei 1×), ~10 Mio. Nutzer |
-| Wucherer (dreifacher Preis) | pleite nach ~1,5 Jahren |
-| Geizhals (0,99 €) | pleite nach ~3–4 Jahren (Rechenkosten > Einnahmen) |
-| Server-Muffel | bleibt unter 1.000 Nutzern, Zufriedenheit 0 |
-| Nichtstuer | stagniert |
+| Ausgewogen | gutes Superhirn-Ende in 11 von 15 Läufen, meist nach ~4,8 Jahren (Spanne 3,2–5,7 Jahre, ~40–70 Minuten bei 1×); die anderen schaffen es in 7 Jahren nicht ganz (1,6–15 Mio. Nutzer) |
+| Wucherer (dreifacher Preis) | pleite in 15 von 15 Läufen, meist nach ~1,5 Jahren |
+| Geizhals (0,99 €) | pleite in 5 von 5 Läufen nach ~2–4 Jahren (Rechenkosten > Einnahmen) |
+| Server-Muffel | bleibt unter 1.500 Nutzern, Laune 0 |
+| Nichtstuer | stagniert bei ~500 Nutzern |
 
 Wenn du an den Zahlen drehst, lass danach `sim.js` laufen und schau, ob die Tabelle noch so aussieht.
