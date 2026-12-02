@@ -21,8 +21,8 @@
     reviewsMax: 40,
     chatMax: 80,
     feedbackPerDay: 8, // 👍/👎 pro Spieltag, die etwas bringen
-    feedbackData: 3, // Trainingsdaten pro Bewertung
-    feedbackQuality: 0.04, // Feinschliff (IQ) pro Bewertung, max. feedbackCap pro Modell
+    feedbackData: 1, // Trainingsdaten pro 👍/👎 im Chat (IQ gibt es nur im Swipe-Training, wo richtig/falsch zählt)
+    feedbackQuality: 0, // Feinschliff (IQ) pro Chat-Bewertung
     feedbackCap: 3,
     cardsMax: 12, // Swipe-Training: so viele Karten passen in den Stapel
     cardsPerDay: 1, // neue Karten pro Spieltag
@@ -397,6 +397,30 @@
       id: 'gesetz', icon: '📜', title: 'Neues KI-Gesetz', minDay: 500, once: true, weight: 1.5,
       text: 'Ab sofort müssen KI-Firmen Sicherheitsstandards nachweisen. Wer unter 40 Sicherheit liegt, zahlt monatlich Strafe.',
       choices: [{ label: 'Verstanden', effects: { flag: 'law' } }],
+    },
+    {
+      id: 'auftrag_baeckerei', icon: '🥐', title: 'Auftrag: Bäckerei Krümel', maxCash: 1500, minDay: 10, maxDay: 500, weight: 2.5, cooldown: 60,
+      text: 'Die Bäckerei an der Ecke braucht einen Bestell-Bot für Brötchen. Zahlt 600 €. {bot} wäre ein paar Tage beschäftigt.',
+      choices: [
+        { label: 'Annehmen (+600 €)', effects: { cash: 600, research: -2, news: 'Brötchen-Bot geliefert. Die Bäckerei ist glücklich.' } },
+        { label: 'Keine Zeit', effects: {} },
+      ],
+    },
+    {
+      id: 'auftrag_verein', icon: '⚽', title: 'Auftrag: FC Wadenbeißer', maxCash: 3000, minDay: 40, maxDay: 700, weight: 2, cooldown: 90,
+      text: 'Der Fußballverein will einen Bot, der den Spielplan erklärt. 1.500 € – aber der Vorstand ruft dauernd an.',
+      choices: [
+        { label: 'Annehmen (+1.500 €)', effects: { cash: 1500, research: -3, news: 'Der Spielplan-Bot läuft. Tor!' } },
+        { label: 'Ablehnen', effects: {} },
+      ],
+    },
+    {
+      id: 'auftrag_praxis', icon: '🦷', title: 'Auftrag: Zahnarztpraxis Dr. Bohr', maxCash: 8000, minDay: 80, minQ: 30, weight: 1.5, cooldown: 120,
+      text: 'Eine Zahnarztpraxis will einen Termin-Bot. 4.000 €, braucht aber einen halbwegs klugen Bot.',
+      choices: [
+        { label: 'Annehmen (+4.000 €)', effects: { cash: 4000, research: -4, news: 'Termin-Bot fertig. Niemand freut sich auf den Zahnarzt, aber immerhin pünktlich.' } },
+        { label: 'Ablehnen', effects: {} },
+      ],
     },
     {
       id: 'launch_plauderwerk', icon: '🦜', title: 'Plauderwerk 3 ist da!', minDay: 150, weight: 1.0, cooldown: 360,

@@ -181,7 +181,7 @@ Object.keys(STRATEGIES).forEach((name) => {
         // queueEvent ist intern: über eine Mini-Kopie der Ereignislogik auslösen
         const saved = D.EVENTS.slice();
         D.EVENTS.length = 0;
-        D.EVENTS.push(Object.assign({}, ev, { minDay: 0, maxDay: undefined, minUsers: 0, minSubs: 0, minQ: 0, minRating: 0, month: null, location: null, risk: null, dataSharing: false, maxSafety: undefined, weight: 1, once: false, cooldown: 0 }));
+        D.EVENTS.push(Object.assign({}, ev, { minDay: 0, maxDay: undefined, maxCash: undefined, minUsers: 0, minSubs: 0, minQ: 0, minRating: 0, month: null, location: null, risk: null, dataSharing: false, maxSafety: undefined, weight: 1, once: false, cooldown: 0 }));
         const oldChance = D.CONFIG.eventChancePerDay;
         D.CONFIG.eventChancePerDay = 1;
         st.lastEventDay = -999;

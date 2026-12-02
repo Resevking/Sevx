@@ -1020,6 +1020,7 @@
     if (ev.minUsers && d.users < ev.minUsers) return false;
     if (ev.minSubs && d.subs < ev.minSubs) return false;
     if (ev.minQ && d.quality < ev.minQ) return false;
+    if (ev.maxCash !== undefined && st.cash > ev.maxCash) return false;
     if (ev.minRating && (d.rating < ev.minRating || d.users < 50)) return false;
     if (ev.maxSafety !== undefined && d.safety > ev.maxSafety) return false;
     if (ev.dataSharing && !st.dataSharing) return false;
@@ -1760,7 +1761,19 @@
     if (!has(st, featId)) return no('Noch nicht erforscht.');
     if (featId === 'smalltalk' && !on) return no('Plaudern gehört immer dazu.');
     if (on) t.feats[featId] = true;
-    else delete t.feats[featId];
+    else if (t.feats[featId]) {
+      delete t.feats[featId];
+      // Verschlechterung für Bestandskunden: Wer zahlt und etwas weggenommen bekommt, ist sofort sauer.
+      let hit = 0;
+      SEG_IDS.forEach((s) => {
+        const n = st.seg[s].users[tierId];
+        if (n <= 0) return;
+        const drop = Math.min(15, 6 * (f.w[s] || 0));
+        st.seg[s].sat[tierId] = Math.max(0, st.seg[s].sat[tierId] - drop);
+        if (drop > 0) hit += n;
+      });
+      if (hit > 0 && tierId !== 'free') addNews(st, 'tier', '😤', f.name + ' aus ' + TIER[tierId].name + ' gestrichen. Die Abonnenten sind not amused.');
+    }
     return ok();
   };
 
@@ -1841,8 +1854,8 @@
     if (st.chat.feedbackToday >= C.feedbackPerDay) return ok('Danke! (Heute bringt Feedback nichts mehr.)');
     st.chat.feedbackToday++;
     st.data += C.feedbackData;
-    if (st.model.tune < C.feedbackCap) st.model.tune = Math.min(C.feedbackCap, st.model.tune + C.feedbackQuality);
-    return ok('+' + C.feedbackData + ' Daten · Feinschliff +' + U.fmtDec(C.feedbackQuality, 2) + ' IQ');
+    if (C.feedbackQuality > 0 && st.model.tune < C.feedbackCap) st.model.tune = Math.min(C.feedbackCap, st.model.tune + C.feedbackQuality);
+    return ok('+' + C.feedbackData + ' ' + U.plural(C.feedbackData, 'Datenpunkt', 'Datenpunkte') + (C.feedbackQuality > 0 ? ' · Feinschliff +' + U.fmtDec(C.feedbackQuality, 2) + ' IQ' : ''));
   };
   A.remember = function (st, key, value) {
     const mem = st.chat.memory;
