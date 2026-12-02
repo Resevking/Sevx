@@ -47,6 +47,14 @@ function makeCtx(o) {
   return { st, d: E.derive(st) };
 }
 
+/** Typografie & Wortwahl in jedem Bot-Text: „…“ geschlossen mit “, keine geraden Anführungszeichen,
+ *  kein „1,2 Mio..“ oder „….“, und die Kennzahl heißt „Laune“ (nie „Zufriedenheit“). */
+function textChecks(tx, label) {
+  check(label + ': „ und “ ausgeglichen', (tx.match(/„/g) || []).length === (tx.match(/“/g) || []).length, tx);
+  check(label + ': keine geraden Anführungszeichen', !/["”]/.test(tx), tx);
+  check(label + ': kein doppelter Punkt', !/[^.]\.\.(?!\.)/.test(tx) && !/…\./.test(tx), tx);
+  check(label + ': „Laune“ statt „Zufriedenheit“', !/Zufriedenheit/.test(tx), tx);
+}
 /** Alle Text-Felder einer Antwort einsammeln (für die Sauberkeits-Prüfung). */
 function strings(r) {
   const out = [r.text, r.intent];
@@ -63,6 +71,7 @@ function validate(r, label) {
   check(label + ': Intent gesetzt', typeof r.intent === 'string' && r.intent.length > 0, r);
   const bad = strings(r).filter((s) => typeof s !== 'string' || BAD.test(s));
   check(label + ': keine undefined/NaN/[object', bad.length === 0, { bad, r });
+  if (typeof r.text === 'string') textChecks(r.text, label);
   if (r.missing) check(label + ': missing ist echte Funktion', !!D.FEATURES.find((f) => f.id === r.missing), r.missing);
   if (r.feature) check(label + ': feature ist echte Funktion', !!D.FEATURES.find((f) => f.id === r.feature), r.feature);
   if (r.melody) check(label + ': Melodie gültig', r.melody.length >= 4 && r.melody.every((n) => isFinite(n[0]) && n[0] >= 0 && isFinite(n[1]) && n[1] > 0), r.melody);
@@ -447,6 +456,231 @@ LEVEL_Q.forEach((q, lvl) => {
       check('kein Schimpfwort im Echo: ' + inp, r && !/schei|arsch|idiot/i.test(r.text), r && r.text);
     }
   });
+}
+
+// ------------------------------------------------------------------ 13. Review-Fixes: Rechtschreibhilfe (seit/seid, das/dass, weis/weiß)
+{
+  const { spellFix } = B._internal;
+  const FIX = [
+    ['ihr seit toll', 'ihr seid toll'],
+    ['ich weis nicht ob ihr schon da seit', 'ich weiß nicht, ob ihr schon da seid'],
+    ['ich hoffe das du kommst', 'ich hoffe, dass du kommst'],
+    ['seit ihr da?', 'seid ihr da?'],
+    ['Wo seit ihr?', 'Wo seid ihr?'],
+    ['Hallo, seit ihr da?', 'Hallo, seid ihr da?'],
+    ['ich bin seid gestern krank', 'ich bin seit gestern krank'],
+    ['seid 3 Tagen regnet es', 'seit 3 Tagen regnet es'],
+    ['Seid wann bist du da?', 'Seit wann bist du da?'],
+    ['Ich bin seid einem halben Jahr hier.', 'Ich bin seit einem halben Jahr hier.'],
+    ['Ich spiele seid der 5. Klasse Fußball', 'Ich spiele seit der 5. Klasse Fußball'],
+    ['Ich bin schon seid langem fertig.', 'Ich bin schon seit langem fertig.'],
+    ['seid dem ich hier bin, ist alles gut', 'seitdem ich hier bin, ist alles gut'],
+    ['Ich glaube das es regnet.', 'Ich glaube, dass es regnet.'],
+    ['Ich weiß, das du das kannst.', 'Ich weiß, dass du das kannst.'],
+    ['Schade das du gehst!', 'Schade, dass du gehst!'],
+    ['Ich freue mich das du da bist', 'Ich freue mich, dass du da bist'],
+    ['Ich war krank, so das ich nicht kam.', 'Ich war krank, so dass ich nicht kam.'],
+    ['Dass ist toll!', 'Das ist toll!'],
+    ['Daß ist mir egal', 'Das ist mir egal'],
+    ['Weist du was?', 'Weißt du was?'],
+    ['Ich weis es nicht.', 'Ich weiß es nicht.'],
+    ['Ich komme nicht weil ich krank bin', 'Ich komme nicht, weil ich krank bin'],
+    ['heute abend spielen wir', 'heute Abend spielen wir'],
+    ['irgend wann klappt es', 'irgendwann klappt es'],
+    ['Ich weis nich vieleicht komm ich dan', 'Ich weiß nicht vielleicht komm ich dann'],
+  ];
+  FIX.forEach(([inp, want]) => {
+    const r = spellFix(inp);
+    check('Rechtschreibung: „' + inp + '“ → „' + want + '“', r.text === want && r.changes.length > 0, r);
+  });
+  // Richtiges bleibt richtig (keine falschen „Korrekturen“)
+  [
+    'Ihr seid toll', 'Seid ihr da?', 'Ich schreibe ihr seit Jahren Briefe.', 'Ich helfe ihr seit Montag.', 'Seit ihr hier wohnt, ist es schöner.', 'Seit ihr da seid ist es lustig',
+    'Ich hoffe, das ist okay.', 'Das Buch, das du liest, ist gut.', 'Ich sage das ihr morgen.', 'Ich finde das gut.', 'Ihr seid gestern gekommen.', 'Seid leise!', 'Seid heute pünktlich!',
+    'Wie so oft war er zu spät.', 'Du weist mich darauf hin.', 'Er weist den Weg.', 'Mach mir nichts weis!', 'Er tut so, als ob er schläft.', 'Ich weiß, dass du kommst.',
+    'Seit gestern bin ich krank.', 'Ich bin seit 3 Tagen hier.', 'Seit wann gibt es dich?', 'Was machst du damit?', 'Ohne das Buch geht es nicht.', 'Er kam, ohne dass ich es merkte.',
+    'Nicht nur weil es regnet', 'Ich mag es auch weil es lustig ist', 'Ich bin zu Hause.', 'Ich zeige das den Kindern.', 'Wie lange seid ihr schon online?',
+  ].forEach((ok) => check('Rechtschreibung lässt „' + ok + '“ in Ruhe', spellFix(ok).changes.length === 0, spellFix(ok)));
+  // Im Chat: auf jedem Level mit der Funktion, Satzzeichen bleiben erhalten
+  LEVEL_Q.forEach((q, lvl) => {
+    const ctx = makeCtx({ q, feats: ['rechtschreibung'] });
+    [['Korrigier: ihr seit toll', '„ihr seid toll“'], ['Korrigier: seit ihr da?', '„seid ihr da?“'], ['Korrigier: ich hoffe das du kommst', '„ich hoffe, dass du kommst“'], ['Ist vieleicht richtig geschrieben?', '„vielleicht“']].forEach(([inp, want]) => {
+      let got = null;
+      for (let k = 0; k < 12 && !got; k++) {
+        const r = reply(inp, ctx, 'Rechtschreibung L' + lvl);
+        if (r && r.intent === 'spell') got = r;
+      }
+      check('Rechtschreibung L' + lvl + ' „' + inp + '“ → ' + want, got && got.text.indexOf(want) >= 0 && !/keine Fehler/.test(got.text), got && got.text);
+    });
+  });
+  // „Psst“-Hinweis im normalen Chat: echte Patzer ja, Komma-Kleinkram nie
+  const pctx = makeCtx({ q: 60, feats: ['rechtschreibung'] });
+  let psst = 0;
+  let commaPsst = 0;
+  for (let k = 0; k < 60; k++) {
+    if (/Psst: „seit“ statt „seid“/.test(reply('Ich bin seid gestern hier', pctx, 'Psst').text)) psst++;
+    if (/Psst/.test(reply('Ich weiß nicht ob das klappt', pctx, 'Psst').text)) commaPsst++;
+  }
+  check('Psst-Hinweis erscheint für seid → seit', psst > 5, psst);
+  check('kein Psst-Hinweis nur wegen eines Kommas', commaPsst === 0, commaPsst);
+}
+
+// ------------------------------------------------------------------ 14. Review-Fixes: Falsche Antworten bleiben grammatisch (Fakten, Quiz, Karten)
+{
+  const { facts, factSentence, capQ, capBoast } = B._internal;
+  const ART = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|eines)$/i;
+  const NUM_ONE = /^(1|ein|eins|eine|einen|einer)$/i;
+  const BROKEN = [/der Mauspad/, /der Venus/, /der Donau/, /\b(zwei|sieben|\d+) Mond\b/, /\b1 Herzen/, /sehr großen Ringe/, /stehen einer/, /schafft so schnell/, /halbes Bits/];
+  const DOUBLE_ART = /\b(der|die|das|den|dem|des|ein|eine|einen|einem|einer) (der|die|das|den|dem|des|ein|eine|einen|einem|einer)\b/i;
+  let variants = 0;
+  facts.forEach((f) => {
+    const tplText = f[3];
+    const before = (tplText.split('{a}')[0].trim().split(' ').pop() || '').replace(/[^A-Za-zÄÖÜäöüß]/g, '');
+    if (tplText.indexOf('{a}') >= 0) check('Fakt „' + f[1] + '“: kein Artikel direkt vor {a}', !ART.test(before), tplText);
+    const nounAfter = /\{a\} [A-Za-zÄÖÜäöüß]/.test(tplText);
+    const all = [factSentence(f)].concat(f[4].split('|').map((w) => factSentence(f, w)));
+    f[4].split('|').forEach((w) => {
+      if (w[0] !== '=' && nounAfter) check('Fakt „' + f[1] + '“: „' + w + '“ passt zum Nomen danach (Mehrzahl)', !NUM_ONE.test(w.trim()), w);
+    });
+    all.forEach((s) => {
+      variants++;
+      check('Fakt-Satz vollständig: ' + s, s.indexOf('{a}') < 0 && /[.!?)]$/.test(s) && s.length > 8, s);
+      check('Fakt-Satz ohne doppelten Artikel: ' + s, !DOUBLE_ART.test(s), s);
+      check('Fakt-Satz ohne bekannte Grammatikfehler: ' + s, !BROKEN.some((re) => re.test(s)), s);
+      textChecks(s, 'Fakt-Satz');
+    });
+  });
+  check('alle falschen Varianten geprüft', variants > 250, variants);
+  // Quiz-Antworten: der ganze richtige Satz, nie „Richtig! der Gepard stimmt.“
+  LEVEL_Q.forEach((q, lvl) => {
+    PERS.forEach((pers) => {
+      const ctx = makeCtx({ q, pers });
+      facts.slice(0, 80).forEach((f, i) => {
+        if (i % 7 !== lvl) return;
+        E.act.chatMessage(ctx.st, 'bot', '❓ Quizfrage: ' + f[1]);
+        const ans = f[2].split('|')[0];
+        [ans, 'Lösung', 'Quatsch mit Soße'].forEach((inp) => {
+          const r = reply(inp, ctx, 'Quiz-Antwort L' + lvl);
+          if (r && r.intent === 'quizAnswer') check('Quiz-Antwort L' + lvl + ': kein kleiner Satzanfang nach „!“', !/! [a-zäöü]/.test(r.text), r.text);
+        });
+      });
+    });
+  });
+  // Swipe-Karten: Angeberei passt zur Frage (nicht „Picasso“ bei „Kannst du rechnen?“)
+  const byQ = {};
+  Object.keys(capQ).forEach((id) => (byQ[capQ[id]] = id));
+  const dumb = makeCtx({ q: 5 });
+  let capCards = 0;
+  for (let k = 0; k < 6000; k++) {
+    const c = B.makeCard(dumb);
+    textChecks(c.q + ' ' + c.a + ' ' + c.explain, 'Karte');
+    const id = byQ[c.q];
+    if (!id || c.correct || /^Nein/.test(c.a)) continue;
+    capCards++;
+    check('Karte „' + c.q + '“: Angeberei passt', c.a === capBoast[id] || c.a === 'Natürlich! Das kann ich im Schlaf.', c);
+  }
+  check('genug Fähigkeiten-Karten gesehen', capCards > 50, capCards);
+}
+
+// ------------------------------------------------------------------ 15. Review-Fixes: Der Bot versteht die Fragen des Spiels
+{
+  const ctx = makeCtx({ q: 90, feats: ALL.filter((f) => f !== 'superhirn'), days: 90, cash: 2e5 });
+  const KEY = [
+    ['Wie läuft meine Firma?', 'stats'], ['Wie läuft unsere Firma?', 'stats'], ['Wie läuft die Firma?', 'stats'], ['Wie läufts?', 'stats'], ['Wie stehen wir da?', 'stats'],
+    ['Wie geht es meiner Firma?', 'stats'], ['Wie viel verdiene ich?', 'stats'], ['Wie viele Kunden haben wir?', 'stats'], ['Wie viele Abonnenten habe ich?', 'stats'],
+    ['Wie geht es meinen Nutzern?', 'laune'], ['Wie geht es den Leuten?', 'laune'], ['Sind meine Nutzer zufrieden?', 'laune'], ['Wie ist die Laune?', 'laune'],
+    ['Wie ist die Stimmung?', 'laune'], ['Mögen mich die Leute?', 'laune'], ['Was stört die Leute?', 'laune'],
+    ['Was passiert mit meinen Daten?', 'privacy'], ['Was machst du mit meinen Daten?', 'privacy'], ['Was macht ihr mit unseren Daten?', 'privacy'], ['Sind meine Daten sicher?', 'privacy'],
+    ['Wer kann meine Nachrichten lesen?', 'privacy'], ['Verkaufst du meine Daten?', 'privacy'],
+    ['Was soll ich als Nächstes tun?', 'advice'], ['Was jetzt?', 'advice'], ['Was ist der nächste Schritt?', 'advice'], ['Soll ich einen Server kaufen?', 'advice'],
+    ['Welchen Preis soll ich nehmen?', 'advice'], ['Soll ich Werbung machen?', 'advice'], ['Lohnt sich Pro?', 'advice'], ['Soll ich umziehen?', 'advice'],
+    ['Was kostet Plus?', 'abo'], ['Welche Abos gibt es?', 'abo'], ['Ist Plus zu teuer?', 'abo'], ['Gibt es Pro?', 'abo'],
+    ['Brauche ich mehr Server?', 'server'], ['Wie viele Server habe ich?', 'server'], ['Wie ausgelastet bin ich?', 'server'],
+    ['Wie viele Daten haben wir?', 'training'], ['Haben wir genug Trainingsdaten?', 'training'],
+    ['Wie geht es dir?', 'howareyou'], ['Wie ist deine Laune?', 'howareyou'], ['Bist du zufrieden?', 'howareyou'], ['Hast du gute Laune?', 'howareyou'], ['Wie läuft es bei dir?', 'howareyou'],
+    ['Ich habe schlechte Laune', 'feel'], ['Ich bin zufrieden', 'feel'], ['Was gibt es Neues?', 'news'], ['Und, wie läuft es so?', 'stats'], ['Wie läuft es mit dem Training?', 'training'],
+  ];
+  KEY.forEach(([q, want]) => {
+    const id = B._internal.detect(q, ctx);
+    check('Frage „' + q + '“ → ' + want, id === want, id);
+    const r = reply(q, ctx, 'Spielfrage');
+    check('Frage „' + q + '“: keine Ausrede', r && r.intent === want && !/keine Funktion gebaut|keine Regel|weiß ich nicht/.test(r.text), r && r.text);
+  });
+  // Ohne oder mit kaputtem Spielstand: nie abstürzen
+  const broken = makeCtx({ q: 90, feats: ALL });
+  broken.st.tiers = null;
+  broken.st.servers = null;
+  broken.d = { quality: 90 };
+  [{}, null, { st: null }, broken].forEach((c, i) => KEY.forEach(([q]) => reply(q, c, 'Spielfrage ohne Spielstand #' + i)));
+  const laune = reply('Wie geht es meinen Nutzern?', ctx, 'Laune');
+  check('Laune-Antwort nennt die Laune wie im HUD', laune && laune.text.indexOf('Laune') >= 0 && laune.text.indexOf(U.fmtDec(ctx.d.sat, 0) + ' %') >= 0, laune);
+  const next = reply('Was soll ich als Nächstes tun?', ctx, 'Nächstes');
+  check('„Als Nächstes“ nennt auch das nächste Ziel', next && /nächstes Ziel/.test(next.text), next && next.text);
+  const srv = reply('Soll ich einen Server kaufen?', ctx, 'Thema Server');
+  check('Thema Server: Antwort zu Servern', srv && /Server/.test(srv.text.split('\n')[0]), srv && srv.text);
+  const prc = reply('Welchen Preis soll ich nehmen?', ctx, 'Thema Preis');
+  check('Thema Preis: Antwort zu Abo/Preis', prc && /Abo|kostet|Preis|wert/.test(prc.text.split('\n')[0]), prc && prc.text);
+  const ads = reply('Soll ich Werbung machen?', ctx, 'Thema Werbung');
+  check('Thema Werbung: Antwort zu Werbung', ads && /Werbung|kennen|läuft .* Tage|Server/.test(ads.text.split('\n')[0]), ads && ads.text);
+  const priv = reply('Was passiert mit meinen Daten?', ctx, 'Datenschutz');
+  check('Datenschutz erforscht: wird erwähnt', priv && priv.feature === 'datenschutz' && /Datenschutz-Modus/.test(priv.text), priv);
+  // Ohne Websuche: ehrlich betteln statt „keine Regel“
+  const noWeb = reply('Wie läuft meine Firma?', makeCtx({ q: 90, days: 30 }), 'Ohne Websuche');
+  check('Ohne Websuche: Firma-Frage → missing websuche', noWeb && noWeb.intent === 'stats' && noWeb.missing === 'websuche', noWeb);
+  // Kein Platz für Server: Umziehen nur vorschlagen, wenn es geht
+  const full = (cash, loc) => makeCtx({ q: 90, feats: ['agenten', 'berater'], cash, prep: (st) => {
+    st.location = loc || 'garage';
+    st.servers = loc === 'campus' ? { gpu: 300 } : { laptop: 1, gamingpc: 2 };
+  } });
+  const poorFull = reply('Kauf einen Server', full(500), 'Kein Platz, wenig Geld');
+  check('Kein Platz + zu wenig Geld: kein „zieh um“', poorFull && !poorFull.action && !/zieh um/i.test(poorFull.text) && /so viel haben wir noch nicht/.test(poorFull.text), poorFull && poorFull.text);
+  const richFull = reply('Kauf einen Server', full(50000), 'Kein Platz, genug Geld');
+  check('Kein Platz + genug Geld: „zieh um nach … Hinterhof-Büro“', richFull && /zieh um nach .*Hinterhof-Büro/.test(richFull.text), richFull && richFull.text);
+  const orbit = reply('Kauf einen Server', full(5e8, 'campus'), 'Kein Platz, Orbit');
+  check('Kein Platz am Campus: Orbit braucht erst einen Quanten-Kern', orbit && !/zieh um nach/i.test(orbit.text) && /Quanten-Kern/.test(orbit.text), orbit && orbit.text);
+}
+
+// ------------------------------------------------------------------ 16. Review-Fixes: Wortwahl & kleine Patzer (Laune, Gedächtnis, Tutor, Fähigkeiten, Punkte)
+{
+  const mctx = makeCtx({ q: 60, feats: ['gedaechtnis'] });
+  const m1 = reply('ich mag pferde', mctx, 'Gedächtnis klein');
+  check('Gedächtnis: „Du magst Pferde“ (groß nach „!“, Nomen groß)', m1 && /Du magst Pferde/.test(m1.text) && m1.memory && m1.memory[0].value === 'Pferde', m1);
+  const m2 = reply('Ich mag Pizza und Fußball', mctx, 'Gedächtnis zwei');
+  check('Gedächtnis: „Du magst Pizza und Fußball“', m2 && /Du magst Pizza und Fußball/.test(m2.text), m2 && m2.text);
+  const m3 = reply('ich mag schwimmen', mctx, 'Gedächtnis Verb');
+  check('Gedächtnis: Verben bleiben klein („schwimmen“)', m3 && /Du magst schwimmen/.test(m3.text), m3 && m3.text);
+  const rc = reply('Was weißt du über mich?', makeCtx({ q: 60, feats: ['gedaechtnis'], mem: { name: 'Mia', likes: ['pferde', 'Pizza'], facts: {} } }), 'Erinnern');
+  check('Erinnern: „…: Du heißt Mia; du magst Pferde und Pizza.“', rc && /: Du heißt Mia; du magst Pferde und Pizza\./.test(rc.text), rc && rc.text);
+  const tctx = makeCtx({ q: 60, feats: ['tutor'] });
+  for (let k = 0; k < 25; k++) {
+    const t = reply('Hilf mir bei den Hausaufgaben', tctx, 'Tutor-Liste');
+    check('Tutor-Liste: Artikel mitten im Satz klein', t && /zum Beispiel .+ oder .+\.$/.test(t.text) && !/zum Beispiel.*\b(Die|Der|Das) [A-ZÄÖÜ]/.test(t.text), t && t.text);
+  }
+  [2, 3].forEach((n) => {
+    const c = reply('Was kannst du?', makeCtx({ q: 60, feats: ALL.slice(0, n) }), 'Fähigkeiten');
+    check('Fähigkeiten-Liste endet sauber', c && !/…\.|\s\.$|\.\.$/.test(c.text) && /weitere\.$|\.$/.test(c.text), c && c.text);
+  });
+  // „Laune“ in Firmenzahlen, Wie-geht’s, Tipps und Gedicht; 👍/👎 macht nicht sofort klüger
+  const lctx = makeCtx({ q: 95, feats: ALL.filter((f) => f !== 'superhirn'), days: 120, cash: 3e5 });
+  check('Firmenzahlen sagen „Laune“', /❤️ Laune /.test(reply('Wie viele Nutzer haben wir?', lctx, 'Firmenzahlen').text));
+  for (let k = 0; k < 40; k++) {
+    const t = reply('Danke!', lctx, 'Danke L4').text + ' ' + reply('Wie wirst du schlauer?', lctx, 'Training').text;
+    check('👍/👎 wird nicht als „sofort klüger“ verkauft', !/👍 gibst, werd ich|davon werde ich wirklich klüger|Und durch dein 👍/.test(t), t);
+  }
+  // Doppelpunkt nach abgekürzten Zahlen: „512 Tsd. Stell …“, nicht „512 Tsd.. Stell …“
+  const sctx = makeCtx({ q: 90, feats: ['berater'], days: 30 });
+  sctx.d = Object.assign({}, sctx.d, { supportRatio: 0.5, supportCap: 512345, users: 6630000 });
+  const sup = B._internal.adviceTips(sctx).find((t) => t.key === 'support');
+  check('Support-Tipp ohne „Tsd..“', sup && /für 512 Tsd\. Stell/.test(sup.text) && !/\.\./.test(sup.text), sup);
+  check('fill: Wert mit Punkt + Satzpunkt → ein Punkt', B._internal.fill('{x}.', { x: '1,2 Mio.' }) === '1,2 Mio.' && B._internal.fill('{x}.', { x: '7' }) === '7.');
+  // Preis-Vorschlag des Agenten nennt die Laune (jetzt → danach)
+  const pctx = makeCtx({ q: 70, feats: ['agenten'], cash: 2e5, prep: (st) => {
+    st.tiers.plus.on = true;
+    st.seg.schueler.users.plus = 30;
+    st.seg.schueler.sat.plus = 72;
+  } });
+  const pv = reply('Setze Plus auf 9,99', pctx, 'Agent Preis');
+  check('Agent-Preisvorschau: „Laune … jetzt … danach“', pv && pv.action && /Laune deiner Abonnenten liegt jetzt bei \d+ % und pendelt sich danach bei etwa \d+ % ein/.test(pv.text), pv && pv.text);
 }
 
 // ------------------------------------------------------------------ Beispiele je Level

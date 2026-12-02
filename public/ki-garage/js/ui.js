@@ -65,6 +65,8 @@
     unread: false,
     bailoutHintDay: null,
     exportCode: '',
+    exportDay: 0,
+    importDraft: '', // eingefügter, noch nicht geladener Spielstand-Code
     setup: null,
     perkDraft: null,
   };
@@ -100,19 +102,31 @@
   const signedMoney = (v, neg) => (Math.abs(v) < 0.5 ? money(0) : (neg ? '−' : '+') + money(Math.abs(v)));
   const pct = (x, dd) => U.fmtPct(x, dd);
   const num = (v) => U.fmtNum(v);
-  /** Kompakt fürs HUD: 9.876 · 12,3k · 456k · 1,23 Mio · 4,5 Mrd */
+  /** Kompakt fürs HUD, mit denselben Abkürzungen wie U.fmtNum: 9.876 · 12,3 Tsd. · 456 Tsd. · 1,23 Mio. · 4,56 Mrd. */
   function compact(v, unit) {
+    v = U.safe(v);
+    const a = Math.abs(v);
+    const s = a < 10 && unit && a % 1 ? U.fmtDec(a, 1) : U.fmtNum(a);
+    return (v < 0 ? '−' : '') + s + (unit ? ' ' + unit : '');
+  }
+  const hudMoney = (v) => compact(v, '€');
+  /** Noch kürzer für die kleinen Zeilen im HUD (pro Tag): 57 Tsd. · 4,7 Mio. – gleiche Abkürzungen wie U.fmtNum. */
+  function short(v, unit) {
     v = U.safe(v);
     const a = Math.abs(v);
     let s;
     if (a < 10 && unit && a % 1) s = U.fmtDec(a, 1);
     else if (a < 10000) s = U.fmtInt(a);
-    else if (a < 1e6) s = U.fmtDec(a / 1e3, a < 1e5 ? 1 : 0) + 'k';
-    else if (a < 1e9) s = U.fmtDec(a / 1e6, a < 1e7 ? 2 : 1) + ' Mio';
-    else s = U.fmtDec(a / 1e9, 1) + ' Mrd';
+    else if (a < 1e6) s = U.fmtInt(Math.round(a / 1e3)) + ' Tsd.';
+    else if (a < 1e9) s = U.fmtDec(a / 1e6, 1) + ' Mio.';
+    else s = U.fmtDec(a / 1e9, 1) + ' Mrd.';
     return (v < 0 ? '−' : '') + s + (unit ? ' ' + unit : '');
   }
-  const hudMoney = (v) => compact(v, '€');
+  /** Immer mit einer Nachkommastelle (Sterne): 4,0 · 3,7 */
+  function dec1(v) {
+    const s = U.fmtDec(U.round(U.safe(+v, 0), 1), 1);
+    return s.indexOf(',') < 0 ? s + ',0' : s;
+  }
   /** Setzt Text und markiert lange Werte (CSS macht sie etwas kleiner). */
   function fitText(el, v, max) {
     if (el.textContent === v) return;
@@ -128,22 +142,37 @@
   function setText(el, v) {
     if (el && el.textContent !== v) el.textContent = v;
   }
-  function satBand(s) {
-    return s >= 70 ? 'good' : s >= 50 ? 'ok' : s >= 35 ? 'warn' : 'bad';
+  // Laune-Stufen: EINE Tabelle für Farben (HUD, Herzen, Gesichter), Wörter und Emojis.
+  // Die Grenze 70 ist die aus dem Spiel: ab 70 % kündigt kaum jemand (grün), darunter wird es teuer.
+  const SAT_LEVELS = [
+    { min: 80, k: 'good', word: 'begeistert', emoji: '😍' },
+    { min: 70, k: 'ok', word: 'zufrieden', emoji: '🙂' },
+    { min: 50, k: 'meh', word: 'geht so', emoji: '😐' },
+    { min: 35, k: 'warn', word: 'genervt', emoji: '🙁' },
+    { min: -Infinity, k: 'bad', word: 'sauer', emoji: '😠' },
+  ];
+  /** Stufe zur Laune (gerundet wie die Anzeige, damit „70 %“ nie „geht so“ heißt). */
+  function satLevel(s) {
+    const v = Math.round(U.safe(+s, 0));
+    for (let i = 0; i < SAT_LEVELS.length; i++) if (v >= SAT_LEVELS[i].min) return SAT_LEVELS[i];
+    return SAT_LEVELS[SAT_LEVELS.length - 1];
   }
-  function satEmoji(s) {
-    return s >= 80 ? '😍' : s >= 65 ? '🙂' : s >= 50 ? '😐' : s >= 35 ? '🙁' : '😠';
-  }
-  function satWord(s) {
-    return s >= 80 ? 'begeistert' : s >= 65 ? 'zufrieden' : s >= 50 ? 'geht so' : s >= 35 ? 'genervt' : 'sauer';
-  }
+  const satBand = (s) => satLevel(s).k;
+  const satEmoji = (s) => satLevel(s).emoji;
+  const satWord = (s) => satLevel(s).word;
   function starsTxt(n) {
-    const k = U.clamp(Math.round(n), 0, 5);
+    const k = U.clamp(Math.round(U.safe(+n, 0)), 0, 5);
     return '★★★★★'.slice(0, k) + '☆☆☆☆☆'.slice(0, 5 - k);
   }
+  /** Ein Eintrag aus einer Liste im Spielstand (Objekt, kein Müll). */
+  const isRec = (x) => !!x && typeof x === 'object';
+  /** Zahl aus dem Spielstand fürs HTML: alles, was keine endliche Zahl ist, wird 0. */
+  const int0 = (v) => Math.floor(U.safe(+v, 0));
+  /** Nachschlagen nur in eigenen Einträgen (kein "__proto__" & Co. aus Spielständen). */
+  const own = (map, k) => (map && Object.prototype.hasOwnProperty.call(map, k) ? map[k] : undefined);
   function ago(day) {
-    const n = st ? st.day - day : 0;
-    return n <= 0 ? 'heute' : n === 1 ? 'gestern' : 'vor ' + n + ' Tagen';
+    const n = st ? st.day - int0(day) : 0;
+    return n <= 0 ? 'heute' : n === 1 ? 'gestern' : 'vor ' + U.fmtInt(n) + ' Tagen';
   }
   function days(x) {
     if (!isFinite(x)) return 'nie';
@@ -328,44 +357,93 @@
   }
 
   // ------------------------------------------------------------------ Toasts
+  // Immer nur EINE Meldung, und zwar genau auf dem Ziel-Chip: So verdeckt sie nie Knöpfe im Tab.
+  // Antippen schließt sie. Ist ein Sheet offen, erscheint sie oben über dem abgedunkelten Rand.
+  // Wichtigkeit (prio): 3 = Fehler & Warnungen, 2 = Ziele, Erfolge, Freischaltungen, Meldungen mit Knopf,
+  // 1 = Rest (Monatsbericht, Bestätigungen). Wichtigere verdrängen unwichtigere; bei 2×/4× wartet von
+  // den unwichtigen nur die neueste, und Meldungen derselben Gruppe (group, z. B. Monatsbericht) fassen sich zusammen.
+  // user: true = Rückmeldung auf einen Tipp des Spielers (kommt sofort dran).
+  // ttl: so lange (ms) darf die Meldung höchstens warten, sonst fällt sie weg (kleine Bestätigungen).
   const toastQ = [];
   let toastLive = [];
   let toastBox = null;
+  const TOAST_Q_MAX = 6;
+  function toastPrio(o) {
+    if (typeof o.prio === 'number') return o.prio;
+    if (o.kind === 'bad' || o.kind === 'warn') return 3;
+    if (o.kind === 'quest' || o.kind === 'achievement' || o.kind === 'ai' || o.action) return 2;
+    return 1;
+  }
   function toast(o, kind) {
     if (typeof o === 'string') o = { title: o, kind: kind || 'info' };
     if (!o || !o.title) return;
+    o.prio = toastPrio(o);
+    if (o.ttl) o.dropAt = Date.now() + o.ttl;
     const same = (x) => x.title === o.title && (x.text || '') === (o.text || '');
-    if (toastQ.some(same) || toastLive.some((r) => same(r.o))) return;
-    toastQ.push(o);
-    if (toastQ.length > 6) {
-      const i = toastQ.findIndex((x) => !x.action && x.kind !== 'quest' && x.kind !== 'level');
-      toastQ.splice(i >= 0 ? i : 0, 1);
+    if (toastQ.some(same) || toastLive.some((r) => !r.closed && same(r.o))) return;
+    const passiveLow = (x) => x.prio <= 1 && !x.user;
+    for (let i = toastQ.length - 1; i >= 0; i--) {
+      const x = toastQ[i];
+      if ((o.group && x.group === o.group) || (passiveLow(o) && passiveLow(x) && st && st.speed > 1)) toastQ.splice(i, 1);
+    }
+    // nach Wichtigkeit einsortieren (gleich wichtige bleiben in ihrer Reihenfolge)
+    let at = toastQ.length;
+    while (at > 0 && toastQ[at - 1].prio < o.prio) at--;
+    toastQ.splice(at, 0, o);
+    while (toastQ.length > TOAST_Q_MAX) {
+      let drop = 0;
+      toastQ.forEach((x, i) => {
+        if (x.prio < toastQ[drop].prio) drop = i;
+      });
+      toastQ.splice(drop, 1);
+    }
+    // Wichtigeres (oder eine Rückmeldung auf einen Tipp) verdrängt die sichtbare Meldung
+    const cur = toastLive.find((r) => !r.closed);
+    if (cur && (o.prio > cur.o.prio || (o.user && passiveLow(cur.o)))) {
+      if (cur.o.prio >= 2 && !cur.o.requeued) {
+        cur.o.requeued = true; // kommt danach noch einmal (z. B. „Ziel geschafft“)
+        toastQ.splice(toastQ.indexOf(o) + 1, 0, cur.o);
+      }
+      cur.close(true);
     }
     pumpToasts();
   }
   function pumpToasts() {
     if (!toastBox) return;
-    while (toastLive.length < 2 && toastQ.length) showToast(toastQ.shift());
+    while (!toastLive.length && toastQ.length) {
+      const o = toastQ.shift();
+      if (!(o.dropAt && Date.now() > o.dropAt)) showToast(o);
+    }
+  }
+  function toastMs(o) {
+    if (o.ms) return o.requeued ? Math.min(o.ms, 3000) : o.ms;
+    let ms = o.action ? 5000 : o.text ? 3300 : 2200;
+    if (o.prio <= 2 && st && st.speed > 1) ms *= o.prio <= 1 ? 0.8 : 0.9; // bei 2×/4× etwas kürzer
+    return o.requeued ? Math.min(ms, 2600) : ms;
   }
   function showToast(o) {
     const t = document.createElement('div');
     t.className = 'toast toast-' + (o.kind || 'info');
     t.setAttribute('role', o.kind === 'bad' || o.kind === 'warn' ? 'alert' : 'status');
     t.innerHTML =
+      '<span class="toast-hit" aria-hidden="true"></span>' +
       (o.icon ? '<span class="toast-ico" aria-hidden="true">' + esc(o.icon) + '</span>' : '') +
       '<div class="toast-body"><b>' + esc(o.title) + '</b>' + (o.text ? '<span>' + esc(o.text) + '</span>' : '') + '</div>' +
       (o.action ? '<button class="btn btn-sm toast-act" type="button">' + esc(o.action.label) + '</button>' : '');
     const rec = { el: t, o, closed: false, timer: 0 };
-    const close = () => {
+    rec.close = (fast) => {
       if (rec.closed) return;
       rec.closed = true;
       clearTimeout(rec.timer);
       t.classList.add('out');
-      setTimeout(() => {
-        t.remove();
-        toastLive = toastLive.filter((x) => x !== rec);
-        pumpToasts();
-      }, 170);
+      setTimeout(
+        () => {
+          t.remove();
+          toastLive = toastLive.filter((x) => x !== rec);
+          pumpToasts();
+        },
+        fast ? 90 : 170
+      );
     };
     t.addEventListener('click', (ev) => {
       if (o.action && ev.target.closest('.toast-act')) {
@@ -375,9 +453,9 @@
           console.error(e);
         }
       }
-      close();
+      rec.close();
     });
-    rec.timer = setTimeout(close, o.ms || (o.action ? 6500 : o.text ? 3600 : 2600));
+    rec.timer = setTimeout(rec.close, toastMs(o));
     toastLive.push(rec);
     toastBox.appendChild(t);
   }
@@ -392,18 +470,26 @@
 
   // ------------------------------------------------------------------ Sheets (Bottom-Sheets)
   // o: {key, kind, title, icon, body (html|Node), foot, decision, prio, pause, cls, binds, onOpen(rec), update(rec), onClose()}
+  //    requeue: wird das Sheet von einem wichtigeren verdrängt, kommt es danach wieder (Zeugnis, Offline, Cloud-Frage)
+  //    lock: sperrt alles (nur über seinen eigenen Knopf zu schließen), alles andere wartet dahinter
   let sheetsEl = null;
   let sheetCur = null;
   const sheetQ = [];
   let sheetSeq = 0;
+  function queueSheet(o) {
+    if (!(o.key && sheetQ.some((q) => q.key === o.key))) sheetQ.push(o);
+    sheetQ.sort((a, b) => b.prio - a.prio); // stabil: gleiche Priorität bleibt in der Reihenfolge
+  }
   function openSheet(o) {
     o.prio = o.prio || (o.decision ? 2 : 1);
     if (sheetCur) {
-      if (o.key && sheetCur.o.key === o.key) return sheetCur;
-      if (!sheetCur.o.decision && o.prio >= sheetCur.o.prio) closeSheet(true, true);
-      else {
-        if (!(o.key && sheetQ.some((q) => q.key === o.key))) sheetQ.push(o);
-        sheetQ.sort((a, b) => b.prio - a.prio);
+      const cur = sheetCur.o;
+      if (o.key && cur.key === o.key) return sheetCur;
+      if (!cur.lock && (o.lock || (!cur.decision && o.prio >= cur.prio))) {
+        if (cur.requeue) queueSheet(cur);
+        closeSheet(true, true);
+      } else {
+        queueSheet(o);
         return null;
       }
     }
@@ -431,6 +517,7 @@
     }
     sheetCur = rec;
     sheetsEl.appendChild(wrap);
+    placeToasts();
     if (!o.decision) {
       wrap.querySelector('.sheet-backdrop').addEventListener('click', () => {
         if (sheetCur === rec) closeSheet();
@@ -462,6 +549,7 @@
     const rec = sheetCur;
     if (!rec) return;
     sheetCur = null;
+    placeToasts();
     const done = () => rec.wrap.remove();
     if (instant || P.reducedMotion()) done();
     else {
@@ -488,8 +576,10 @@
       }, instant ? 0 : 140);
     }
   }
-  function closeAllSheets() {
+  /** Schließt alle Sheets. Die Sperre „Spiel läuft woanders“ bleibt stehen (außer all = true). */
+  function closeAllSheets(all) {
     sheetQ.length = 0;
+    if (!all && sheetCur && sheetCur.o.lock) return;
     while (sheetCur) closeSheet(true, true);
     if (sheetsEl) sheetsEl.textContent = '';
   }
@@ -673,12 +763,48 @@
       ? '<g class="av-think"><rect x="80" y="1" width="36" height="17" rx="8.5" fill="#fff" stroke="' + OUT + '" stroke-width="2"/>' +
         '<circle class="d1" cx="90" cy="9.5" r="2.4" fill="' + OUT + '"/><circle class="d2" cx="98" cy="9.5" r="2.4" fill="' + OUT + '"/><circle class="d3" cx="106" cy="9.5" r="2.4" fill="' + OUT + '"/></g>'
       : '';
+    // Das sanfte Wippen läuft auf der HTML-Hülle (.av-wrap): reine transform-Animation,
+    // die der Browser ohne Layout-Arbeit abspielt. Blinzeln: kurze Klasse per Timer (s. blinkAvatars).
     return (
+      '<span class="av-wrap">' +
       '<svg class="avatar ' + (o.cls || '') + '" viewBox="0 0 120 120" role="img" aria-label="' + esc(o.label || 'Dein Bot') + '">' +
       (defs ? '<defs>' + defs + '</defs>' : '') +
       '<g class="av-bob">' + back + body + face + front + '</g>' + sweat + think +
-      '</svg>'
+      '</svg></span>'
     );
+  }
+  // Avatare außerhalb des sichtbaren Bereichs halten ihre Animationen an (Klasse .av-off am Behälter).
+  let avIO = null;
+  function watchAvatar(el) {
+    if (el._avw) return;
+    el._avw = true;
+    if (!avIO) {
+      if (typeof window.IntersectionObserver !== 'function') return;
+      avIO = new window.IntersectionObserver((list) =>
+        list.forEach((e) => {
+          if (!e.target.isConnected) avIO.unobserve(e.target);
+          else e.target.classList.toggle('av-off', !e.isIntersecting);
+        })
+      );
+    }
+    avIO.observe(el);
+  }
+  /** Spiel pausiert oder Seite versteckt: Avatar-Animationen im Spielbereich anhalten. */
+  function updateAvatarMotion() {
+    if (!shellEl) return;
+    const still = document.hidden || UI.isPaused();
+    if (shellEl.classList.contains('av-still') !== still) shellEl.classList.toggle('av-still', still);
+  }
+  let blinkT = 0;
+  function blinkAvatars() {
+    clearTimeout(blinkT);
+    blinkT = setTimeout(blinkAvatars, 3600 + Math.random() * 3200);
+    if (document.hidden || P.reducedMotion()) return;
+    $$('.av-wrap').forEach((w) => {
+      if (w.closest('.av-still, .av-off, [hidden]') || !w.offsetParent) return;
+      w.classList.add('blink');
+      setTimeout(() => w.classList.remove('blink'), 320);
+    });
   }
   function botAvatar(cls) {
     const dd = d || E.derive(st);
@@ -699,6 +825,7 @@
   /** Bindung für einen Avatar-Container: rendert nur neu, wenn sich Form/Laune ändert. */
   function avatarBind(cls) {
     return (el) => {
+      watchAvatar(el);
       const k = avatarKey();
       if (el._k === k) return;
       el._k = k;
@@ -726,15 +853,16 @@
     if (!r.ok) {
       sfx('error');
       buzz(25);
-      if (r.msg) toast({ title: r.msg, kind: 'bad' });
+      if (r.msg) toast({ title: r.msg, kind: 'bad', user: true });
     }
     afterAction();
     return r;
   }
+  /** Kleine Bestätigung nach einem Tipp: kommt sofort oder gar nicht (wartet höchstens 1,2 s). */
   function okFx(msg, sound) {
     sfx(sound || 'buy');
     buzz(12);
-    if (msg) toast({ title: msg, kind: 'good' });
+    if (msg) toast({ title: msg, kind: 'good', user: true, ttl: 1200 });
   }
   function afterAction(notes) {
     if (!st) return;
@@ -752,7 +880,9 @@
   function onClick(ev) {
     const b = ev.target.closest && ev.target.closest('[data-act]');
     if (!b || b.disabled) return;
-    if (b.dataset.confirm && !b.classList.contains('armed')) {
+    // Nicht erst „Sicher?“ fragen, wenn es ohnehin nicht geht (Geld fehlt, Bedingung fehlt): gleich den Grund zeigen.
+    const cannot = b.dataset.state === 'no' || b.dataset.state === 'poor';
+    if (b.dataset.confirm && !b.classList.contains('armed') && !cannot) {
       ev.preventDefault();
       arm(b);
       return;
@@ -886,27 +1016,43 @@
     );
   }
 
+  /** Meldungen liegen genau auf dem Ziel-Chip; ist ein Sheet offen, oben über dem abgedunkelten Rand. */
   function placeToasts() {
     if (!toastBox || !questEl || !shellEl || shellEl.hidden) return;
-    const top = questEl.offsetTop + questEl.offsetHeight + 8;
-    toastBox.style.top = top + 'px';
+    const over = !!sheetCur;
+    toastBox.classList.toggle('over-sheet', over);
+    const top = over ? 8 : questEl.offsetTop;
+    const h = questEl.offsetHeight;
+    if (toastBox._top !== top) {
+      toastBox._top = top;
+      toastBox.style.top = top + 'px';
+    }
+    if (h && toastBox._qh !== h) {
+      toastBox._qh = h;
+      toastBox.style.setProperty('--qh', h + 'px');
+    }
   }
 
   const hudBinds = {
     cash: (el) => fitText(el, hudMoney(st.cash), 8),
     cashS: () => (st.cash < 0 ? 'bad' : 'ok'),
-    cashd: () => (d.profitMonthly >= 0 ? '+' : '') + hudMoney(d.profitMonthly / 30) + '/Tag',
+    // ohne „€“: Die Münze davor ist die Einheit (so passt es auch bei 360 px). Kleine Beträge mit Komma: −0,3/Tag
+    cashd: () => {
+      const v = U.safe(d.profitMonthly / 30, 0);
+      const a = Math.abs(v);
+      return (v >= 0 || a < 0.05 ? '+' : '−') + (a < 10 ? U.fmtDec(a, a < 0.05 ? 0 : 1) : short(a)) + '/Tag';
+    },
     cashdS: () => (d.profitMonthly >= 0 ? 'good' : 'bad'),
     users: (el) => fitText(el, compact(d.users), 7),
     usersd: () => {
       const h = st.history;
       if (h.length < 2) return 'Nutzer';
       const dv = h[h.length - 1].u - h[h.length - 2].u;
-      return (dv >= 0 ? '+' : '') + compact(dv) + '/Tag';
+      return (dv >= 0 ? '+' : '') + short(dv) + '/Tag';
     },
     sat: () => Math.round(d.sat) + ' %',
     satS: () => satBand(d.sat),
-    stars: () => U.fmtDec(d.rating, 1),
+    stars: () => dec1(d.rating),
     starsHide: () => !d.ratingVisible,
     day: () => (ui.paused ? 'Pause · ' : '') + 'Tag ' + (st.day + 1),
     date: () => (st.pending.length ? 'Entscheidung wartet' : U.fmtDateShort(st.day)),
@@ -932,7 +1078,7 @@
       const c = q.check || {};
       if (p.goal <= 1) txt = Math.round(frac * 100) + ' %';
       else if (c.mrr !== undefined || c.valuation !== undefined) txt = U.fmtNum(Math.min(p.cur, p.goal)) + '/' + U.fmtNum(p.goal);
-      else if (c.rating !== undefined && p.goal === c.rating) txt = U.fmtDec(p.cur, 1) + '/' + U.fmtDec(p.goal, 1);
+      else if (c.rating !== undefined && p.goal === c.rating) txt = dec1(p.cur) + '/' + dec1(p.goal);
       else txt = U.fmtNum(Math.min(p.cur, p.goal)) + '/' + U.fmtNum(p.goal);
     }
     qiCache = { day: st.day, t: ui.refreshN, frac, txt };
@@ -959,7 +1105,9 @@
     questBinder = new Binder().scan(questEl, questBinds);
     if (window.ResizeObserver) {
       try {
-        new ResizeObserver(placeToasts).observe(hudEl);
+        const ro = new ResizeObserver(placeToasts);
+        ro.observe(hudEl);
+        ro.observe(questEl);
       } catch (e) {
         /* egal */
       }
@@ -974,6 +1122,59 @@
     if (ui.dragging && el.contains(ui.dragging)) return true;
     return false;
   }
+  // ---- Bildschirm-Anker: Was der Spieler gerade ansieht, bleibt an derselben Stelle, auch wenn sich
+  // darüber etwas ändert (neue Herzen, eine neue Funktion in jeder Abo-Karte, Neuaufbau des Tabs).
+  // Kandidaten tragen data-anchor="<fester Schlüssel>"; data-anchor-prio="2" (Preis-Regler) geht vor.
+  // Die zuletzt angetippte Stelle gewinnt, solange sie zu sehen ist.
+  let lastTouch = { key: null, t: 0 };
+  function noteTouch(ev) {
+    const t = ev.target;
+    if (!t || !t.closest || !t.closest('#main')) return;
+    const a = t.closest('[data-anchor]');
+    lastTouch = { key: a ? a.dataset.anchor : null, t: Date.now() };
+  }
+  function anchorEl(id, key) {
+    const p = panels[id];
+    if (!p || !key) return null;
+    const list = p.querySelectorAll('[data-anchor]');
+    for (let i = 0; i < list.length; i++) if (list[i].dataset.anchor === key) return list[i];
+    return null;
+  }
+  function pickAnchor(id) {
+    if (!mainEl || ui.tab !== id || (id === 'bot' && ui.sub.bot === 'chat')) return null;
+    const p = panels[id];
+    if (!p || p.hidden) return null;
+    const mr = mainEl.getBoundingClientRect();
+    const seen = (r) => r.bottom > mr.top + 4 && r.top < mr.bottom - 4;
+    const rec = (el, r) => ({ key: el.dataset.anchor, top: r.top, state: el.getAttribute('data-state') });
+    if (lastTouch.key && Date.now() - lastTouch.t < 30000) {
+      const el = anchorEl(id, lastTouch.key);
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (seen(r)) return rec(el, r);
+      }
+    }
+    const list = p.querySelectorAll('[data-anchor]');
+    let first = null;
+    for (let i = 0; i < list.length; i++) {
+      const el = list[i];
+      const r = el.getBoundingClientRect();
+      if (r.top >= mr.bottom) break;
+      if (!seen(r)) continue;
+      if (el.dataset.anchorPrio === '2') return rec(el, r);
+      if (!first || (first.top < mr.top && r.top >= mr.top)) first = rec(el, r);
+    }
+    return first;
+  }
+  function keepAnchor(id, a) {
+    if (!a || ui.tab !== id) return;
+    const el = anchorEl(id, a.key);
+    // Hat das Element seinen Zustand gewechselt (z. B. Funktion fertig → rutscht in eine andere Gruppe),
+    // oder ist es sehr weit weggerutscht, ist es nicht mehr „das, was man gerade ansieht“: dann nichts tun.
+    if (!el || el.getAttribute('data-state') !== a.state) return;
+    const dy = el.getBoundingClientRect().top - a.top;
+    if (Math.abs(dy) >= 1 && Math.abs(dy) < mainEl.clientHeight * 0.75) mainEl.scrollTop += dy;
+  }
   function ensureTab(id, force) {
     const T = TABS[id];
     if (!T || !st) return false;
@@ -987,6 +1188,7 @@
     if (!force && T.built && sig === T.lastSig) return false;
     if (T.built && !force && busy(panels[id])) return false;
     const keep = ui.tab === id ? mainEl.scrollTop : null;
+    const anc = panels[id].firstElementChild ? pickAnchor(id) : null;
     T.lastSig = sig;
     const b = new Binder();
     try {
@@ -999,6 +1201,7 @@
     T.built = true;
     if (keep != null) mainEl.scrollTop = keep;
     if (T.binder) T.binder.run();
+    keepAnchor(id, anc);
     return true;
   }
   function rebuild(id) {
@@ -1018,6 +1221,7 @@
     }
     const same = ui.tab === id;
     if (!same) ui.scroll[ui.tab] = mainEl.scrollTop;
+    d = E.derive(st); // frische Werte für die Signatur des neuen Tabs
     ui.tab = id;
     uiFlags().seen[id] = 1;
     if (id === 'bot' && opts.sub) ui.sub.bot = opts.sub;
@@ -1039,10 +1243,20 @@
   function updateChatMode() {
     if (mainEl) mainEl.classList.toggle('chat-mode', ui.tab === 'bot' && ui.sub.bot === 'chat');
   }
+  /** Gesperrter Tab: die echte Bedingung nennen (E.tabLockReason), nicht einfach das aktuelle Ziel. */
   function lockedTabToast(id) {
-    const q = D.QUESTS[st.quest];
+    let why = null;
+    try {
+      if (typeof E.tabLockReason === 'function') why = E.tabLockReason(st, id, d || E.derive(st));
+    } catch (e) {
+      console.error(e);
+    }
+    if (!why) {
+      const q = D.QUESTS[st.quest];
+      why = q ? 'Schaff erst dein Ziel: „' + q.title + '“.' : 'Kommt bald!';
+    }
     sfx('error');
-    toast({ icon: '🔒', title: TAB_LABEL[id] + ' ist noch zu', text: q ? 'Schaff erst dein Ziel: ' + q.title + '.' : 'Kommt bald!', kind: 'info' });
+    toast({ icon: '🔒', title: TAB_LABEL[id] + ' ist noch zu', text: why, kind: 'info', user: true });
   }
   ACT.tab = (b) => switchTab(b.dataset.tab);
 
@@ -1096,6 +1310,7 @@
     questBinder.run();
     updateSpeed();
     updateNav();
+    const anc = pickAnchor(ui.tab); // was gerade im Bild ist, bleibt nach dem Nachziehen an seiner Stelle
     ensureTab(ui.tab, false);
     const T = TABS[ui.tab];
     if (T && T.binder) T.binder.run();
@@ -1106,6 +1321,7 @@
         console.error(e);
       }
     }
+    keepAnchor(ui.tab, anc);
     if (sheetCur) {
       if (sheetCur.binder) sheetCur.binder.run();
       if (sheetCur.o.update) {
@@ -1118,6 +1334,7 @@
     }
     checkPending();
     checkHints();
+    updateAvatarMotion();
   };
   /** Jeder Frame: nur der Tagesbalken (billig). */
   UI.frame = function () {
@@ -1130,6 +1347,7 @@
     }
   };
   function checkHints() {
+    if (sheetCur && sheetCur.o.lock) return;
     if (E.canBailout(st) && (ui.bailoutHintDay == null || st.day - ui.bailoutHintDay > 25)) {
       ui.bailoutHintDay = st.day;
       toast({ icon: '👩‍🔧', title: 'Konto im Minus', text: 'Tante Tera könnte dir einmal aushelfen.', kind: 'warn', action: { label: 'Anpumpen', fn: doBailout }, ms: 9000 });
@@ -1161,7 +1379,7 @@
     const body =
       '<p class="q-goal">' + esc(q.goal) + '</p>' +
       '<div class="q-prog"><div class="bar bar-money"><span data-w="qfrac"></span></div><b class="num" data-t="qprog"></b></div>' +
-      (q.tip ? '<div class="tera"><span class="tera-ico" aria-hidden="true">' + esc(D.MENTOR.icon) + '</span><p><b>' + esc(D.MENTOR.name) + ':</b> „' + esc(q.tip) + '"</p></div>' : '') +
+      (q.tip ? '<div class="tera"><span class="tera-ico" aria-hidden="true">' + esc(D.MENTOR.icon) + '</span><p><b>' + esc(D.MENTOR.name) + ':</b> „' + esc(q.tip) + '“</p></div>' : '') +
       (rew ? '<p class="q-rew">Belohnung: <b>' + esc(rew) + '</b></p>' : '') +
       '<button class="btn btn-primary btn-block" type="button" data-act="questGo">Zeig mir wo ' + ICON.chev + '</button>';
     openSheet({ key: 'quest', title: q.title, icon: '🎯', body, binds: questBinds });
@@ -1214,7 +1432,7 @@
     return sum;
   }
   const COMP_HINT = {
-    price: ['Zu teuer für das, was dein Bot kann.', 'Der Preis wirkt fair.'],
+    price: ['Der Preis liegt über ihrem Budget.', 'Der Preis passt in ihr Budget.'],
     quality: ['Dein Bot ist dümmer, als die Leute erwarten. Trainiere ein größeres Modell!', 'Dein Bot ist schlauer als erwartet.'],
     features: ['Es fehlen Funktionen, die andere Bots schon haben.', 'Viele nützliche Funktionen.'],
     speed: ['Die Server sind überlastet, Antworten dauern ewig.', 'Antworten kommen schnell.'],
@@ -1235,7 +1453,8 @@
       keys
         .map(
           (k) =>
-            '<li class="' + (neg ? 'neg' : 'pos') + '"><span class="comp-pts num">' + (neg ? '−' : '+') + Math.round(Math.abs(sum[k])) + '</span>' +
+            // auf ±60 begrenzt: Bei Totalausfall (Server offline) rechnet die Engine mit riesigen Werten
+            '<li class="' + (neg ? 'neg' : 'pos') + '"><span class="comp-pts num">' + (neg ? '−' : '+') + Math.min(60, Math.round(Math.abs(sum[k]))) + '</span>' +
             '<span><b>' + esc(COMP_LABEL[k] || k) + '</b><small>' + esc((COMP_HINT[k] || ['', ''])[neg ? 0 : 1]) + '</small></span></li>'
         )
         .join('') +
@@ -1316,7 +1535,7 @@
         const sum = aggComps();
         box.innerHTML =
           '<div class="xp-hero"><b class="xp-big num" data-t="xsat" data-s="xsatS"></b><span class="xp-sub" data-t="xsatw"></span></div>' +
-          '<p>So zufrieden sind deine Nutzer im Schnitt. <b>Ab 70 % kündigt kaum jemand.</b> Darunter steigt die Kündigungsrate steil an. Zufriedene erzählen es weiter, Sauere schreiben schlechte Bewertungen.</p>' +
+          '<p>So ist die Laune deiner Nutzer im Schnitt. <b>Ab 70 % kündigt kaum jemand.</b> Darunter steigt die Kündigungsrate steil an. Gut Gelaunte erzählen es weiter, Verärgerte schreiben schlechte Bewertungen.</p>' +
           (sum
             ? '<h3 class="h-sm">Was gerade nervt</h3>' + compListHTML(sum, true) + '<h3 class="h-sm">Was gut ankommt</h3>' + compListHTML(sum, false)
             : '<p class="muted">Noch keine Nutzer, noch keine Meinung.</p>');
@@ -1338,7 +1557,7 @@
         },
       });
     } else if (k === 'stars') {
-      const rv = st.reviews.slice(0, 3);
+      const rv = st.reviews.slice(0, 3).filter(isRec);
       openSheet({
         key: 'x-stars',
         title: 'Bewertungen',
@@ -1348,7 +1567,7 @@
           '<p>Die Sterne folgen der Laune, aber mit Verspätung: Die Laune von heute sind die Sterne von nächster Woche. Gute Sterne bringen mehr neue Nutzer.</p>' +
           '<div class="kv-list">' + kv('Wirkung auf Neukunden', '<span data-t="xrf"></span>') + '</div>' +
           (rv.length ? '<h3 class="h-sm">Neueste Bewertungen</h3><div class="reviews">' + rv.map(reviewHTML).join('') + '</div>' : ''),
-        binds: { xr: () => U.fmtDec(d.rating, 1), xrs: () => starsTxt(d.rating), xrf: () => '×' + U.fmtDec(d.ratingFactor, 2) },
+        binds: { xr: () => dec1(d.rating), xrs: () => starsTxt(d.rating), xrf: () => '×' + U.fmtDec(d.ratingFactor, 2) },
       });
     } else if (k === 'time') {
       openSheet({
@@ -1358,7 +1577,7 @@
         body:
           '<div class="xp-hero"><b class="xp-big" data-t="xday"></b><span class="xp-sub" data-t="xdate"></span></div>' +
           '<p>Ein Spieltag dauert ' + U.fmtDec(C.secondsPerDay, 0) + ' Sekunden (bei 1×). Mit 2× und 4× geht es schneller, mit ⏸ hältst du an.</p>' +
-          '<ul class="dots"><li>Jeden Monat gibt es einen <b>Monatsbericht</b>.</li><li>Jedes Jahr gibt es ein <b>Jahreszeugnis</b>.</li><li>Bei wichtigen <b>Entscheidungen</b> hält das Spiel automatisch an.</li><li>Ist das Spiel zu, laufen höchstens ' + C.offlineMaxDays + ' Tage weiter (1 Tag pro ' + C.offlineMinutesPerDay + ' Minuten).</li></ul>',
+          '<ul class="dots"><li>Jeden Monat gibt es einen <b>Monatsbericht</b>.</li><li>Jedes Jahr gibt es ein <b>Jahreszeugnis</b>.</li><li>Bei wichtigen <b>Entscheidungen</b> hält das Spiel automatisch an.</li><li>Ist das Spiel zu, laufen höchstens ' + C.offlineMaxDays + ' Tage weiter (1 Tag pro ' + C.offlineMinutesPerDay + ' Minuten). Hast du vorher auf ⏸ gedrückt, bleibt alles stehen.</li></ul>',
         binds: { xday: () => 'Tag ' + (st.day + 1), xdate: () => U.fmtDate(st.day) },
       });
     }
@@ -1468,7 +1687,7 @@
     if (v === 'chat') {
       ui.unread = false;
       scrollChat(true);
-    } else if (v === 'training') scrollToEl($('#swipe'), 64);
+    } else if (v === 'training') scrollToEl($('#swipe'), 6); // Zahlen, Karte, Knöpfe und Ergebnis passen ins Bild
     else mainEl.scrollTop = 0;
   };
   /** Scrollt den Inhaltsbereich so, dass el oben (mit Abstand) sichtbar ist. */
@@ -1493,11 +1712,11 @@
     const m = D.MODELS[st.model.idx];
     const p = PERS[st.bot.personality] || D.PERSONALITIES[0];
     return (
-      '<div class="card bot-head">' +
+      '<div class="card bot-head" data-anchor="bot-head">' +
       '<div class="bh-row"><div class="bh-av" data-x="av"></div>' +
       '<div class="bh-info">' +
       '<div class="bh-top"><h2 class="bh-name">' + esc(st.bot.name) + '</h2><span class="ver">v' + st.model.gen + '.0</span></div>' +
-      '<div class="bh-model">Modell „' + esc(m.name) + '" · ' + esc(m.params) + ' Parameter</div>' +
+      '<div class="bh-model">Modell „' + esc(m.name) + '“ · ' + esc(m.params) + ' Parameter</div>' +
       '<div class="iq"><div class="iq-top"><span>IQ <b class="num" data-t="iq"></b></span><span class="muted">Markt: <b class="num" data-t="exp"></b></span></div>' +
       '<div class="iq-bar" data-s="iqS"><span class="iq-fill" data-w="iqW"></span><span class="iq-mark" data-x="iqM"></span></div></div>' +
       '<div class="bh-chips"><span class="chip">' + p.icon + ' ' + esc(p.name) + '</span>' +
@@ -1540,8 +1759,52 @@
         return ti ? (isFinite(ti.daysLeft) ? 'noch ' + days(ti.daysLeft) : 'steht still') : '';
       },
       trainFrac: () => (d.trainingInfo ? (100 * d.trainingInfo.progress) / Math.max(1, d.trainingInfo.total) : 0),
+      // Rechenarbeit fertig, aber die Mindestdauer läuft noch: das sagen, statt einen 0-€-Knopf zu zeigen
+      trainNote: () => {
+        const ti = d.trainingInfo;
+        if (!ti) return '';
+        const rest = days(Math.max(1, U.safe(ti.minDaysLeft, 1)));
+        if (ti.computeDone) return 'Rechenleistung fertig ✓ – Feinschliff noch ' + rest;
+        if (!trainRentHelps(ti)) return 'Mieten macht es nicht schneller: Die Mindestdauer (noch ' + rest + ') ist ohnehin länger.';
+        return '';
+      },
+      trainNoteH: () => {
+        const ti = d.trainingInfo;
+        return !ti || (!ti.computeDone && trainRentHelps(ti));
+      },
       trainBuyLbl: () => 'Rechenzeit mieten · ' + money(E.trainComputeCost(st, 1)),
+      trainBuySub: () => {
+        const ti = d.trainingInfo;
+        if (!ti) return '';
+        const after = Math.max(1, Math.ceil(U.safe(ti.minDaysLeft, 1)));
+        if (after <= 1) return 'dann schon morgen fertig';
+        return 'dann fertig in ' + after + ' Tagen' + (isFinite(ti.daysLeft) ? ' statt ' + Math.ceil(ti.daysLeft) : '');
+      },
       trainBuyS: () => (st.cash >= E.trainComputeCost(st, 1) ? 'ok' : 'poor'),
+      trainBuyH: () => {
+        const ti = d.trainingInfo;
+        return !ti || ti.computeDone || E.trainComputeCost(st, 1) <= 0 || !trainRentHelps(ti);
+      },
+      shareLoad: (el) => {
+        if (!st.training) return;
+        const opts = trainOptions(st.training.idx);
+        $$('.share-chip', el).forEach((b) => {
+          const o = opts.find((x) => Math.abs(x.share - +b.dataset.v) < 0.001);
+          const sm = b.querySelector('small');
+          if (!o || !sm) return;
+          const z = shareZone(o);
+          setText(sm, z.lbl);
+          setAttr(sm, 'data-state', z.k);
+        });
+      },
+      shareWarn: (el) => {
+        if (!st.training) return;
+        const o = trainOptions(st.training.idx).find((x) => Math.abs(x.share - st.training.share) < 0.001);
+        const w = shareWarn(o);
+        setText(el, w.t);
+        const cls = 'small ' + (w.k === 'bad' ? 'warn-box bad' : w.k === 'warn' ? 'warn-box' : 'muted');
+        if (el.className !== cls) el.className = cls;
+      },
       dataDay: () => '+' + U.fmtDec(d.dataPerDay, 1) + ' pro Tag',
       dataNeedW: () => {
         const n = nextModel();
@@ -1553,7 +1816,7 @@
       },
       dataNeedT: () => {
         const n = nextModel();
-        return n ? num(st.data) + ' / ' + num(n.data) + ' für „' + n.name + '"' : 'Du hast das größte Modell.';
+        return n ? num(st.data) + ' / ' + num(n.data) + ' für „' + n.name + '“' : 'Du hast das größte Modell.';
       },
       shareGain: () => '+' + U.fmtDec(d.msgsPerDay * D.DATA_PER_MSG, 1) + ' Daten pro Tag',
       persCost: () => money(E.personalityCost(st)),
@@ -1615,7 +1878,7 @@
     }
     if (start >= log.length) return;
     const frag = document.createDocumentFragment();
-    for (let i = start; i < log.length; i++) frag.appendChild(renderMsg(log[i]));
+    for (let i = start; i < log.length; i++) if (isRec(log[i])) frag.appendChild(renderMsg(log[i]));
     chatLogEl.insertBefore(frag, chatLogEl.querySelector('.msg.typing, .msg.live'));
   }
   function rateBtns(m) {
@@ -1632,9 +1895,14 @@
     w._msg = m;
     const mi = typeof m.mi === 'number' ? m.mi : st.model.idx;
     let html = '<div class="bubble' + (isBot ? ' ' + (m.ai ? 'smart ai' : bubbleStyle(mi)) : '') + '">' + esc(m.text);
+    const still = P.reducedMotion();
     if (isBot) {
       if (m.art) html += '<pre class="art">' + esc(m.art) + '</pre>';
-      if (Array.isArray(m.frames) && m.frames.length) html += '<pre class="art frames" data-frames="1">' + esc(m.frames[0]) + '</pre>';
+      if (Array.isArray(m.frames) && m.frames.length) {
+        html += '<pre class="art frames" data-frames="1">' + esc(m.frames[0]) + '</pre>';
+        if (m.frames.length > 1)
+          html += '<button class="btn btn-sm frames-play" type="button" data-act="playFrames"' + (still ? '' : ' hidden') + '>' + ICON.play + ' Video abspielen</button>';
+      }
       if (m.code)
         html +=
           '<div class="code"><div class="code-h"><span>' + esc(m.lang || 'Code') + '</span><button class="btn btn-xs" type="button" data-act="copyCode">' + ICON.copy + ' Kopieren</button></div>' +
@@ -1656,11 +1924,17 @@
     w.innerHTML = html;
     if (Array.isArray(m.frames) && m.frames.length) {
       const f = w.querySelector('[data-frames]');
-      f._frames = m.frames;
+      f._frames = m.frames.map((x) => String(x == null ? '' : x));
       f._fi = 0;
+      f._loops = 0;
+      f._max = FRAME_LOOPS;
+      f._stop = still; // weniger Bewegung gewünscht: erstes Bild, Abspielen nur auf Tipp
     }
     return w;
   }
+  // Bot-"Videos": Bilder wechseln alle 450 ms, ein paar Durchläufe lang, dann bleibt das erste
+  // Bild stehen (Knopf zum nochmal Abspielen). Mit "weniger Bewegung" nur nach einem Tipp, einmal.
+  const FRAME_LOOPS = 3;
   let framesAt = 0;
   function animFrames() {
     const now = Date.now();
@@ -1668,11 +1942,29 @@
     framesAt = now;
     $$('[data-frames]', chatLogEl).forEach((el) => {
       const fr = el._frames;
-      if (!fr || fr.length < 2) return;
+      if (!fr || fr.length < 2 || el._stop) return;
       el._fi = ((el._fi || 0) + 1) % fr.length;
       el.textContent = fr[el._fi];
+      if (el._fi === 0 && ++el._loops >= el._max) stopFrames(el);
     });
   }
+  function stopFrames(el) {
+    el._stop = true;
+    el._fi = 0;
+    el.textContent = el._frames[0];
+    const b = el.parentNode && el.parentNode.querySelector('[data-act="playFrames"]');
+    if (b) b.hidden = false;
+  }
+  ACT.playFrames = (b) => {
+    const el = b.parentNode && b.parentNode.querySelector('[data-frames]');
+    if (!el || !el._frames || el._frames.length < 2) return;
+    el._stop = false;
+    el._loops = 0;
+    el._max = 1;
+    el._fi = 0;
+    b.hidden = true;
+    sfx('tap');
+  };
   function scrollChat(force) {
     if (!mainEl || ui.tab !== 'bot' || ui.sub.bot !== 'chat') return;
     const near = mainEl.scrollHeight - mainEl.scrollTop - mainEl.clientHeight < 180;
@@ -1778,10 +2070,12 @@
       return;
     }
     let live = null;
-    let acc = '';
-    const onText = (t) => {
-      if (gen !== ui.gen || typeof t !== 'string' || !chatLogEl) return;
-      acc = t.indexOf(acc) === 0 ? t : acc + t;
+    // Streaming: P.ai.chat liefert immer die ganze Antwort bis jetzt. Zur Sicherheit wird auch
+    // das Laufzeit-Format {text, delta} verstanden (text = ganze Antwort bis jetzt).
+    const onText = (u) => {
+      const t = typeof u === 'string' ? u : u && typeof u.text === 'string' ? u.text : '';
+      if (gen !== ui.gen || !t || !chatLogEl || !chatLogEl.isConnected) return;
+      if (live && live.parentNode !== chatLogEl) live = null; // Chat wurde inzwischen neu gebaut
       if (!live) {
         live = document.createElement('div');
         live.className = 'msg bot live';
@@ -1790,7 +2084,7 @@
         if (typing && ui.replies <= 1) typing.remove();
         chatLogEl.appendChild(live);
       }
-      live.firstChild.textContent = acc;
+      live.firstChild.textContent = t;
       scrollChat();
     };
     P.ai
@@ -1882,10 +2176,10 @@
     if (r.ok) {
       sfx(good ? 'coin' : 'tap');
       buzz(10);
-      toast({ title: (good ? '👍 ' : '👎 ') + (r.msg || 'Danke!'), kind: 'good' });
-    } else if (r.msg) toast({ title: r.msg, kind: 'info' });
+    }
+    // Rückmeldung klein direkt neben den Daumen statt als Meldung über dem Ziel-Chip
     const rate = w.querySelector('.rate');
-    if (rate) rate.innerHTML = rateBtns(m);
+    if (rate) rate.innerHTML = rateBtns(m) + (r.msg || r.ok ? '<span class="rate-note' + (r.ok ? '' : ' muted') + '" role="status">' + esc(r.msg || 'Danke!') + '</span>' : '');
     afterAction();
   };
   ACT.goFeat = (b) => {
@@ -1995,13 +2289,16 @@
   // ------------------------------------------------------------------ Swipe-Training
   function buildTraining(box) {
     box.innerHTML =
-      '<div class="card train-intro"><p><b>Du bist das Feedback deiner KI.</b> Stimmt die Antwort deines Bots, wisch nach rechts. Ist sie Quatsch, nach links. Richtig einschätzen = Trainingsdaten.</p>' +
-      '<div class="train-stats"><span>Karten <b class="num" data-t="cards"></b>/' + C.cardsMax + '</span><span>Serie <b class="num" data-t="streak"></b></span><span>Daten <b class="num" data-t="dataStock"></b></span></div></div>' +
-      '<div class="swipe" id="swipe"><div class="stack" id="stack"></div>' +
-      '<div class="swipe-res" id="swipe-res" aria-live="polite" hidden></div>' +
+      '<div class="card train-intro"><p><b>Du bist das Feedback deiner KI.</b> Stimmt die Antwort deines Bots, wisch nach rechts. Ist sie Quatsch, nach links. Richtig einschätzen = Trainingsdaten.</p></div>' +
+      // Reihenfolge: Zahlen → Karte → Knöpfe → Ergebnis. So bleiben „Quatsch“/„Passt“ immer an derselben Stelle,
+      // und alles davon passt auch bei 360 × 740 ins Bild.
+      '<div class="swipe" id="swipe" data-anchor="swipe">' +
+      '<div class="train-stats"><span>Karten <b class="num" data-t="cards"></b>/' + C.cardsMax + '</span><span>Serie <b class="num" data-t="streak"></b></span><span>Daten <b class="num" data-t="dataStock"></b></span></div>' +
+      '<div class="stack" id="stack"></div>' +
       '<div class="swipe-btns"><button class="btn btn-bad" type="button" data-act="judge" data-v="0" id="judge-no">' + ICON.x + ' Quatsch</button>' +
       '<button class="btn btn-good" type="button" data-act="judge" data-v="1" id="judge-yes">' + ICON.check + ' Passt</button></div>' +
-      '<p class="small muted center">Jeden Spieltag kommt eine Karte dazu (max. ' + C.cardsMax + '). Ab 5 richtigen in Folge gibt es doppelt Daten.</p></div>';
+      // Das Ergebnis-Feld ist immer da (vor der ersten Karte mit einem Tipp): Es nimmt immer gleich viel Platz ein.
+      '<div class="swipe-res" id="swipe-res" aria-live="polite"></div></div>';
     renderCard();
     renderResult();
   }
@@ -2041,7 +2338,17 @@
       '<span class="scard-tag">Antwort von ' + esc(st.bot.name) + '</span><div class="bubble scard-a ' + bubbleStyle(st.model.idx) + '">' + esc(c.a) + '</div>' +
       '<span class="scard-hint" aria-hidden="true">← Quatsch · Passt →</span></div>';
     setJudgeBtns(true);
+    fitCard($('#scard'));
     wireSwipe($('#scard'));
+  }
+  /** Lange Karten werden kleiner gesetzt statt höher: So bleiben „Quatsch“/„Passt“ immer an ihrem Platz. */
+  function fitCard(card) {
+    if (!card || !card.isConnected || !card.offsetParent) return;
+    const max = parseFloat(getComputedStyle(card).minHeight) || 0;
+    if (!max) return;
+    ['tight', 'tighter'].forEach((cls) => {
+      if (card.offsetHeight > max + 0.5) card.classList.add(cls);
+    });
   }
   function wireSwipe(card) {
     if (!card) return;
@@ -2104,11 +2411,13 @@
     const right = (swipeRight && c.correct) || (!swipeRight && !c.correct);
     const r = E.act.judgeCard(st, right);
     ui.cardBusy = true;
-    ui.lastResult = { right, msg: r.msg || '', explain: c.explain || '', correct: c.correct };
+    ui.lastResult = { right, msg: r.msg || '', explain: c.explain || '', correct: c.correct, q: c.q || '' };
     sfx(right ? 'coin' : 'error');
     buzz(right ? 12 : [30, 40, 30]);
     const card = $('#scard');
     if (card) {
+      const stamp = card.querySelector(swipeRight ? '.stamp-yes' : '.stamp-no');
+      if (stamp) stamp.style.opacity = '1';
       card.style.transition = P.reducedMotion() ? 'none' : 'transform .28s ease-in, opacity .28s';
       card.style.transform = 'translateX(' + (swipeRight ? 420 : -420) + 'px) rotate(' + (swipeRight ? 24 : -24) + 'deg)';
       card.style.opacity = '0';
@@ -2129,14 +2438,20 @@
     if (!box) return;
     const r = ui.lastResult;
     if (!r) {
-      box.hidden = true;
+      box.className = 'swipe-res idle';
+      box.innerHTML = '<small>Jeden Spieltag kommt eine Karte dazu (max. ' + C.cardsMax + '). Ab 5 richtigen in Folge gibt es doppelt Daten.</small>';
       return;
     }
-    box.hidden = false;
     box.className = 'swipe-res ' + (r.right ? 'good' : 'bad');
+    // Das Ergebnis gehört zur Karte von eben (die neue liegt schon oben): darum die Frage zitieren.
+    // Anführungszeichen in der Frage werden zu halben (‚…‘), weil sie selbst in „…“ steht.
+    const q = String(r.q || '').replace(/„/g, '‚').replace(/“/g, '‘');
+    const ex = String(r.explain || '').trim();
+    const why = r.correct ? 'die Antwort stimmte' + (ex ? ': ' + ex.replace(/^Stimmt:\s*/, '') : '.') : 'die Antwort war falsch.' + (ex ? ' ' + ex : '');
+    const gain = String(r.msg || '').split('. ')[0].replace(/\.$/, '');
     box.innerHTML =
-      '<b>' + (r.right ? '✓ Richtig eingeschätzt!' : '✗ Daneben!') + '</b> <span>' + esc(r.msg) + '</span>' +
-      '<small>' + esc((r.correct ? 'Die Antwort stimmte. ' : 'Die Antwort war falsch. ') + (r.explain || '')) + '</small>';
+      '<b>' + (r.right ? '✓ Richtig eingeschätzt!' : '✗ Daneben!') + ' <span>' + esc(gain) + '</span></b>' +
+      '<small>' + (q ? '„' + esc(q) + '“ – ' : '') + esc(q ? why : why.charAt(0).toUpperCase() + why.slice(1)) + '</small>';
   }
   function updateTraining() {
     const stack = $('#stack');
@@ -2149,32 +2464,32 @@
     const next = nextModel();
     const tr = st.training;
     let html =
-      '<div class="card"><div class="card-h"><h3 class="card-t">Modell „' + esc(m.name) + '"</h3><span class="chip chip-ai">v' + st.model.gen + '.0</span></div>' +
+      '<div class="card" data-anchor="model"><div class="card-h"><h3 class="card-t">Modell „' + esc(m.name) + '“</h3><span class="chip chip-ai">v' + st.model.gen + '.0</span></div>' +
       '<div class="kv-list">' +
       kv('Größe', esc(m.params) + ' Parameter') +
       kv('IQ', '<span data-t="mIq"></span>') +
-      kv('Feinschliff (👍/👎, Swipes)', '<span data-t="tune"></span>') +
+      kv('Feinschliff (Swipe-Training)', '<span data-t="tune"></span>') +
       kv('Rechenaufwand', '×' + U.fmtDec(m.msgCost, 1) + ' pro Nachricht') +
       '</div>';
     if (tr) {
       const tm = D.MODELS[tr.idx];
       html +=
-        '<div class="train-box"><div class="row-sb"><b>Training: „' + esc(tm.name) + '"</b><span class="small" data-t="trainEta"></span></div>' +
+        '<div class="train-box"><div class="row-sb"><b>Training: „' + esc(tm.name) + '“</b><span class="small" data-t="trainEta"></span></div>' +
         '<div class="bar bar-ai"><span data-w="trainFrac"></span></div>' +
+        '<p class="small train-note" data-t="trainNote" data-h="trainNoteH"></p>' +
         '<p class="small">So viel Serverleistung geht ins Training:</p>' +
-        '<div class="chips">' +
-        C.trainShares.map((s) => '<button class="chip" type="button" data-act="trainShare" data-v="' + s + '" aria-pressed="' + (Math.abs(tr.share - s) < 0.001) + '">' + pct(s) + '</button>').join('') +
-        '</div><p class="small muted">Mehr Anteil = schneller fertig, aber weniger Leistung für deine Nutzer.</p>' +
-        '<div class="btn-row"><button class="btn btn-money" type="button" data-act="trainBuy" data-s="trainBuyS"><span data-t="trainBuyLbl"></span></button>' +
+        shareChipsHTML(trainOptions(tr.idx), tr.share, 'trainShare') +
+        '<p class="small" data-x="shareWarn"></p>' +
+        '<div class="btn-row"><button class="btn btn-money" type="button" data-act="trainBuy" data-s="trainBuyS" data-h="trainBuyH"><span class="btn-2l"><b data-t="trainBuyLbl"></b><small data-t="trainBuySub"></small></span></button>' +
         '<button class="btn btn-ghost" type="button" data-act="trainCancel" data-confirm="Wirklich abbrechen?">Abbrechen</button></div></div>';
     } else if (next) {
       html +=
-        '<button class="btn btn-primary btn-block" type="button" data-act="openTrain" id="open-train" data-s="trainS">' + ICON.spark + ' Neues Modell trainieren: „' + esc(next.name) + '"</button>';
+        '<button class="btn btn-primary btn-block" type="button" data-act="openTrain" id="open-train" data-s="trainS">' + ICON.spark + ' Neues Modell trainieren: „' + esc(next.name) + '“</button>';
     } else html += '<p class="muted">Größer geht es nicht. Du hast das Titan-Modell!</p>';
     html += '</div>';
 
     html +=
-      '<div class="card"><div class="card-h"><h3 class="card-t">Trainingsdaten</h3><b class="big num" data-t="dataStock"></b></div>' +
+      '<div class="card" data-anchor="data"><div class="card-h"><h3 class="card-t">Trainingsdaten</h3><b class="big num" data-t="dataStock"></b></div>' +
       '<p class="small muted" data-t="dataDay"></p>' +
       '<div class="bar" data-s="dataNeedS"><span data-w="dataNeedW"></span></div><p class="small num" data-t="dataNeedT"></p>' +
       '<button class="switch-row" type="button" role="switch" id="data-sharing" data-act="dataSharing" aria-checked="' + !!st.dataSharing + '">' +
@@ -2196,7 +2511,7 @@
       '</div></div>';
 
     html +=
-      '<div class="card"><div class="card-h"><h3 class="card-t">Persönlichkeit</h3></div><div class="pers-grid">' +
+      '<div class="card" data-anchor="pers"><div class="card-h"><h3 class="card-t">Persönlichkeit</h3></div><div class="pers-grid">' +
       D.PERSONALITIES.map((p) => {
         const cur = st.bot.personality === p.id;
         const likes = Object.keys(p.appeal || {})
@@ -2263,29 +2578,84 @@
   }
   function trainSheetKey() {
     const n = nextModel();
-    return [st.model.idx, st.model.quality, ui.trainShare, Math.floor(st.data), n ? st.cash >= n.fee : 0, !!st.training, Math.round(d ? d.capacityRaw : 0)].join('|');
+    const loads = n ? trainOptions(n.idx != null ? n.idx : st.model.idx + 1).map((o) => (o.offline ? 'x' : Math.round(Math.min(U.safe(o.userLoad, 99), 99) * 20))).join(',') : '';
+    return [st.model.idx, st.model.quality, ui.trainShare, Math.floor(st.data), n ? st.cash >= n.fee : 0, !!st.training, Math.round(d ? d.capacityRaw : 0), loads].join('|');
+  }
+  /** Anteile fürs Training mit der Auslastung, die dann für deine Nutzer bleibt (aus E.trainingPreview). */
+  function trainOptions(idx) {
+    let p = null;
+    try {
+      p = E.trainingPreview(st, idx, st.training ? st.training.share : ui.trainShare);
+    } catch (e) {
+      console.error(e);
+    }
+    if (p && Array.isArray(p.options) && p.options.length) return p.options;
+    const dd = d || E.derive(st);
+    return C.trainShares.map((s) => {
+      const cap = dd.capacityRaw * (1 - s);
+      return { share: s, userLoad: cap > 0 ? dd.load / cap : dd.load > 0 ? Infinity : 0, offline: cap <= 0 && dd.users > 0 };
+    });
+  }
+  /** Wird das laufende Training durch gemietete Rechenzeit mindestens einen Tag früher fertig? */
+  function trainRentHelps(ti) {
+    if (!ti || ti.computeDone) return false;
+    if (!isFinite(ti.daysLeft)) return true;
+    return Math.ceil(ti.daysLeft) - Math.ceil(Math.max(1, U.safe(ti.minDaysLeft, 0))) >= 1;
+  }
+  function shareZone(o) {
+    if (o.offline) return { k: 'bad', lbl: 'offline!' };
+    if (!isFinite(o.userLoad)) return { k: 'bad', lbl: 'Last > 999 %' };
+    return { k: utilZone(o.userLoad), lbl: 'Last ' + pct(Math.min(o.userLoad, 9.99)) };
+  }
+  /** Chips für den Trainings-Anteil: Anteil + wie voll die Server dann für deine Nutzer sind. */
+  function shareChipsHTML(opts, cur, act) {
+    return (
+      '<div class="share-chips" data-x="shareLoad">' +
+      opts
+        .map((o) => {
+          const z = shareZone(o);
+          return (
+            '<button class="chip share-chip" type="button" data-act="' + act + '" data-v="' + o.share + '" aria-pressed="' + (Math.abs(o.share - cur) < 0.001) + '">' +
+            '<b>' + pct(o.share) + '</b><small data-state="' + z.k + '">' + z.lbl + '</small></button>'
+          );
+        })
+        .join('') +
+      '</div>'
+    );
+  }
+  /** Hinweis zum gewählten Anteil: offline (deutlich), überlastet, eng oder die Erklärung. */
+  function shareWarn(o) {
+    if (o && o.offline) return { k: 'bad', t: '⚠️ Bei ' + pct(o.share) + ' bleibt für deine Nutzer nichts übrig: Dein Bot ist offline, bis das Training fertig ist. Die Laune stürzt ab!' };
+    if (o && o.userLoad > 1) return { k: 'bad', t: '⚠️ Deine Server wären für deine Nutzer zu ' + (isFinite(o.userLoad) ? pct(Math.min(o.userLoad, 9.99)) : 'über 999 %') + ' ausgelastet: Dein Bot wird langsam, die Laune sinkt. Nimm weniger Anteil oder kauf erst mehr Server.' };
+    if (o && o.userLoad > 0.9) return { k: 'warn', t: 'Wird eng: ' + pct(o.userLoad) + ' Auslastung für deine Nutzer.' };
+    return { k: '', t: 'Last = so voll sind deine Server dann für deine Nutzer. Über 100 % wird dein Bot langsam.' };
+  }
+  function shareWarnHTML(o) {
+    const w = shareWarn(o);
+    return '<p class="small ' + (w.k === 'bad' ? 'warn-box bad' : w.k === 'warn' ? 'warn-box' : 'muted') + '">' + esc(w.t) + '</p>';
   }
   function nextModelHTML(p) {
     const m = p.model;
     const qNow = st.model.quality + st.model.tune;
     const dataPct = Math.min(1, p.dataHave / Math.max(1, p.dataNeed));
+    const opts = Array.isArray(p.options) && p.options.length ? p.options : trainOptions(p.idx);
     return (
       '<div class="lad next card soft">' +
-      '<div class="row-sb"><h3>„' + esc(m.name) + '"</h3><span class="chip chip-ai">' + esc(m.params) + ' Parameter</span></div>' +
+      '<div class="row-sb"><h3>„' + esc(m.name) + '“</h3><span class="chip chip-ai">' + esc(m.params) + ' Parameter</span></div>' +
       '<div class="mini-tiles">' +
       mtile('IQ danach', U.fmtDec(qNow, 0) + ' → ' + U.fmtDec(p.quality, 0), (p.gain >= 0 ? '+' : '') + U.fmtDec(p.gain, 0), p.gain > 0 ? 'good' : 'bad') +
       mtile('Dauer', days(p.days), pct(p.share) + ' der Server') +
       mtile('Kosten', money(p.fee), 'Strom & Werkzeuge') +
       mtile('Last pro Nachricht', '×' + U.fmtDec(p.loadFactor, 1), 'danach', p.loadFactor > 1.05 ? 'warn' : '') +
       '</div>' +
+      (p.minDays ? '<p class="small muted">Mindestdauer: ' + days(p.minDays) + '. Schneller geht es auch mit gemieteter Rechenzeit nicht.</p>' : '') +
       '<div class="tm-data"><div class="row-sb small"><span>Trainingsdaten</span><span class="num">' + num(p.dataHave) + ' / ' + num(p.dataNeed) + '</span></div>' +
       '<div class="bar ' + (dataPct >= 1 ? 'bar-good' : dataPct >= 0.5 ? 'bar-warn' : 'bar-bad') + '"><span style="width:' + (dataPct * 100).toFixed(0) + '%"></span></div>' +
       '<small class="muted">Datenqualität ' + pct(p.dataF) + '. ' + (dataPct < 1 ? 'Mehr Daten = klügeres Modell. Kauf Daten oder sammle welche im Swipe-Training.' : 'Genug Daten!') + '</small></div>' +
       (p.loadFactor > 1.05 ? '<p class="warn-box">⚠️ Danach kostet jede Nachricht ×' + U.fmtDec(p.loadFactor, 1) + ' Rechenleistung. Plane mehr Server ein!</p>' : '') +
       '<p class="small"><b>So viel Serverleistung geht ins Training:</b></p>' +
-      '<div class="chips">' +
-      C.trainShares.map((s) => '<button class="chip" type="button" data-act="trainPick" data-v="' + s + '" aria-pressed="' + (Math.abs(s - ui.trainShare) < 0.001) + '">' + pct(s) + '</button>').join('') +
-      '</div><p class="small muted">Was ins Training geht, fehlt deinen Nutzern. Ist der Server voll, wird dein Bot langsam.</p>' +
+      shareChipsHTML(opts, ui.trainShare, 'trainPick') +
+      shareWarnHTML(opts.find((o) => Math.abs(o.share - ui.trainShare) < 0.001)) +
       (p.reason ? '<p class="bad-ink small"><b>' + esc(p.reason) + '</b></p>' : '') +
       '<button class="btn btn-primary btn-block" type="button" data-act="trainStart" data-idx="' + p.idx + '"' + (p.canStart ? '' : ' aria-disabled="true"') + '>Training starten · ' + money(p.fee) + '</button>' +
       '</div>'
@@ -2304,7 +2674,7 @@
           const pr = E.trainingPreview(st, cur, ui.trainShare);
           if (pr && pr.gain > 0.5)
             html +=
-              '<div class="lad retrain"><p class="small">Mit mehr Daten neu trainieren: IQ ' + U.fmtDec(st.model.quality, 0) + ' → ' + U.fmtDec(pr.quality, 0) + ' · ' + days(pr.days) + ' · ' + money(pr.fee) + '</p>' +
+              '<div class="lad retrain"><p class="small">Mit mehr Daten neu trainieren: IQ ' + U.fmtDec(st.model.quality, 0) + ' → ' + U.fmtDec(pr.quality, 0) + ' · ' + days(pr.days) + (pr.minDays ? ' (mindestens ' + days(pr.minDays) + ')' : '') + ' · ' + money(pr.fee) + '</p>' +
               '<button class="btn btn-sm" type="button" data-act="trainStart" data-idx="' + cur + '">Neu trainieren</button></div>';
         }
       } else if (i === cur + 1 && !st.training) html += nextModelHTML(E.trainingPreview(st, i, ui.trainShare));
@@ -2352,7 +2722,8 @@
   TABS.funktionen = {
     sig() {
       const s = D.FEATURES.map((f) => E.featureStatus(st, f.id).state.charAt(0)).join('');
-      return [ui.featFilter, st.research ? st.research.id : '-', s, Math.floor(st.model.quality + st.model.tune), tierFeatSig()].join('|');
+      const speed = U.round(U.safe((d || E.derive(st)).researchSpeed, 1), 2); // Forschungsdauer auf den Karten
+      return [ui.featFilter, st.research ? st.research.id : '-', s, Math.floor(st.model.quality + st.model.tune), tierFeatSig(), speed].join('|');
     },
     build(panel, b) {
       const cats = [['alle', 'Alle']].concat(D.FEATURE_CATS.map((c) => [c.id, c.name]));
@@ -2381,14 +2752,14 @@
     if (st.research) {
       const f = FEAT[st.research.id];
       return (
-        '<div class="card res-card" data-state="on"><div class="res-ico" aria-hidden="true">' + f.icon + '</div>' +
+        '<div class="card res-card" data-anchor="res" data-state="on"><div class="res-ico" aria-hidden="true">' + f.icon + '</div>' +
         '<div class="res-body"><small class="kicker">Im Labor</small><b>' + esc(f.name) + '</b>' +
         '<div class="bar bar-brand"><span data-w="resFrac"></span></div><small class="num" data-t="resEta"></small></div>' +
         '<button class="btn btn-ghost btn-sm" type="button" data-act="resCancel" data-confirm="Wirklich stoppen?">Stopp</button></div>'
       );
     }
     return (
-      '<div class="card res-card" data-state="idle"><div class="res-ico" aria-hidden="true">🔬</div>' +
+      '<div class="card res-card" data-anchor="res" data-state="idle"><div class="res-ico" aria-hidden="true">🔬</div>' +
       '<div class="res-body"><small class="kicker">Labor frei</small><b>Such dir eine Funktion aus!</b>' +
       '<small class="muted">Jede Funktion macht deinen Bot besser und lockt neue Leute an. <span data-t="resSpeed"></span></small></div></div>'
     );
@@ -2433,7 +2804,7 @@
     const meta = s.state === 'done' ? '' : '<span class="feat-meta num">' + (f.cost ? money(f.cost) : 'gratis') + ' · ' + days(f.days / Math.max(0.1, d.researchSpeed)) + '</span>';
     const fx = s.state === 'done' ? '' : effectChips(f);
     return (
-      '<article class="feat" id="feat-' + f.id + '" data-state="' + s.state + '">' +
+      '<article class="feat" id="feat-' + f.id + '" data-anchor="feat-' + f.id + '" data-state="' + s.state + '">' +
       '<div class="feat-ico" aria-hidden="true">' + f.icon + '</div>' +
       '<div class="feat-body"><div class="feat-top"><h4>' + esc(f.name) + '</h4>' + meta + '</div>' +
       '<p class="feat-desc">' + esc(f.desc) + '</p>' + (fx ? '<div class="fx-row">' + fx + '</div>' : '') +
@@ -2481,6 +2852,19 @@
   function utilZone(u) {
     return u > 1 ? 'bad' : u > 0.9 ? 'warn' : 'good';
   }
+  /** Umzug zum nächsten Standort: {ok, reason, price?, need?} aus E.moveStatus (null = es gibt keinen größeren). */
+  function moveInfo() {
+    const nx = D.LOCATIONS[D.LOCATIONS.indexOf(LOC[st.location]) + 1];
+    if (!nx) return null;
+    if (typeof E.moveStatus === 'function') {
+      try {
+        return E.moveStatus(st, nx.id);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    return st.cash >= nx.price ? { ok: true, price: nx.price } : { ok: false, reason: 'Nicht genug Geld.', price: nx.price };
+  }
   function avgMsgMult() {
     return d.msgsPerDay > 0 ? d.load / (d.msgsPerDay * d.msgCost) : 1 + (d.gLoad || 0);
   }
@@ -2489,7 +2873,7 @@
   }
   TABS.server = {
     sig() {
-      return [st.location, JSON.stringify(st.servers), has('autoscale'), st.autoscale, !!st.training].join('|');
+      return [st.location, JSON.stringify(st.servers), has('autoscale'), st.autoscale, st.training ? st.training.share : '-'].join('|');
     },
     build(panel, b) {
       const loc = LOC[st.location];
@@ -2504,7 +2888,7 @@
         return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 3).toFixed(1) + '" text-anchor="middle">' + label + '</text>';
       };
       let html =
-        '<div class="card gauge-card"><div class="gauge-av" data-x="srvAv"></div>' +
+        '<div class="card gauge-card" data-anchor="gauge"><div class="gauge-av" data-x="srvAv"></div>' +
         '<h3 class="card-t">Server-Auslastung</h3>' +
         '<div class="gauge-wrap"><svg class="gauge" viewBox="0 0 200 126" aria-hidden="true">' +
         '<path class="g-track g-ok" d="' + gArc(0, 0.6) + '"/><path class="g-track g-strain" d="' + gArc(0.6, 2 / 3) + '"/><path class="g-track g-over" d="' + gArc(2 / 3, 1) + '"/>' +
@@ -2522,22 +2906,23 @@
       if (st.training)
         html += '<p class="note">🧠 Das Training nutzt gerade <b>' + pct(st.training.share) + '</b> deiner Serverleistung. Das fehlt deinen Nutzern. <button class="link" type="button" data-act="goModel">Training ansehen</button></p>';
       html +=
-        '<div class="card" id="loc-card"><div class="card-h"><h3 class="card-t">' + loc.icon + ' ' + esc(loc.name) + '</h3></div>' +
+        '<div class="card" id="loc-card" data-anchor="loc"><div class="card-h"><h3 class="card-t">' + loc.icon + ' ' + esc(loc.name) + '</h3></div>' +
         '<p class="small muted">' + esc(loc.desc) + '</p>' +
         '<div class="row-sb"><span>Platz für Server</span><b class="num" data-t="slots"></b></div><div class="bar" data-s="slotsS"><span data-w="slotsW"></span></div>' +
         '<div class="row-sb"><span>Miete</span><b class="num">' + money(loc.rent) + '/Monat</b></div>' +
         (next
-          ? '<div class="move-box"><div><b>Nächster Schritt: ' + next.icon + ' ' + esc(next.name) + '</b><small>' + next.slots + ' Plätze · ' + money(next.rent) + ' Miete/Monat' + (next.req ? ' · braucht einen Quanten-Kern' : '') + '</small></div>' +
+          ? '<div class="move-box"><div><b>Nächster Schritt: ' + next.icon + ' ' + esc(next.name) + '</b><small>' + U.fmtInt(next.slots) + ' ' + U.plural(next.slots, 'Platz', 'Plätze') + ' · ' + money(next.rent) + ' Miete/Monat' + '</small>' +
+            '<small class="move-why" data-t="moveWhy" data-h="moveWhyH"></small></div>' +
             '<button class="btn btn-money" type="button" data-act="move" data-id="' + next.id + '" data-s="moveS" data-confirm="Umzug für ' + esc(money(next.price)) + '?">Umziehen · ' + money(next.price) + '</button></div>'
-          : '<p class="small">Weiter nach oben geht es nicht. Du bist im Orbit! 🛰️</p>') +
+          : '<p class="small">Größer geht es nicht: Du bist im Orbit! 🛰️ Mehr Leistung bekommst du jetzt nur noch mit besseren Servern (alte verkaufen) oder mit Cloud-Miete.</p>') +
         '</div>';
       html +=
         '<div class="card"><div class="card-h"><h3 class="card-t">Server kaufen</h3></div><p class="small muted">Mehr Server = mehr Nachrichten pro Tag. Jeder Server braucht Platz und kostet Strom &amp; Wartung.</p><div class="srv-list">' +
         D.SERVERS.map(
           (s) =>
-            '<div class="srv" id="srv-' + s.id + '"><span class="srv-ico" aria-hidden="true">' + s.icon + '</span>' +
+            '<div class="srv" id="srv-' + s.id + '" data-anchor="srv-' + s.id + '"><span class="srv-ico" aria-hidden="true">' + s.icon + '</span>' +
             '<div class="srv-body"><div class="srv-top"><b>' + esc(s.name) + '</b><span class="chip chip-good num" data-h="ownH-' + s.id + '">×<span data-t="own-' + s.id + '"></span></span></div>' +
-            '<small>≈ <span class="num" data-t="cap-' + s.id + '"></span> Nachrichten/Tag · ' + money(s.upkeep) + '/Monat · ' + s.slots + ' ' + U.plural(s.slots, 'Platz', 'Plätze') + '</small>' +
+            '<small>≈ <span class="num" data-t="cap-' + s.id + '"></span> Nachrichten/Tag · ' + money(s.upkeep) + '/Monat · ' + U.fmtInt(s.slots) + ' ' + U.plural(s.slots, 'Platz', 'Plätze') + '</small>' +
             '<small class="muted">' + esc(s.desc) + '</small><small class="bad-ink" data-t="why-' + s.id + '" data-h="whyH-' + s.id + '"></small></div>' +
             '<div class="srv-btns">' +
             (s.price > 0 ? '<button class="btn btn-sm btn-primary" type="button" data-act="buyServer" data-id="' + s.id + '" data-s="buyS-' + s.id + '"><span data-t="price-' + s.id + '"></span></button>' : '') +
@@ -2546,13 +2931,13 @@
         ).join('') +
         '</div></div>';
       html +=
-        '<div class="card"><div class="card-h"><h3 class="card-t">' + ICON.cloud + ' Cloud-Miete</h3><span class="chip num" data-t="cloudCost"></span></div>' +
+        '<div class="card" data-anchor="cloud"><div class="card-h"><h3 class="card-t">' + ICON.cloud + ' Cloud-Miete</h3><span class="chip num" data-t="cloudCost"></span></div>' +
         '<p class="small muted">Sofort mehr Leistung, ohne Platz zu brauchen. Dafür teuer: ' + money(D.CLOUD.pricePerUnit) + ' pro Einheit und Monat (je ≈ <span data-t="cloudMsgs"></span> Nachrichten/Tag).</p>' +
         '<div class="stepper"><button class="btn btn-icon" type="button" data-act="cloud" data-v="-1" aria-label="Eine Einheit weniger">' + ICON.minus + '</button>' +
         '<b class="num" data-t="cloudUnits"></b><button class="btn btn-icon" type="button" data-act="cloud" data-v="1" aria-label="Eine Einheit mehr">' + ICON.plus + '</button></div>' +
         (has('autoscale')
           ? '<button class="switch-row" type="button" role="switch" id="autoscale" data-act="autoscale" aria-checked="' + (st.autoscale !== false) + '"><span class="sw" aria-hidden="true"></span><span class="sw-txt"><b>Auto-Skalierung</b><small>Mietet automatisch Cloud dazu, bevor es eng wird, und gibt sie wieder ab.</small></span></button>'
-          : '<p class="small muted">Tipp: Mit der Funktion „Auto-Skalierung" passt sich die Cloud von selbst an.</p>') +
+          : '<p class="small muted">Tipp: Mit der Funktion „Auto-Skalierung“ passt sich die Cloud von selbst an.</p>') +
         '</div>';
       panel.innerHTML = html;
       b.scan(panel, serverBinds());
@@ -2584,26 +2969,39 @@
       utilPct: () => pct(Math.min(d.util, 9.99)),
       utilS: () => utilZone(d.util),
       utilWord: () => (d.util > 1 ? 'Überlastet!' : d.util > 0.9 ? 'Wird eng' : d.util > 0.6 ? 'Gut zu tun' : 'Alles locker'),
-      loadLine: () => num(d.load) + ' von ' + num(d.capacityServe) + ' Recheneinheiten pro Tag belegt' + (d.capacityTrain > 0 ? ' (' + num(d.capacityTrain) + ' fürs Training)' : ''),
+      loadLine: () =>
+        d.capacityServe <= 0 && d.load > 0
+          ? 'Alle Leistung geht ins Training: Für deine Nutzer bleibt nichts übrig!'
+          : num(d.load) + ' von ' + num(d.capacityServe) + ' Recheneinheiten pro Tag belegt' + (d.capacityTrain > 0 ? ' (' + num(d.capacityTrain) + ' fürs Training)' : ''),
       sUp: () => pct(d.uptimeAll, d.uptimeAll < 0.995 && d.uptimeAll > 0.9 ? 1 : 0),
       sUpS: () => (d.uptimeAll >= 0.98 ? 'good' : d.uptimeAll >= 0.9 ? 'warn' : 'bad'),
-      sLat: () => U.fmtDec(d.latency, 1) + ' s',
+      // Bei Totalausfall rechnet die Engine mit absurden Wartezeiten: ab einer Minute nur noch „> 1 Min.“
+      sLat: () => (!isFinite(d.latency) || d.latency >= 60 ? '> 1 Min.' : U.fmtDec(d.latency, 1) + ' s'),
       sLatS: () => (d.latency <= 1 ? 'good' : d.latency <= 2 ? 'warn' : 'bad'),
       sMsgs: () => num(d.msgsPerDay),
       sCost: () => '×' + U.fmtDec(d.msgCost * avgMsgMult(), 1),
-      slots: () => d.slotsUsed + ' / ' + d.slots,
+      slots: () => U.fmtInt(d.slotsUsed) + ' / ' + U.fmtInt(d.slots),
       slotsW: () => (100 * d.slotsUsed) / Math.max(1, d.slots),
       slotsS: () => (d.slotsUsed >= d.slots ? 'bad' : d.slotsUsed >= d.slots - 1 ? 'warn' : 'good'),
       moveS: () => {
-        const nx = D.LOCATIONS[D.LOCATIONS.indexOf(LOC[st.location]) + 1];
-        return nx && st.cash >= nx.price ? 'ok' : 'poor';
+        const m = moveInfo();
+        return !m ? 'no' : m.ok ? 'ok' : m.price != null ? 'poor' : 'no';
       },
-      cloudUnits: () => st.cloud + ' ' + U.plural(st.cloud, 'Einheit', 'Einheiten'),
+      // Fehlt dem Umzug eine Bedingung (Orbit: Quanten-Kern), sagt die Box, was zu tun ist
+      moveWhy: () => {
+        const m = moveInfo();
+        return m && !m.ok && m.price == null ? m.reason || '' : '';
+      },
+      moveWhyH: () => {
+        const m = moveInfo();
+        return !m || m.ok || m.price != null || !m.reason;
+      },
+      cloudUnits: () => U.fmtInt(st.cloud) + ' ' + U.plural(st.cloud, 'Einheit', 'Einheiten'),
       cloudCost: () => money(d.costCloud) + '/Monat',
       cloudMsgs: () => num(msgsFor(D.CLOUD.capPerUnit)),
     };
     D.SERVERS.forEach((s) => {
-      map['own-' + s.id] = () => String(st.servers[s.id] || 0);
+      map['own-' + s.id] = () => U.fmtInt(st.servers[s.id] || 0);
       map['ownH-' + s.id] = () => !(st.servers[s.id] > 0);
       map['cap-' + s.id] = () => num(msgsFor(s.cap));
       map['price-' + s.id] = () => 'Kaufen · ' + money(E.serverPrice(st, s.id));
@@ -2688,17 +3086,27 @@
     });
     return n >= 0.5 ? s / n : null;
   }
-  function reasonSentence() {
+  /** Kündigungen diesen Monat in zwei festen Zeilen (unter dem Herz-Check), damit darunter nichts springt. */
+  function churnLines() {
     const ch = st.month.churned || 0;
-    if (ch < 0.5) return d.subs >= 1 ? 'Diesen Monat hat noch niemand gekündigt. 🎉' : 'Noch keine Abonnenten.';
+    if (ch < 0.5) return ['Diesen Monat noch keine Kündigung 🎉', ''];
     const rs = st.month.churnReasons || {};
-    const parts = Object.keys(rs)
+    const keys = Object.keys(rs)
       .filter((k) => rs[k] >= 0.5)
       .sort((a, z) => rs[z] - rs[a])
-      .slice(0, 3)
-      .map((k) => U.fmtInt(Math.round(rs[k])) + '× ' + (E.REASON_LABEL[k] || k));
+      .slice(0, 2);
     const n = Math.round(ch);
-    return 'Diesen Monat: ' + U.fmtInt(n) + ' ' + U.plural(n, 'Kündigung', 'Kündigungen') + (parts.length ? ' – ' + parts.join(', ') : '') + '.';
+    const label = (k) => E.REASON_LABEL[k] || COMP_LABEL[k] || k;
+    let why = '';
+    if (n === 1 && keys.length) why = 'Grund: ' + label(keys[0]);
+    else if (keys.length) why = 'Vor allem: ' + keys.map((k) => U.fmtInt(Math.round(rs[k])) + '× ' + label(k)).join(', ');
+    return ['Diesen Monat: ' + U.fmtInt(n) + ' ' + U.plural(n, 'Kündigung', 'Kündigungen'), why];
+  }
+  /** Gibt es etwas für den Herz-Check (zahlende Kunden oder Kündigungen in diesem Monat)? */
+  function heartsHaveData() {
+    let subs = 0;
+    SEGS.forEach((s) => PAID.forEach((t) => (subs += Math.max(0, st.seg[s.id].users[t] || 0))));
+    return subs + (st.month.churned || 0) >= 0.5;
   }
   function tierIssue(t) {
     if (!st.tiers[t].on) return 'Dieses Abo ist gerade aus.';
@@ -2772,7 +3180,7 @@
         heartsCardHTML() +
         E.TIER_IDS.map(tierCardHTML).join('') +
         wtpCardHTML() +
-        '<div class="card"><div class="card-h"><h3 class="card-t">Bewertungen</h3><span class="chip num" data-t="revCount"></span></div><div class="reviews" id="reviews"></div></div>';
+        '<div class="card" data-anchor="reviews"><div class="card-h"><h3 class="card-t">Bewertungen</h3><span class="chip num" data-t="revCount"></span></div><div class="reviews" id="reviews"></div></div>';
       b.scan(panel, abosBinds());
       PAID.forEach(syncSlider);
       updatePreviews(true);
@@ -2784,29 +3192,34 @@
     },
   };
   function abosSummaryHTML() {
+    // Die Kündigungsgründe stehen nur einmal: unter dem Herz-Check.
     return (
-      '<div class="card"><div class="tiles tiles-4">' +
+      '<div class="card" data-anchor="abos-sum"><div class="tiles tiles-4">' +
       '<div class="tile"><small>Abo-Umsatz</small><b data-t="aMrr"></b><small>pro Monat</small></div>' +
-      '<div class="tile"><small>Abonnenten</small><b data-t="aSubs"></b><small data-t="aSubsSub"></small></div>' +
+      '<div class="tile"><small>Abonnenten</small><b data-t="aSubs"></b><small class="lines" data-t="aSubsSub"></small></div>' +
       '<div class="tile"><small>Laune (zahlend)</small><b data-t="aSat" data-s="aSatS"></b><small data-t="aSatW"></small></div>' +
       '<div class="tile"><small>Kündigungen</small><b data-t="aChurn"></b><small>diesen Monat</small></div>' +
-      '</div><p class="small sum-line" data-t="aReasons"></p>' +
+      '</div>' +
       '<p class="small muted">Das Abo läuft nur, wenn die Leute es gut finden: Unter 70 % Laune kündigen schnell mehr.</p></div>'
     );
   }
   function heartsCardHTML() {
+    // Feste Höhe: leer zeigt das Raster blasse Herzen (gleich groß wie voll), Legende und Satz sind
+    // dann nur unsichtbar (visibility), nehmen aber ihren Platz ein. So springt nichts darunter.
+    const lg = SAT_LEVELS.map((l) => '<span><i class="lg h-' + l.k + '"></i>' + l.word + '</span>').join('') + '<span><i class="lg h-broken"></i>gekündigt</span>';
     return (
-      '<div class="card"><div class="card-h"><h3 class="card-t">Herz-Check</h3><span class="chip">1 Herz = 1 %</span></div>' +
+      '<div class="card" data-anchor="abos-hearts"><div class="card-h"><h3 class="card-t">Herz-Check</h3><span class="chip">1 Herz = 1 %</span></div>' +
       '<p class="small muted">Jedes Herz ist 1 % deiner zahlenden Kunden. Die Farbe zeigt ihre Laune, gebrochene Herzen haben diesen Monat gekündigt.</p>' +
       '<div class="hearts" data-x="hearts" role="img"></div>' +
-      '<div class="legend">' +
-      '<span><i class="lg h-good"></i>begeistert</span><span><i class="lg h-ok"></i>zufrieden</span><span><i class="lg h-warn"></i>genervt</span><span><i class="lg h-bad"></i>sauer</span><span><i class="lg h-broken"></i>gekündigt</span>' +
-      '</div><p class="hearts-sum" data-t="heartsSum"></p></div>'
+      '<div class="legend" data-x="heartsVis">' + lg + '</div>' +
+      '<p class="hearts-sum" data-x="heartsSum"><span class="hs-1"></span><span class="hs-2"></span></p></div>'
     );
   }
   const HEART_PATH = 'M11 19.6S1.6 14.2 1.6 7.6A4.9 4.9 0 0 1 11 5.2a4.9 4.9 0 0 1 9.4 2.4c0 6.6-9.4 12-9.4 12z';
   function heartsBind(el) {
-    const bands = { good: 0, ok: 0, warn: 0, bad: 0 };
+    const ORDER = SAT_LEVELS.map((l) => l.k);
+    const bands = {};
+    ORDER.forEach((k) => (bands[k] = 0));
     let subs = 0;
     SEGS.forEach((s) =>
       PAID.forEach((t) => {
@@ -2825,8 +3238,7 @@
     if (total >= 0.5) {
       broken = U.clamp(Math.round((100 * churned) / total), 0, 100);
       const rest = 100 - broken;
-      const order = ['good', 'ok', 'warn', 'bad'];
-      const raw = order.map((k) => (subs > 0 ? (rest * bands[k]) / subs : 0));
+      const raw = ORDER.map((k) => (subs > 0 ? (rest * bands[k]) / subs : 0));
       cnt = raw.map(Math.floor);
       let left = rest - cnt.reduce((a, z) => a + z, 0);
       raw
@@ -2842,16 +3254,14 @@
     }
     if (el._k === key) return;
     el._k = key;
-    if (key === 'empty') {
-      el.innerHTML = '<p class="empty-note">Noch keine Abonnenten. Schalte ein Abo ein und sorg dafür, dass die Leute es mögen!</p>';
-      el.setAttribute('aria-label', 'Noch keine Abonnenten');
-      return;
-    }
     const cls = [];
-    ['good', 'ok', 'warn', 'bad'].forEach((k, i) => {
-      for (let j = 0; j < cnt[i]; j++) cls.push(k);
-    });
-    for (let j = 0; j < broken; j++) cls.push('broken');
+    if (key === 'empty') for (let j = 0; j < 100; j++) cls.push('empty');
+    else {
+      ORDER.forEach((k, i) => {
+        for (let j = 0; j < cnt[i]; j++) cls.push(k);
+      });
+      for (let j = 0; j < broken; j++) cls.push('broken');
+    }
     let s = '<svg class="hearts-svg" viewBox="0 0 250 230" aria-hidden="true"><defs><path id="kg-heart" d="' + HEART_PATH + '"/></defs>';
     cls.forEach((c, i) => {
       const x = (i % 10) * 25 + 1.5;
@@ -2861,8 +3271,14 @@
           ? '<g class="h-broken" transform="translate(' + x + ' ' + y + ')"><use href="#kg-heart"/><path class="crack" d="M11.5 5.6 L9 10 L12.6 12.4 L10.2 17.6"/></g>'
           : '<use class="h-' + c + '" href="#kg-heart" x="' + x + '" y="' + y + '"/>';
     });
-    el.innerHTML = s + '</svg>';
-    el.setAttribute('aria-label', 'Herz-Check: ' + cnt[0] + ' % begeistert, ' + cnt[1] + ' % zufrieden, ' + cnt[2] + ' % genervt, ' + cnt[3] + ' % sauer, ' + broken + ' % gekündigt');
+    s += '</svg>';
+    if (key === 'empty') {
+      el.innerHTML = s + '<p class="hearts-empty">Noch keine Abonnenten. Schalte ein Abo ein und sorg dafür, dass die Leute es mögen!</p>';
+      el.setAttribute('aria-label', 'Noch keine Abonnenten');
+      return;
+    }
+    el.innerHTML = s;
+    el.setAttribute('aria-label', 'Herz-Check: ' + SAT_LEVELS.map((l, i) => cnt[i] + ' % ' + l.word).join(', ') + ', ' + broken + ' % gekündigt');
   }
   function tierFeatsHTML(t) {
     const feats = D.FEATURES.filter((f) => !f.global && has(f.id));
@@ -2887,15 +3303,15 @@
     if (!E.tierUnlocked(st, t)) {
       const cond =
         T.unlock && T.unlock.subs
-          ? 'Wird frei ab ' + T.unlock.subs + ' Abonnenten (du hast <b class="num" data-t="lockSubs"></b>).'
+          ? 'Wird frei ab ' + U.fmtInt(T.unlock.subs) + ' Abonnenten (du hast <b class="num" data-t="lockSubs"></b>).'
           : T.unlock && T.unlock.anyFeature
             ? 'Wird frei, sobald du eine dieser Funktionen erforscht hast: ' + T.unlock.anyFeature.map((f) => FEAT[f].icon + ' ' + esc(FEAT[f].name)).join(', ') + '.'
             : 'Noch gesperrt.';
-      return '<article class="card tier locked" id="tier-' + t + '"><div class="tier-head"><h3 class="card-t">' + ICON.lock + ' ' + T.name + '</h3></div><p class="small">' + cond + '</p><p class="small muted">' + esc(T.desc) + '</p></article>';
+      return '<article class="card tier locked" id="tier-' + t + '" data-anchor="tier-' + t + '"><div class="tier-head"><h3 class="card-t">' + ICON.lock + ' ' + T.name + '</h3></div><p class="small">' + cond + '</p><p class="small muted">' + esc(T.desc) + '</p></article>';
     }
     const withSubs = t !== 'free' && tt.on && d.tierUsers[t] > 0;
     let html =
-      '<article class="card tier" id="tier-' + t + '" data-on="' + (tt.on ? 1 : 0) + '">' +
+      '<article class="card tier" id="tier-' + t + '" data-anchor="tier-' + t + '" data-on="' + (tt.on ? 1 : 0) + '">' +
       '<div class="tier-head"><div><h3 class="card-t">' + T.name + '</h3><p class="small muted">' + esc(T.desc) + '</p></div>' +
       '<button class="switch" type="button" role="switch" id="tier-on-' + t + '" data-act="tierOn" data-tier="' + t + '" aria-checked="' + !!tt.on + '" aria-label="' + T.name + ' anbieten"' +
       (withSubs ? ' data-confirm="Abschalten?"' : '') + '><span class="sw" aria-hidden="true"></span><span class="sw-lbl">' + (tt.on ? 'an' : 'aus') + '</span></button></div>';
@@ -2909,7 +3325,7 @@
         '<span class="sw-txt"><b>Werbung im Free-Abo</b><small>Bringt <span data-t="adsGain"></span>. Aber Werbung nervt: Laune −' + D.ADS.satPenalty + ', und dein Free-Abo ist den Leuten weniger wert.</small></span></button>';
     } else {
       html +=
-        '<div class="price-box"><div class="price-row">' +
+        '<div class="price-box" data-anchor="price-' + t + '" data-anchor-prio="2"><div class="price-row">' +
         '<button class="btn btn-icon" type="button" data-act="priceStep" data-tier="' + t + '" data-dir="-1" aria-label="Billiger">' + ICON.minus + '</button>' +
         '<div class="price-val"><b class="num" data-t="draft-' + t + '"></b><small data-t="draftNote-' + t + '"></small></div>' +
         '<button class="btn btn-icon" type="button" data-act="priceStep" data-tier="' + t + '" data-dir="1" aria-label="Teurer">' + ICON.plus + '</button></div>' +
@@ -2925,19 +3341,21 @@
       '<div class="tier-stats">' +
       '<div class="ts"><small>Nutzer</small><b class="num" data-t="tu-' + t + '"></b></div>' +
       '<div class="ts"><small>Laune</small><b data-t="ts-' + t + '" data-s="tsS-' + t + '"></b></div>' +
-      '<div class="ts"><small>Kündigen/Monat</small><b class="num" data-t="tc-' + t + '"></b></div>' +
+      // Free-Nutzer zahlen nichts, können also nicht kündigen – sie hören auf.
+      '<div class="ts"><small>' + (t === 'free' ? 'Hören auf/Monat' : 'Kündigen/Monat') + '</small><b class="num" data-t="tc-' + t + '"></b></div>' +
       '</div><p class="small tier-issue" data-t="ti-' + t + '"></p></article>';
     return html;
   }
   function wtpCardHTML() {
     const tiers = PAID.filter((t) => E.tierUnlocked(st, t));
     return (
-      '<div class="card"><div class="card-h"><h3 class="card-t">Was ist dein Abo wert?</h3></div>' +
-      '<p class="small muted">Balken = so viel ist das Abo der Gruppe wert. Strich = dein Preis. Liegt der Strich hinter dem Balken, ist es dieser Gruppe zu teuer.</p>' +
+      '<div class="card" data-anchor="wtp"><div class="card-h"><h3 class="card-t">Was ist dein Abo wert?</h3></div>' +
+      '<p class="small muted">Balken = so viel ist das Abo der Gruppe wert. Strich = dein Preis. Gepunktet = ihr Budget: Mehr zahlt die Gruppe nicht, egal wie gut das Abo ist.</p>' +
       (tiers.length > 1
         ? '<div class="chips">' + tiers.map((t) => '<button class="chip" type="button" data-act="wtpTier" data-v="' + t + '" aria-pressed="' + (ui.wtpTier === t) + '">' + TIER[t].name + '</button>').join('') + '</div>'
         : '') +
-      '<div class="wtp-list" data-x="wtp"></div></div>'
+      '<div class="wtp-list" data-x="wtp"></div>' +
+      '<p class="wtp-legend small"><b class="bad-ink">zu teuer</b>: über ihrem Budget · <b class="warn-ink">lohnt nicht</b>: weniger wert als der Preis · <b class="good-ink">fair</b>: passt</p></div>'
     );
   }
   function wtpBind(el) {
@@ -2948,27 +3366,34 @@
     const key = t + price + '|' + pv.wtp.map((w) => U.round(w.value, 1)).join(',');
     if (el._k === key) return;
     el._k = key;
-    el.innerHTML = pv.wtp
+    // Wie die Engine: Der Preis-Teil der Laune vergleicht den Preis mit dem Budget der Gruppe
+    // (Zahlungsbereitschaft × 1,05). Der Wert entscheidet, ob sich ein Abo für sie lohnt.
+    // patchHTML statt innerHTML: gleiche Zeilen bleiben stehen, nur Breiten und Zahlen ändern sich
+    patchHTML(el, pv.wtp
       .map((w) => {
         const s = SEG[w.seg];
-        const scale = Math.max(w.value, price, 0.01) * 1.18;
-        const ok = w.value >= price;
+        const budget = U.safe(+w.wtp, 0) * 1.05;
+        const scale = Math.max(w.value, price, budget, 0.01) * 1.18;
+        const st8 = price > budget + 0.004 ? 'bad' : w.value < price ? 'warn' : 'good';
+        const lbl = st8 === 'bad' ? 'zu teuer' : st8 === 'warn' ? 'lohnt nicht' : 'fair';
+        const at = (v) => ((100 * v) / scale).toFixed(1) + '%';
         return (
-          '<div class="wtp-row" data-state="' + (ok ? 'good' : 'bad') + '"><span class="wtp-seg">' + s.icon + ' ' + esc(s.short) + '</span>' +
-          '<span class="wtp-bar"><span class="wtp-val" style="width:' + ((100 * w.value) / scale).toFixed(1) + '%"></span><span class="wtp-price" style="left:' + ((100 * price) / scale).toFixed(1) + '%"></span></span>' +
-          '<span class="wtp-num num">' + U.fmtPrice(w.value) + '<small>' + (ok ? 'fair' : 'zu teuer') + '</small></span></div>'
+          '<div class="wtp-row" data-state="' + st8 + '"><span class="wtp-seg">' + s.icon + ' ' + esc(s.short) + '</span>' +
+          '<span class="wtp-bar"><span class="wtp-val" style="width:' + at(w.value) + '"></span><span class="wtp-budget" style="left:' + at(budget) + '"></span><span class="wtp-price" style="left:' + at(price) + '"></span></span>' +
+          '<span class="wtp-num num">' + U.fmtPrice(w.value) + '<small>' + lbl + '</small></span></div>'
         );
       })
-      .join('');
+      .join(''));
   }
   function abosBinds() {
     const map = {
       aMrr: () => money(d.mrr),
       aSubs: () => num(d.subs),
+      // ein Abo pro Zeile, damit auch „Business 8.903“ ganz zu sehen ist
       aSubsSub: () =>
         PAID.filter((t) => st.tiers[t].on)
           .map((t) => TIER[t].name + ' ' + num(d.tierUsers[t]))
-          .join(' · ') || 'kein Abo aktiv',
+          .join('\n') || 'kein Abo aktiv',
       aSat: () => {
         const s = paidSat();
         return s == null ? '–' : Math.round(s) + ' %';
@@ -2982,9 +3407,19 @@
         return s == null ? 'noch niemand' : satEmoji(s) + ' ' + satWord(s);
       },
       aChurn: () => U.fmtInt(Math.round(st.month.churned || 0)),
-      aReasons: reasonSentence,
       hearts: heartsBind,
-      heartsSum: reasonSentence,
+      heartsVis: (el) => {
+        const v = heartsHaveData() ? '' : 'hidden';
+        if (el.style.visibility !== v) el.style.visibility = v;
+      },
+      heartsSum: (el) => {
+        const on = heartsHaveData();
+        const v = on ? '' : 'hidden';
+        if (el.style.visibility !== v) el.style.visibility = v;
+        const L = on ? churnLines() : ['', ''];
+        setText(el.firstElementChild, L[0]);
+        setText(el.lastElementChild, L[1]);
+      },
       lockSubs: () => num(d.subs),
       adsGain: () => 'ca. ' + money(d.free * D.ADS.revenuePerUserDay * 30) + ' im Monat',
       wtp: wtpBind,
@@ -2993,7 +3428,7 @@
     E.TIER_IDS.forEach((t) => {
       const changed = () => Math.abs(draftOf(t) - st.tiers[t].price) >= 0.005;
       map['draft-' + t] = () => U.fmtPrice(draftOf(t));
-      map['draftNote-' + t] = () => (changed() ? 'jetzt ' + U.fmtPrice(st.tiers[t].price) : 'pro Monat');
+      map['draftNote-' + t] = () => (changed() ? (st.tiers[t].on ? 'jetzt ' : 'statt ') + U.fmtPrice(st.tiers[t].price) : 'pro Monat');
       map['pvBtnsH-' + t] = () => !changed();
       map['step-' + t] = () => '± ' + U.fmtPrice(D.PRICE_STEPS[stepIdx(t)]);
       map['tu-' + t] = () => num(d.tierUsers[t]);
@@ -3033,8 +3468,12 @@
   }
   function previewHTML(t, pv) {
     const tt = st.tiers[t];
-    const changed = Math.abs(pv.price - tt.price) >= 0.005;
+    // Ist das Abo aus, vergleicht die Engine mit dem eingeschalteten Abo zum gespeicherten Preis (basePrice).
+    const off = pv.off != null ? !!pv.off : !tt.on;
+    const base = pv.basePrice != null ? pv.basePrice : tt.price;
+    const changed = Math.abs(pv.price - base) >= 0.005;
     const sat = Math.round(pv.satAfter);
+    const now = !off && pv.satNow != null && isFinite(pv.satNow) ? Math.round(pv.satNow) : null;
     const p3b = pv.profitIn3Before != null ? pv.profitIn3Before : pv.mrrIn3Before;
     const p3a = pv.profitIn3After != null ? pv.profitIn3After : pv.mrrIn3After;
     let verdict;
@@ -3056,14 +3495,27 @@
       vs = 'info';
     }
     const up = (a, b) => (a > b * 1.02 + 0.05 ? 'good' : a < b * 0.98 - 0.05 ? 'bad' : '');
+    const before = Math.round(pv.satBefore);
+    let satHTML;
+    if (now != null) {
+      // „jetzt“ = echte Laune der Abonnenten (wie in der Karte), danach das Ziel, auf das sie zuläuft
+      satHTML =
+        '<b>Laune: jetzt ' + now + ' % → pendelt sich bei ' + sat + ' % ein</b>' +
+        '<small class="muted">' + (changed && before !== sat ? 'Ohne Preisänderung: ' + before + ' %' : satEmoji(pv.satAfter) + ' ' + satWord(pv.satAfter)) + '</small>';
+    } else {
+      satHTML =
+        '<b>Laune danach: ' + sat + ' %</b>' +
+        '<small class="muted">' + (changed ? 'bei ' + U.fmtPrice(base) + ': ' + before + ' %' : satEmoji(pv.satAfter) + ' ' + satWord(pv.satAfter)) + '</small>';
+    }
     return (
       '<div class="pv-top"><div class="pv-crowd" role="img" aria-label="Laune danach: ' + sat + ' Prozent">' + [-14, -7, 0, 7, 14].map((o) => crowdFace(pv.satAfter + o)).join('') + '</div>' +
-      '<div class="pv-sat"><b>Laune danach: ' + sat + ' %</b>' + (changed ? '<small class="muted">jetzt ' + Math.round(pv.satBefore) + ' %</small>' : '<small class="muted">' + satWord(pv.satAfter) + '</small>') + '</div></div>' +
+      '<div class="pv-sat">' + satHTML + '</div></div>' +
+      (changed ? '<p class="pv-cmp small muted">Vergleich: ' + (off ? 'bei ' : 'jetzt ') + U.fmtPrice(base) + ' → bei ' + U.fmtPrice(pv.price) + '</p>' : '') +
       '<div class="pv-grid">' +
       pvCell('Neue Abos/Monat', changed ? fmtFlow(pv.newPerMonthBefore) + ' → ' + fmtFlow(pv.newPerMonthAfter) : fmtFlow(pv.newPerMonthAfter), '', changed ? up(pv.newPerMonthAfter, pv.newPerMonthBefore) : '') +
       pvCell('Kündigen sofort', pv.leaveNow >= 0.5 ? U.fmtInt(Math.round(pv.leaveNow)) : '0', pv.leaveNow >= 0.5 ? 'Preisschock!' : '', pv.leaveNow >= 0.5 ? 'bad' : '') +
       pvCell('Kündigungsrate', changed ? pct(pv.churnBefore) + ' → ' + pct(pv.churnAfter) : pct(pv.churnAfter), 'pro Monat', changed ? (pv.churnAfter > pv.churnBefore + 0.005 ? 'bad' : pv.churnAfter < pv.churnBefore - 0.005 ? 'good' : '') : '') +
-      pvCell('Umsatz in 3 Monaten', money(pv.mrrIn3After), changed ? 'statt ' + money(pv.mrrIn3Before) : 'jetzt ' + money(pv.mrrBefore), changed ? up(pv.mrrIn3After, pv.mrrIn3Before) : '') +
+      pvCell('Umsatz in 3 Monaten', money(pv.mrrIn3After), changed ? 'statt ' + money(pv.mrrIn3Before) : off ? '' : 'jetzt ' + money(pv.mrrBefore), changed ? up(pv.mrrIn3After, pv.mrrIn3Before) : '') +
       '</div><p class="pv-verdict" data-state="' + vs + '">' + verdict + '</p>' +
       (tt.on && pv.cooldown > 0 ? '<p class="small warn-ink">⏳ Preis erst ' + inDays(pv.cooldown) + ' wieder änderbar. Ständige Änderungen verärgern Kunden.</p>' : '')
     );
@@ -3081,46 +3533,156 @@
     const T = TABS[ui.tab];
     if (T && T.binder) T.binder.run();
   }
+  /**
+   * Ersetzt den Inhalt von el durch html, fasst dabei aber nur an, was sich wirklich
+   * geändert hat: gleiche Struktur → nur Texte und Attribute (billig für Stil und Layout).
+   */
+  function patchHTML(el, html) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    morph(el, tpl.content);
+  }
+  function morph(a, b) {
+    const bn = b.childNodes;
+    for (let i = 0; i < bn.length; i++) {
+      const x = a.childNodes[i];
+      const y = bn[i];
+      if (!x) a.appendChild(y.cloneNode(true));
+      else if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName) a.replaceChild(y.cloneNode(true), x);
+      else if (x.nodeType !== 1) {
+        if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue;
+      } else {
+        const xa = x.attributes;
+        for (let k = xa.length - 1; k >= 0; k--) if (!y.hasAttribute(xa[k].name)) x.removeAttribute(xa[k].name);
+        const ya = y.attributes;
+        for (let k = 0; k < ya.length; k++) if (x.getAttribute(ya[k].name) !== ya[k].value) x.setAttribute(ya[k].name, ya[k].value);
+        morph(x, y);
+      }
+    }
+    while (a.childNodes.length > bn.length) a.removeChild(a.lastChild);
+  }
+  // Bereiche außerhalb des Bildes (weit unten im Tab oder Tab versteckt) werden nicht
+  // nachgezogen; kommen sie ins Bild, holen sie das sofort nach (onShow).
+  let visIO = null;
+  function watchVis(el, onShow) {
+    if (!el || el._visW) return;
+    el._visW = true;
+    el._onShow = onShow;
+    if (!visIO) {
+      if (typeof window.IntersectionObserver !== 'function') return;
+      visIO = new window.IntersectionObserver(
+        (list) =>
+          list.forEach((e) => {
+            const t = e.target;
+            if (!t.isConnected) {
+              visIO.unobserve(t);
+              return;
+            }
+            const was = t._vis;
+            t._vis = e.isIntersecting;
+            if (t._vis && was === false && t._onShow) t._onShow();
+          }),
+        { rootMargin: '160px 0px' }
+      );
+    }
+    visIO.observe(el);
+  }
+  const offscreen = (el) => el._vis === false;
+  /** Was die Preisvorschau beeinflusst: neu rechnen nur, wenn sich davon etwas ändert. */
+  function previewKey(t) {
+    const tt = st.tiers[t];
+    return [draftOf(t), tt.price, tt.on ? 1 : 0, tt.lastChange, st.day, E.tierUnlocked(st, t) ? 1 : 0].join('|');
+  }
   function updatePreviews(force) {
     if (ui.tab !== 'abos' || !st) return;
-    const now = Date.now();
-    if (!force && now - (ui.pvAt || 0) < 900) return;
-    ui.pvAt = now;
     PAID.forEach((t) => {
       const box = $('#pv-' + t);
       if (!box) return;
-      let pv = null;
-      try {
-        pv = E.previewPrice(st, t, draftOf(t));
-      } catch (e) {
-        console.error(e);
+      watchVis(box, () => updatePreviews(false));
+      const key = previewKey(t);
+      if (force || box._pk !== key) {
+        box._pk = key;
+        let pv = null;
+        try {
+          pv = E.previewPrice(st, t, draftOf(t));
+        } catch (e) {
+          console.error(e);
+        }
+        ui.pv[t] = pv; // auch für "Was ist dein Abo wert?"
+        box._next = pv ? previewHTML(t, pv) : '';
       }
-      ui.pv[t] = pv;
-      const html = pv ? previewHTML(t, pv) : '';
-      if (box._h !== html) {
-        box._h = html;
-        box.innerHTML = html;
+      // Ins DOM nur, wenn die Vorschau zu sehen ist (sonst beim Hineinscrollen).
+      if ((force || !offscreen(box)) && box._h !== box._next) {
+        box._h = box._next;
+        patchHTML(box, box._next);
       }
     });
   }
   function reviewHTML(r) {
-    const s = SEG[r.seg];
+    const s = own(SEG, r.seg);
+    const tier = own(TIER, r.tier);
+    const stars = U.clamp(int0(Math.round(U.safe(+r.stars, 0))), 0, 5);
     return (
-      '<div class="review" data-kind="' + esc(r.kind) + '"><div class="rv-top"><span class="rv-stars" aria-label="' + r.stars + ' von 5 Sternen">' + starsTxt(r.stars) + '</span>' +
-      '<b>' + esc(r.name) + '</b><small class="muted">' + (s ? s.icon + ' ' : '') + esc(TIER[r.tier] ? TIER[r.tier].name : '') + ' · ' + ago(r.day) + '</small></div>' +
+      '<div class="review" data-kind="' + esc(r.kind) + '"><div class="rv-top"><span class="rv-stars" aria-label="' + stars + ' von 5 Sternen">' + starsTxt(stars) + '</span>' +
+      '<b>' + esc(r.name) + '</b><small class="muted">' + (s ? s.icon + ' ' : '') + esc(tier ? tier.name : '') + ' · <span class="rv-ago">' + ago(r.day) + '</span></small></div>' +
       '<p>' + esc(r.text) + '</p></div>'
     );
   }
+  /** Bewertungen: neue oben einfügen, alte unten entfernen, nur die "vor N Tagen"-Texte nachziehen. */
   function updateReviews(force) {
     const box = $('#reviews');
     if (!box) return;
-    const f = st.reviews[0];
-    const key = st.reviews.length + ':' + (f ? f.day + f.name + f.text : '') + ':' + Math.floor(st.day / 3);
-    if (!force && box._k === key) return;
-    box._k = key;
-    box.innerHTML = st.reviews.length
-      ? st.reviews.slice(0, C.reviewsMax || 40).map(reviewHTML).join('')
-      : '<p class="muted small">Noch keine Bewertungen. Die kommen, sobald ein paar Leute deinen Bot nutzen.</p>';
+    watchVis(box, () => updateReviews(false));
+    if (!force && offscreen(box)) return;
+    const n = Math.min(st.reviews.length, C.reviewsMax || 40);
+    if (!force && box._k1 === st.reviews[0] && box._kn === n && box._kd === st.day) return; // nichts Neues
+    box._k1 = st.reviews[0];
+    box._kn = n;
+    box._kd = st.day;
+    const list = st.reviews.slice(0, n).filter((r) => r && typeof r === 'object');
+    if (!list.length) {
+      if (box._els !== 'empty') {
+        box._els = 'empty';
+        box.innerHTML = '<p class="muted small">Noch keine Bewertungen. Die kommen, sobald ein paar Leute deinen Bot nutzen.</p>';
+      }
+      return;
+    }
+    if (force || !(box._els instanceof Map)) {
+      box.textContent = '';
+      box._els = new Map();
+    }
+    const old = box._els;
+    const els = new Map();
+    let prev = null;
+    list.forEach((r) => {
+      let el = old.get(r);
+      if (!el) {
+        const tpl = document.createElement('template');
+        tpl.innerHTML = reviewHTML(r);
+        el = tpl.content.firstElementChild;
+        el._ago = el.querySelector('.rv-ago');
+        el._day = st.day;
+        el._rv = r;
+        watchVis(el, () => agoLabel(el)); // "vor N Tagen" nur nachziehen, wenn die Bewertung zu sehen ist
+      }
+      els.set(r, el);
+      const want = prev ? prev.nextSibling : box.firstChild;
+      if (el !== want) box.insertBefore(el, want);
+      prev = el;
+    });
+    old.forEach((el, r) => {
+      if (!els.has(r)) el.remove();
+    });
+    box._els = els;
+    els.forEach((el) => {
+      if (!offscreen(el)) agoLabel(el);
+    });
+  }
+  function agoLabel(el) {
+    if (!st || el._day === st.day || !el._ago || !el._rv) return;
+    el._day = st.day;
+    const v = ago(el._rv.day);
+    if (el._ago.textContent !== v) el._ago.textContent = v;
   }
   INPUT.price = (el) => {
     const t = el.dataset.tier;
@@ -3216,12 +3778,23 @@
     return isMoney ? s + ' €' : s;
   }
   const CH = { W: 320, H: 150, pl: 2, pr: 8, pt: 16, pb: 20 };
-  function gridSVG(ticks, Y, isMoney) {
+  /** Linker Rand für die Achsen-Beschriftung: so breit wie die längste Zahl (geschätzt für Schrift 10 px). */
+  function gutterFor(ticks, isMoney) {
+    const w = (s) => {
+      let x = 0;
+      for (const ch of s) x += /[0-9−]/.test(ch) ? 5.7 : /[ ,.]/.test(ch) ? 2.7 : ch === 'M' ? 8.7 : ch === '€' ? 6.2 : /[il]/.test(ch) ? 2.5 : 5.4;
+      return x;
+    };
+    const max = Math.max.apply(null, ticks.map((v) => w(axisFmt(v, isMoney))));
+    return Math.round(U.clamp(max + 8, 22, 64));
+  }
+  /** Gitterlinien mit Beschriftung LINKS NEBEN der Fläche (pl = linker Rand): Säulen und Linien verdecken sie nie. */
+  function gridSVG(ticks, Y, isMoney, pl) {
     return ticks
       .map((v) => {
         const y = Y(v).toFixed(1);
-        return '<line class="grid' + (v === 0 ? ' zero' : '') + '" x1="' + CH.pl + '" x2="' + (CH.W - CH.pr) + '" y1="' + y + '" y2="' + y + '"/>' +
-          '<text class="tick" x="' + CH.pl + '" y="' + (Y(v) - 4).toFixed(1) + '">' + axisFmt(v, isMoney) + '</text>';
+        return '<line class="grid' + (v === 0 ? ' zero' : '') + '" x1="' + pl + '" x2="' + (CH.W - CH.pr) + '" y1="' + y + '" y2="' + y + '"/>' +
+          '<text class="tick" x="' + (pl - 5) + '" y="' + (Y(v) + 3.5).toFixed(1) + '" text-anchor="end">' + axisFmt(v, isMoney) + '</text>';
       })
       .join('');
   }
@@ -3243,10 +3816,12 @@
     );
     const top = niceMax(mx);
     const bot = mn < 0 ? -niceMax(-mn) : 0;
-    const X = (i) => CH.pl + (i / (n - 1)) * (CH.W - CH.pl - CH.pr);
+    const ticks = bot < 0 ? [bot, 0, top] : [0, top / 2, top];
+    const pl = gutterFor(ticks, opts.money);
+    const X = (i) => pl + (i / (n - 1)) * (CH.W - pl - CH.pr);
     const Y = (v) => CH.pt + (1 - (v - bot) / (top - bot)) * (CH.H - CH.pt - CH.pb);
-    let g = gridSVG(bot < 0 ? [bot, 0, top] : [0, top / 2, top], Y, opts.money);
-    g += '<text class="tick" x="' + CH.pl + '" y="' + (CH.H - 4) + '">' + esc(opts.x0) + '</text><text class="tick" x="' + (CH.W - CH.pr) + '" y="' + (CH.H - 4) + '" text-anchor="end">' + esc(opts.x1) + '</text>';
+    let g = gridSVG(ticks, Y, opts.money, pl);
+    g += '<text class="tick" x="' + pl + '" y="' + (CH.H - 4) + '">' + esc(opts.x0) + '</text><text class="tick" x="' + (CH.W - CH.pr) + '" y="' + (CH.H - 4) + '" text-anchor="end">' + esc(opts.x1) + '</text>';
     series.forEach((s, si) => {
       const pts = s.vals.map((v, i) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ');
       if (si === 0) g += '<path class="area ' + s.cls + '" d="M' + X(0).toFixed(1) + ',' + Y(Math.max(bot, 0)).toFixed(1) + ' L' + pts.replace(/ /g, ' L') + ' L' + X(n - 1).toFixed(1) + ',' + Y(Math.max(bot, 0)).toFixed(1) + ' Z"/>';
@@ -3260,7 +3835,7 @@
       series,
       fmt: opts.money ? money : num,
       xLabel: opts.xLabel,
-      idx: (fx) => Math.round(((fx - CH.pl) / (CH.W - CH.pl - CH.pr)) * (n - 1)),
+      idx: (fx) => Math.round(((fx - pl) / (CH.W - pl - CH.pr)) * (n - 1)),
     };
   }
   /** Säulen: Umsatz (c2) und Kosten (c1) pro Monat. */
@@ -3271,9 +3846,13 @@
       el._cd = null;
       return;
     }
-    const top = niceMax(Math.max(1, ...L.map((m) => Math.max(m.revenue, m.costs))));
+    const rev = (m) => Math.max(0, U.safe(+m.revenue, 0));
+    const cost = (m) => Math.max(0, U.safe(+m.costs, 0));
+    const top = niceMax(Math.max(1, ...L.map((m) => Math.max(rev(m), cost(m)))));
     const Y = (v) => CH.pt + (1 - v / top) * (CH.H - CH.pt - CH.pb);
-    const slot = (CH.W - CH.pl - CH.pr) / L.length;
+    const ticks = [0, top / 2, top];
+    const pl = gutterFor(ticks, true);
+    const slot = (CH.W - pl - CH.pr) / L.length;
     const bw = Math.max(3, Math.min(14, (slot - 8) / 2));
     const col = (x, v, cls) => {
       const y = Y(v);
@@ -3284,24 +3863,24 @@
       return '<path class="col ' + cls + '" d="M' + x.toFixed(1) + ' ' + yb + ' V' + (y + r).toFixed(1) + ' Q' + x.toFixed(1) + ' ' + y.toFixed(1) + ' ' + (x + r).toFixed(1) + ' ' + y.toFixed(1) +
         ' H' + (x + bw - r).toFixed(1) + ' Q' + (x + bw).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (x + bw).toFixed(1) + ' ' + (y + r).toFixed(1) + ' V' + yb + ' Z"/>';
     };
-    let g = gridSVG([0, top / 2, top], Y, true);
+    let g = gridSVG(ticks, Y, true, pl);
     L.forEach((m, i) => {
-      const x0 = CH.pl + i * slot + (slot - (2 * bw + 2)) / 2;
-      g += col(x0, m.revenue, 'c2') + col(x0 + bw + 2, m.costs, 'c1');
+      const x0 = pl + i * slot + (slot - (2 * bw + 2)) / 2;
+      g += col(x0, rev(m), 'c2') + col(x0 + bw + 2, cost(m), 'c1');
       if (i === 0 || i === L.length - 1 || (L.length > 6 && i === Math.floor(L.length / 2)))
-        g += '<text class="tick" x="' + (CH.pl + (i + 0.5) * slot).toFixed(1) + '" y="' + (CH.H - 4) + '" text-anchor="middle">' + U.MONTHS[m.m % 12].slice(0, 3) + '</text>';
+        g += '<text class="tick" x="' + (pl + (i + 0.5) * slot).toFixed(1) + '" y="' + (CH.H - 4) + '" text-anchor="middle">' + (U.MONTHS[Math.abs(int0(m.m)) % 12] || '').slice(0, 3) + '</text>';
     });
     el.innerHTML = '<svg class="chart-svg" viewBox="0 0 ' + CH.W + ' ' + CH.H + '" role="img" aria-label="Umsatz und Kosten der letzten ' + L.length + ' Monate">' + g + '</svg><div class="tip" hidden></div>';
     el._cd = {
       n: L.length,
-      X: (i) => CH.pl + (i + 0.5) * slot,
+      X: (i) => pl + (i + 0.5) * slot,
       series: [
-        { name: 'Umsatz', cls: 'c2', vals: L.map((m) => m.revenue) },
-        { name: 'Kosten', cls: 'c1', vals: L.map((m) => m.costs) },
+        { name: 'Umsatz', cls: 'c2', vals: L.map(rev) },
+        { name: 'Kosten', cls: 'c1', vals: L.map(cost) },
       ],
       fmt: money,
       xLabel: (i) => U.fmtMonth(L[i].m),
-      idx: (fx) => Math.floor((fx - CH.pl) / slot),
+      idx: (fx) => Math.floor((fx - pl) / slot),
     };
   }
   function chartPoint(ev) {
@@ -3374,7 +3953,7 @@
       else if (s === 'team') x = JSON.stringify(st.team) + (st.flags.ada !== undefined ? 'a' : '');
       else if (s === 'markt') x = st.world;
       else if (s === 'berichte') x = st.months.length + ':' + st.zeugnisse.length;
-      else if (s === 'erfolge') x = Object.keys(st.achievements).length + ':' + st.quest;
+      else if (s === 'erfolge') x = Object.keys(st.achievements).length + ':' + st.quest + ':' + (typeof E.questsDone === 'function' ? E.questsDone(st) : '');
       else x = [settings.sound, settings.vibrate, settings.theme, P.cloud.available(), ui.exportCode ? 1 : 0].join(',');
       return s + '|' + x;
     },
@@ -3399,28 +3978,29 @@
     mainEl.scrollTop = 0;
   };
   const FIRMA = {};
+  const AW_TICKS = [0.01, 0.1, 0.25, 0.5, 1]; // Striche der Bekanntheits-Skala (Wurzel-Skala)
   FIRMA.uebersicht = () =>
     '<div class="tiles tiles-4">' +
-    '<div class="tile"><small>Firmenwert</small><b data-t="fVal"></b><small data-t="fValSub"></small></div>' +
+    '<div class="tile"><small>Firmenwert</small><b data-t="fVal"></b><small class="lines" data-t="fValSub"></small></div>' +
     '<div class="tile"><small>Dein Anteil</small><b data-t="fEq"></b><small data-t="fWealth"></small></div>' +
     '<div class="tile"><small>Kontostand</small><b data-t="fCash" data-s="fCashS"></b><small>auf dem Konto</small></div>' +
     '<div class="tile"><small>Ergebnis</small><b data-t="fProf" data-s="fProfS"></b><small>pro Monat</small></div>' +
     '</div>' +
-    '<div class="card"><div class="kv-list">' + kv('Umsatz pro Monat', '<span data-t="fRev"></span>') + kv('Kosten pro Monat', '<span data-t="fCost"></span>') + kv('Investiert (Gesamt)', '<span data-t="fInv"></span>') + '</div></div>' +
-    '<div class="card chart-card"><div class="card-h"><h3 class="card-t">Nutzer &amp; Abos</h3></div>' +
+    '<div class="card"><div class="kv-list">' + kv('Umsatz pro Monat', '<span data-t="fRev"></span>') + kv('Kosten pro Monat', '<span data-t="fCost"></span>') + kv('Von Investoren (gesamt)', '<span data-t="fInv"></span>') + '</div></div>' +
+    '<div class="card chart-card" data-anchor="ch-users"><div class="card-h"><h3 class="card-t">Nutzer &amp; Abos</h3></div>' +
     '<div class="legend"><span><i class="key c1"></i>Nutzer <b class="num" data-t="lgU"></b></span><span><i class="key c2"></i>Abos <b class="num" data-t="lgS"></b></span></div>' +
     '<div class="chart" data-x="chUsers"></div></div>' +
-    '<div class="card chart-card"><div class="card-h"><h3 class="card-t">Kontostand</h3><b class="num" data-t="lgC"></b></div><div class="chart" data-x="chCash"></div></div>' +
-    '<div class="card chart-card"><div class="card-h"><h3 class="card-t">Umsatz &amp; Kosten pro Monat</h3></div>' +
+    '<div class="card chart-card" data-anchor="ch-cash"><div class="card-h"><h3 class="card-t">Kontostand</h3><b class="num" data-t="lgC"></b></div><div class="chart" data-x="chCash"></div></div>' +
+    '<div class="card chart-card" data-anchor="ch-months"><div class="card-h"><h3 class="card-t">Umsatz &amp; Kosten pro Monat</h3></div>' +
     '<div class="legend"><span><i class="key sq c2"></i>Umsatz</span><span><i class="key sq c1"></i>Kosten</span></div><div class="chart" data-x="chMonths"></div></div>' +
-    '<div class="card"><div class="card-h"><h3 class="card-t">Neuigkeiten</h3></div><div class="news" data-x="news"></div></div>';
+    '<div class="card" data-anchor="news"><div class="card-h"><h3 class="card-t">Neuigkeiten</h3></div><div class="news" data-x="news"></div></div>';
   FIRMA.werbung = () => {
     const camp = D.CAMPAIGNS.map((c) => {
       const segs = Object.keys(c.boost || {})
         .map((k) => (SEG[k] ? SEG[k].icon : ''))
         .join(' ');
       return (
-        '<div class="row-item camp" id="camp-' + c.id + '"><span class="ri-ico" aria-hidden="true">' + c.icon + '</span>' +
+        '<div class="row-item camp" id="camp-' + c.id + '" data-anchor="camp-' + c.id + '"><span class="ri-ico" aria-hidden="true">' + c.icon + '</span>' +
         '<div class="ri-body"><b>' + esc(c.name) + '</b><small>' + esc(c.desc) + '</small>' +
         '<small class="muted">' + (c.cost ? money(c.cost) : 'gratis') + ' · ' + U.fmtDays(c.days) + ' · erreicht ' + segs + '</small>' +
         '<small class="camp-st" data-t="cst-' + c.id + '" data-s="cstS-' + c.id + '"></small></div>' +
@@ -3428,12 +4008,16 @@
       );
     }).join('');
     const W = D.WORLD;
+    // Wurzel-Skala: 1 % ist noch zu sehen, 33 % und 79 % bleiben unterscheidbar (Striche bei 10, 25, 50 %)
     const aw = SEGS.map(
       (s) =>
-        '<div class="aw-row"><span class="aw-seg">' + s.icon + ' ' + esc(s.short) + '</span><span class="bar bar-brand"><span data-w="awW-' + s.id + '"></span></span><b class="num" data-t="awT-' + s.id + '"></b></div>'
-    ).join('');
+        '<div class="aw-row"><span class="aw-seg">' + s.icon + ' ' + esc(s.short) + '</span><span class="bar bar-brand aw-bar"><span data-w="awW-' + s.id + '"></span></span><b class="num" data-t="awT-' + s.id + '"></b></div>'
+    ).join('') +
+      '<div class="aw-row aw-axis" aria-hidden="true"><span></span><span class="aw-scale">' +
+      AW_TICKS.map((v) => '<i style="left:' + (100 * Math.sqrt(v)).toFixed(1) + '%">' + Math.round(v * 100) + ' %</i>').join('') +
+      '</span><span></span></div>';
     return (
-      '<div class="card"><div class="card-h"><h3 class="card-t">Bekanntheit</h3></div><p class="small muted">So viele Leute aus jeder Zielgruppe kennen deinen Bot. Wer dich nicht kennt, kann dich nicht nutzen.</p><div class="aw-list">' + aw + '</div></div>' +
+      '<div class="card" data-anchor="aw"><div class="card-h"><h3 class="card-t">Bekanntheit</h3></div><p class="small muted">So viele Leute aus jeder Zielgruppe kennen deinen Bot. Wer dich nicht kennt, kann dich nicht nutzen. Die Skala ist unten gestreckt, damit man auch kleine Werte sieht.</p><div class="aw-list">' + aw + '</div></div>' +
       '<div class="card"><div class="card-h"><h3 class="card-t">Werbung</h3></div><div class="rows">' + camp + '</div></div>' +
       '<div class="card world"><div class="card-h"><h3 class="card-t">🌍 Weltmarkt</h3></div>' +
       (st.world
@@ -3447,9 +4031,9 @@
   FIRMA.team = () => {
     const roles = D.TEAM.map(
       (r) =>
-        '<div class="row-item role"><span class="ri-ico" aria-hidden="true">' + r.icon + '</span>' +
+        '<div class="row-item role" data-anchor="role-' + r.id + '"><span class="ri-ico" aria-hidden="true">' + r.icon + '</span>' +
         '<div class="ri-body"><b>' + esc(r.name) + '</b><small>' + esc(r.desc) + '</small><small class="muted">' + money(r.salary) + ' pro Monat und Person</small></div>' +
-        '<div class="stepper sm"><button class="btn btn-icon" type="button" data-act="fire" data-id="' + r.id + '" aria-label="' + esc(r.name) + ' entlassen" data-confirm="Entlassen?">' + ICON.minus + '</button>' +
+        '<div class="stepper sm"><button class="btn btn-icon" type="button" data-act="fire" data-id="' + r.id + '" data-x="fireOk-' + r.id + '" aria-label="' + esc(r.name) + ' entlassen" data-confirm="Entlassen?">' + ICON.minus + '</button>' +
         '<b class="num" data-t="tm-' + r.id + '"></b>' +
         '<button class="btn btn-icon" type="button" data-act="hire" data-id="' + r.id + '" aria-label="' + esc(r.name) + ' einstellen">' + ICON.plus + '</button></div></div>'
     ).join('');
@@ -3467,7 +4051,7 @@
         '<div class="mk-seg"><div class="row-sb"><b>' + s.icon + ' ' + esc(s.name) + '</b><span class="num" data-t="mkU-' + s.id + '"></span></div>' +
         '<div class="mk-grid"><span><small>Markt</small><b class="num" data-t="mkP-' + s.id + '"></b></span><span><small>kennen dich</small><b class="num" data-t="mkA-' + s.id + '"></b></span>' +
         '<span><small>wählen dich</small><b class="num" data-t="mkS-' + s.id + '"></b></span><span><small>Laune</small><b class="num" data-t="mkL-' + s.id + '"></b></span></div>' +
-        '<small class="muted">Zahlen bis ca. ' + money(s.wtp) + ' im Monat für ein gutes Abo.</small></div>'
+        '<small class="muted">Budget: bis ca. ' + money(s.wtp * 1.05) + ' im Monat für ein Abo. Teurer finden sie es zu teuer.</small></div>'
     ).join('');
     const comps = D.COMPETITORS.map(
       (c) =>
@@ -3487,10 +4071,10 @@
       .filter((k) => rs[k] > 0)
       .sort((a, z) => rs[z] - rs[a])
       .slice(0, 3)
-      .map((k) => rs[k] + '× ' + (E.REASON_LABEL[k] || k))
+      .map((k) => U.fmtInt(rs[k]) + '× ' + (E.REASON_LABEL[k] || k))
       .join(', ');
     return (
-      '<div class="report"><div class="rp-head"><b>' + U.fmtMonth(m.m) + '</b><b class="num" data-state="' + (m.profit >= 0 ? 'good' : 'bad') + '">' + U.fmtDelta(m.profit, money) + '</b></div>' +
+      '<div class="report" data-anchor="rp-' + int0(m.m) + '"><div class="rp-head"><b>' + U.fmtMonth(m.m) + '</b><b class="num" data-state="' + (m.profit >= 0 ? 'good' : 'bad') + '">' + U.fmtDelta(m.profit, money) + '</b></div>' +
       '<div class="rp-grid">' +
       '<span><small>Umsatz</small><b class="num">' + money(m.revenue) + '</b></span><span><small>Kosten</small><b class="num">' + money(m.costs) + '</b></span>' +
       '<span><small>Neue Nutzer</small><b class="num">' + U.fmtInt(m.newUsers) + '</b></span><span><small>Neue Abos</small><b class="num">' + U.fmtInt(m.newSubs) + '</b></span>' +
@@ -3499,24 +4083,26 @@
     );
   }
   function zeugnisHTML(z) {
+    const grades = z && z.grades && typeof z.grades === 'object' ? z.grades : {};
     const subj = D.ZEUGNIS.subjects
       .map((s) => {
-        const g = z.grades[s.id];
+        const g = U.clamp(int0(own(grades, s.id)), 0, 6); // 0 = unbekannt
         return (
           '<div class="zg-row"><span><b>' + esc(s.name) + '</b><small>' + esc(s.hint) + '</small></span>' +
-          '<span class="grade" data-state="' + (g <= 2 ? 'good' : g <= 4 ? 'warn' : 'bad') + '">' + g + '</span><small class="zg-word">' + GRADE_WORD[g] + '</small></div>'
+          '<span class="grade" data-state="' + (g <= 2 ? 'good' : g <= 4 ? 'warn' : 'bad') + '">' + (g ? g : '–') + '</span><small class="zg-word">' + (GRADE_WORD[g] || '') + '</small></div>'
         );
       })
       .join('');
     return (
-      '<div class="zeugnis"><div class="zg-head"><div><small>Jahreszeugnis</small><b>' + esc(st.bot.name) + ' · Jahr ' + z.year + '</b></div>' +
+      '<div class="zeugnis" data-anchor="zg-' + int0(z.year) + '"><div class="zg-head"><div><small>Jahreszeugnis</small><b>' + esc(st.bot.name) + ' · Jahr ' + U.fmtInt(Math.max(1, int0(z.year))) + '</b></div>' +
       '<div class="zg-avg"><small>Schnitt</small><b class="num">' + U.fmtDec(z.avg, 1) + '</b></div></div>' +
-      subj + '<p class="zg-remark">„' + esc(z.remark) + '"</p></div>'
+      subj + '<p class="zg-remark">„' + esc(z.remark) + '“</p></div>'
     );
   }
   FIRMA.berichte = () => {
-    const ms = st.months.slice(-24).reverse();
-    const zs = st.zeugnisse.slice().reverse();
+    const isObj = (x) => x && typeof x === 'object';
+    const ms = st.months.slice(-24).reverse().filter(isObj);
+    const zs = st.zeugnisse.slice().reverse().filter(isObj);
     return (
       (zs.length ? '<h3 class="sec-h">Jahreszeugnisse</h3>' + zs.map(zeugnisHTML).join('') : '') +
       '<h3 class="sec-h">Monatsberichte</h3>' +
@@ -3525,20 +4111,24 @@
   };
   FIRMA.erfolge = () => {
     const ach = D.ACHIEVEMENTS.map((a) => {
-      const got = st.achievements[a.id] !== undefined;
+      const day = own(st.achievements, a.id);
+      const got = day !== undefined;
       return (
         '<div class="ach' + (got ? ' got' : '') + '"><span class="ach-ico" aria-hidden="true">' + (got ? a.icon : '❔') + '</span><b>' + esc(a.name) + '</b><small>' + esc(a.desc) + '</small>' +
-        (got ? '<small class="muted">Tag ' + (st.achievements[a.id] + 1) + '</small>' : '') + '</div>'
+        (got ? '<small class="muted">Tag ' + U.fmtInt(Math.max(0, int0(day)) + 1) + '</small>' : '') + '</div>'
       );
     }).join('');
+    // Ziele können außer der Reihe geschafft werden: den Zustand fragt die Engine (E.questState)
+    const qState = (i) => (typeof E.questState === 'function' ? E.questState(st, i) : i < st.quest ? 'done' : i === st.quest ? 'cur' : 'todo');
+    const qDone = typeof E.questsDone === 'function' ? E.questsDone(st) : Math.min(int0(st.quest), D.QUESTS.length);
     const qs = D.QUESTS.map((q, i) => {
-      const state = i < st.quest ? 'done' : i === st.quest ? 'cur' : 'todo';
+      const state = qState(i);
       return '<li data-state="' + state + '"><span class="q-dot">' + (state === 'done' ? ICON.check : i + 1) + '</span><span><b>' + esc(q.title) + '</b><small>' + esc(q.goal) + '</small></span></li>';
     }).join('');
-    const got = Object.keys(st.achievements).length;
+    const got = D.ACHIEVEMENTS.filter((a) => own(st.achievements, a.id) !== undefined).length;
     return (
       '<div class="card"><div class="card-h"><h3 class="card-t">Erfolge</h3><span class="chip num">' + got + ' / ' + D.ACHIEVEMENTS.length + '</span></div><div class="ach-grid">' + ach + '</div></div>' +
-      '<div class="card"><div class="card-h"><h3 class="card-t">Ziele von Tante Tera</h3><span class="chip num">' + Math.min(st.quest, D.QUESTS.length) + ' / ' + D.QUESTS.length + '</span></div><ol class="quest-list">' + qs + '</ol></div>'
+      '<div class="card"><div class="card-h"><h3 class="card-t">Ziele von Tante Tera</h3><span class="chip num">' + qDone + ' / ' + D.QUESTS.length + '</span></div><ol class="quest-list">' + qs + '</ol></div>'
     );
   };
   FIRMA.einstellungen = () => {
@@ -3557,14 +4147,10 @@
       themes.map(([v, l]) => '<button class="seg-btn" type="button" role="radio" data-act="theme" data-v="' + v + '" id="theme-' + v + '" aria-checked="' + (settings.theme === v) + '" aria-selected="' + (settings.theme === v) + '">' + l + '</button>').join('') +
       '</div></div>' +
       '<div class="card"><div class="card-h"><h3 class="card-t">Spielstand</h3></div>' +
-      '<p class="small muted">Dein Spiel wird automatisch auf diesem Gerät gespeichert. Mit dem Spielstand-Code nimmst du es auf ein anderes Gerät mit.</p>' +
-      (ui.exportCode
-        ? '<label class="small" for="export-code"><b>Dein Code</b></label><textarea class="field code-field" id="export-code" readonly rows="3">' + esc(ui.exportCode) + '</textarea>' +
-          '<button class="btn btn-block" type="button" data-act="copySave">' + ICON.copy + ' Code kopieren</button>'
-        : '<button class="btn btn-block" type="button" data-act="exportSave">Spielstand-Code erstellen</button>') +
-      '<label class="small" for="import-code"><b>Code einfügen</b></label><textarea class="field code-field" id="import-code" rows="3" placeholder="Code hier einfügen…"></textarea>' +
-      '<button class="btn btn-block" type="button" data-act="importSave" data-confirm="Aktuelles Spiel ersetzen?">Spielstand laden</button></div>' +
-      '<div class="card"><div class="card-h"><h3 class="card-t">' + ICON.cloud + ' Cloud</h3><span class="chip" data-t="cloudSt"></span></div>' +
+      '<p class="small muted" data-x="saveTxt"></p>' +
+      (ui.exportCode ? exportBoxHTML('export-code', freshCode()) : '<button class="btn btn-block" type="button" data-act="exportSave">Spielstand-Code erstellen</button>') +
+      importBoxHTML('import-code') + '</div>' +
+      '<div class="card"><div class="card-h"><h3 class="card-t">' + ICON.cloud + ' Cloud</h3><span class="chip" data-x="cloudSt"></span></div>' +
       '<p class="small" data-t="cloudTxt"></p>' +
       (P.cloud.available() ? '<button class="btn btn-block" type="button" data-act="cloudSave">Jetzt in die Cloud speichern</button>' : '') + '</div>' +
       '<div class="card"><div class="card-h"><h3 class="card-t">Neues Spiel</h3></div><p class="small muted">Fängt ganz von vorne an, in Tante Teras Garage. Dein jetziger Spielstand ist dann weg.</p>' +
@@ -3576,14 +4162,32 @@
   };
   function newsHTML() {
     return st.news.length
-      ? '<ul class="news-list">' + st.news.slice(0, 30).map((n) => '<li><span class="news-ico" aria-hidden="true">' + esc(n.icon || '•') + '</span><span>' + esc(n.text) + '<small class="muted"> · ' + ago(n.day) + '</small></span></li>').join('') + '</ul>'
+      ? '<ul class="news-list">' + st.news.slice(0, 30).filter(isRec).map((n) => '<li><span class="news-ico" aria-hidden="true">' + esc(n.icon || '•') + '</span><span>' + esc(n.text) + '<small class="muted"> · ' + ago(n.day) + '</small></span></li>').join('') + '</ul>'
       : '<p class="muted small">Noch nichts passiert.</p>';
   }
   function firmaBinds() {
     const histKey = () => st.history.length + ':' + st.day;
     const map = {
       fVal: () => money(d.valuation),
-      fValSub: () => '×' + U.fmtDec(d.multiple || 0, 1) + ' Jahresumsatz',
+      // Woraus der Firmenwert besteht (wie in der Engine: Umsatz × Faktor + Server + Konto + KI + Nutzer).
+      // „× Jahresumsatz“ nur, wenn der Umsatz den Wert wirklich ausmacht.
+      fValSub: () => {
+        const v = d.valuation;
+        if (!(v > 0)) return '';
+        const rev = Math.max(0, d.revenueMonthly) * 12 * (d.multiple || 0);
+        if (d.revenueMonthly > 0 && rev >= 0.6 * v) return '≈ ' + U.fmtDec(v / (d.revenueMonthly * 12), 1) + '× Jahresumsatz';
+        let hw = 0;
+        Object.keys(st.servers).forEach((id) => {
+          const sv = own(SERV, id);
+          if (sv) hw += U.safe(+st.servers[id], 0) * sv.price * 0.4;
+        });
+        const parts = [['Umsatz', rev], ['Server', hw], ['Konto', Math.max(0, st.cash)], ['KI', d.quality * d.quality * 40], ['Nutzer', d.users * 2]]
+          .filter((x) => x[1] > 0.05 * v)
+          .sort((a, z) => z[1] - a[1])
+          .slice(0, 2)
+          .map((x) => x[0]);
+        return parts.length ? 'vor allem ' + parts.join(' & ') : '';
+      },
       fEq: () => pct(st.equity),
       fWealth: () => '= ' + money(d.wealth),
       fCash: () => money(st.cash),
@@ -3600,12 +4204,12 @@
         const k = histKey();
         if (el._k === k) return;
         el._k = k;
-        const h = st.history;
+        const h = st.history.filter(isRec);
         lineChart(
           el,
           [
-            { name: 'Nutzer', cls: 'c1', vals: h.map((x) => x.u) },
-            { name: 'Abos', cls: 'c2', vals: h.map((x) => x.s) },
+            { name: 'Nutzer', cls: 'c1', vals: h.map((x) => U.safe(+x.u, 0)) },
+            { name: 'Abos', cls: 'c2', vals: h.map((x) => U.safe(+x.s, 0)) },
           ],
           { label: 'Nutzer und Abos der letzten ' + h.length + ' Tage', x0: h.length ? 'Tag ' + h[0].d : '', x1: h.length ? 'Tag ' + h[h.length - 1].d : '', xLabel: (i) => 'Tag ' + h[i].d }
         );
@@ -3614,8 +4218,8 @@
         const k = histKey();
         if (el._k === k) return;
         el._k = k;
-        const h = st.history;
-        lineChart(el, [{ name: 'Kontostand', cls: 'c2', vals: h.map((x) => x.c) }], {
+        const h = st.history.filter(isRec);
+        lineChart(el, [{ name: 'Kontostand', cls: 'c2', vals: h.map((x) => U.safe(+x.c, 0)) }], {
           money: true,
           label: 'Kontostand der letzten ' + h.length + ' Tage',
           x0: h.length ? 'Tag ' + h[0].d : '',
@@ -3627,7 +4231,7 @@
         const k = String(st.months.length);
         if (el._k === k) return;
         el._k = k;
-        barChart(el, st.months);
+        barChart(el, st.months.filter(isRec));
       },
       news: (el) => {
         const f = st.news[0];
@@ -3639,17 +4243,31 @@
       supPct: () => pct(d.supportRatio),
       supS: () => (d.supportRatio >= 0.95 ? 'good' : d.supportRatio >= 0.7 ? 'warn' : 'bad'),
       supW: () => d.supportRatio * 100,
-      supTxt: () => 'Dein Support schafft ' + num(d.supportCap) + ' Nutzer, du hast ' + num(d.users) + '.' + (d.supportRatio < 0.95 ? ' Stell mehr Support ein, sonst werden die Leute sauer.' : ' Alles im Griff.'),
+      supTxt: () => 'Dein Support schafft ' + num(d.supportCap) + ' Nutzer. Du hast ' + num(d.users) + ' Nutzer.' + (d.supportRatio < 0.95 ? ' Stell mehr Support ein, sonst werden die Leute sauer.' : ' Alles im Griff.'),
       salTot: () => money(d.costSalaries) + '/Monat',
       mkExp: () => U.fmtDec(d.expect, 0) + ' (du: ' + U.fmtDec(d.quality, 0) + ')',
       wS: () => (st.world ? 'done' : has(D.WORLD.reqFeature) && d.users >= D.WORLD.reqUsers && st.cash >= D.WORLD.cost ? 'ok' : 'poor'),
       wReqF: () => (has(D.WORLD.reqFeature) ? 'good' : 'bad'),
       wReqU: () => (d.users >= D.WORLD.reqUsers ? 'good' : 'bad'),
-      cloudSt: () => (P.cloud.available() ? P.cloud.status : 'aus'),
-      cloudTxt: () =>
-        P.cloud.available()
-          ? 'Dein Spielstand wird jede Minute in deinem claude.ai-Konto gesichert.' + (P.cloud.lastSavedAt ? ' Zuletzt: ' + new Date(P.cloud.lastSavedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr.' : '')
-          : 'Cloud-Speichern gibt es hier nicht. Dein Spiel wird auf diesem Gerät gespeichert.',
+      saveTxt: (el) => {
+        const s = saveStatus();
+        const bad = s.local === false || s.blocked;
+        const t = s.blocked
+          ? 'Dieses Fenster speichert gerade nicht, weil dein Spiel in einem anderen Fenster weiterläuft.'
+          : s.local === false
+            ? 'Speichern auf diesem Gerät klappt hier gerade nicht. Nimm dir einen Spielstand-Code mit, sonst ist dein Spiel nach dem Schließen weg.'
+            : 'Dein Spiel wird automatisch auf diesem Gerät gespeichert. Mit dem Spielstand-Code nimmst du es auf ein anderes Gerät mit.';
+        setText(el, t);
+        if (el.classList.contains('bad-ink') !== bad) el.classList.toggle('bad-ink', bad);
+        if (el.classList.contains('muted') === bad) el.classList.toggle('muted', !bad);
+      },
+      cloudSt: (el) => {
+        const c = cloudInfo();
+        setText(el, c.chip);
+        if (el.classList.contains('chip-good') !== (c.state === 'good')) el.classList.toggle('chip-good', c.state === 'good');
+        if (el.classList.contains('chip-bad') !== (c.state === 'bad')) el.classList.toggle('chip-bad', c.state === 'bad');
+      },
+      cloudTxt: () => cloudInfo().text,
     };
     D.CAMPAIGNS.forEach((c) => {
       const status = () => E.campaignStatus(st, c.id);
@@ -3670,9 +4288,19 @@
         return s.running ? 'busy' : s.ok ? 'ok' : 'poor';
       };
     });
-    D.TEAM.forEach((r) => (map['tm-' + r.id] = () => String(st.team[r.id] || 0)));
+    D.TEAM.forEach((r) => {
+      map['tm-' + r.id] = () => U.fmtInt(st.team[r.id] || 0);
+      // Niemand da → „−“ ist aus (statt erst „Entlassen?“ zu fragen und dann „Niemand da.“)
+      map['fireOk-' + r.id] = (el) => {
+        const off = !(st.team[r.id] > 0);
+        if (el.disabled !== off) {
+          if (off) disarm(el);
+          el.disabled = off;
+        }
+      };
+    });
     SEGS.forEach((s) => {
-      map['awW-' + s.id] = () => Math.min(100, st.seg[s.id].aware * 100 * 4);
+      map['awW-' + s.id] = () => 100 * Math.sqrt(U.clamp(U.safe(st.seg[s.id].aware, 0), 0, 1));
       map['awT-' + s.id] = () => pct(st.seg[s.id].aware, st.seg[s.id].aware < 0.1 ? 1 : 0);
       map['mkU-' + s.id] = () => num(d.seg[s.id].users) + ' Nutzer';
       map['mkP-' + s.id] = () => num(d.seg[s.id].pool);
@@ -3756,17 +4384,49 @@
       return null;
     }
   }
+  /** Frischer Spielstand-Code vom Stand JETZT (merkt sich Code und Spieltag). */
+  function freshCode() {
+    const json = st && host && host.exportSave ? host.exportSave() : '';
+    ui.exportCode = json ? encodeSave(json) : '';
+    ui.exportDay = st ? int0(st.day) : 0;
+    return ui.exportCode;
+  }
+  function codeDayTxt() {
+    return '· Stand: Tag ' + U.fmtInt(ui.exportDay + 1);
+  }
+  function exportBoxHTML(id, code) {
+    return (
+      '<label class="small" for="' + id + '"><b>Dein Code</b> <span class="muted" data-code-day="1">' + codeDayTxt() + '</span></label>' +
+      '<textarea class="field code-field" id="' + id + '" readonly rows="3">' + esc(code) + '</textarea>' +
+      '<button class="btn btn-block" type="button" data-act="copySave">' + ICON.copy + ' Code kopieren</button>'
+    );
+  }
+  /** Einfügefeld: der eingefügte Code bleibt in ui.importDraft, auch wenn der Bereich neu gebaut wird. */
+  function importBoxHTML(id, label) {
+    return (
+      '<label class="small" for="' + id + '"><b>' + (label || 'Code einfügen') + '</b></label>' +
+      '<textarea class="field code-field" id="' + id + '" data-input="importDraft" rows="3" placeholder="Code hier einfügen…">' + esc(ui.importDraft || '') + '</textarea>' +
+      '<button class="btn btn-block" type="button" data-act="importSave" data-src="' + id + '" data-confirm="Aktuelles Spiel ersetzen?">Spielstand laden</button>'
+    );
+  }
+  INPUT.importDraft = (el) => {
+    ui.importDraft = el.value;
+  };
   ACT.exportSave = () => {
-    if (!host || !host.exportSave) return;
-    ui.exportCode = encodeSave(host.exportSave());
+    if (!freshCode()) return;
     sfx('tap');
     rebuild('firma');
   };
   ACT.copySave = () => {
-    P.copy(ui.exportCode).then((ok) => toast({ title: ok ? 'Code kopiert! Gut aufheben.' : 'Kopieren ging nicht. Markier den Code und kopier ihn selbst.', kind: ok ? 'good' : 'bad' }));
+    // Immer den Stand von jetzt kopieren (nicht den von vorhin) und die Anzeige nachziehen.
+    const code = freshCode();
+    if (!code) return;
+    $$('#export-code, #save-code').forEach((ta) => (ta.value = code));
+    $$('[data-code-day]').forEach((x) => (x.textContent = codeDayTxt()));
+    P.copy(code).then((ok) => toast({ title: ok ? 'Code kopiert! Gut aufheben.' : 'Kopieren ging nicht. Markier den Code und kopier ihn selbst.', kind: ok ? 'good' : 'bad' }));
   };
-  ACT.importSave = () => {
-    const ta = $('#import-code');
+  ACT.importSave = (b) => {
+    const ta = $('#' + ((b && b.dataset && b.dataset.src) || 'import-code'));
     const json = decodeSave(ta ? ta.value : '');
     const r = json && host && host.importSave ? host.importSave(json) : { ok: false };
     if (!r.ok) {
@@ -3775,9 +4435,60 @@
     }
   };
   ACT.cloudSave = () => {
-    if (host && host.cloudSave) host.cloudSave(true);
-    toast({ title: 'Wird in die Cloud gespeichert…', kind: 'info' });
+    const done = (res) => {
+      if (res === true) toast({ icon: '☁️', title: 'In der Cloud gesichert.', kind: 'good' });
+      else if (res === 'same') toast({ icon: '☁️', title: 'Schon gesichert.', text: 'In der Cloud liegt schon dein neuester Stand.', kind: 'info' });
+      else if (res === 'wait') toast({ title: 'Einen Moment …', text: 'Ich schaue erst nach, was in deiner Cloud liegt.', kind: 'info' });
+      else if (res === 'conflict' || res === 'offer') toast({ title: 'Erst entscheiden:', text: 'In deiner Cloud liegt ein anderer Spielstand.', kind: 'warn' });
+      else toast({ title: 'Die Cloud klappt gerade nicht.', text: 'Dein Spiel bleibt auf diesem Gerät gespeichert.', kind: 'bad' });
+    };
+    if (!host || !host.cloudSave) return;
+    sfx('tap');
+    Promise.resolve(host.cloudSave()).then(done, () => done(false));
   };
+  /** Wie es ums Speichern steht (aus main.js). */
+  function saveStatus() {
+    try {
+      if (host && host.saveStatus) return host.saveStatus() || {};
+    } catch (e) {
+      /* egal */
+    }
+    return { local: null, blocked: false, cloud: P.cloud.available() ? 'ok' : 'off', cloudStatus: P.cloud.status, cloudSavedAt: P.cloud.lastSavedAt };
+  }
+  /** Cloud-Karte in den Einstellungen: {chip, state, text} */
+  function cloudInfo() {
+    const s = saveStatus();
+    const here = s.local === false ? '' : ' Auf diesem Gerät ist dein Spiel gespeichert.';
+    if (s.cloud === 'off') return { chip: 'aus', state: '', text: 'Cloud-Speichern gibt es hier nicht.' + (s.local === false ? '' : ' Dein Spiel liegt nur auf diesem Gerät.') };
+    if (s.blocked) return { chip: 'Pause', state: '', text: 'Dein Spiel läuft in einem anderen Fenster weiter. Dieses Fenster speichert nichts in die Cloud.' };
+    if (s.cloud === 'wait') return { chip: 'prüft …', state: '', text: 'Ich schaue gerade nach, ob in deiner Cloud ein neuerer Spielstand liegt. Bis dahin wird dort nichts überschrieben.' };
+    if (s.cloud === 'offer') return { chip: 'wartet', state: 'bad', text: 'In deiner Cloud liegt ein anderer Spielstand. Entscheide zuerst, welchen du behalten willst.' };
+    if (s.cloudStatus === 'fehler') return { chip: 'Fehler', state: 'bad', text: 'Die Cloud ist gerade nicht erreichbar. Ich versuche es später noch mal.' + here };
+    const when = s.cloudSavedAt ? ' Zuletzt: ' + new Date(s.cloudSavedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr.' : '';
+    return {
+      chip: s.cloudStatus === 'speichert' ? 'speichert …' : s.cloudSavedAt ? 'gesichert' : 'an',
+      state: 'good',
+      text: 'Dein Spielstand wird in deinem claude.ai-Konto gesichert, sobald sich etwas geändert hat (höchstens einmal pro Minute und wenn du die App verlässt).' + when,
+    };
+  }
+  /** Speichern klappt nicht (z. B. privater Modus): Hinweis mit direktem Weg zum Code – auch wenn Firma noch zu ist. */
+  UI.storageFailed = function () {
+    toast({ icon: '💾', title: 'Speichern klappt hier gerade nicht.', text: 'Nimm dir zur Sicherheit einen Spielstand-Code mit.', kind: 'warn', ms: 12000, action: { label: 'Code sichern', fn: openSaveCodeSheet } });
+  };
+  function openSaveCodeSheet() {
+    if (!st) return;
+    const code = freshCode();
+    openSheet({
+      key: 'save-code',
+      title: 'Spielstand-Code',
+      icon: '💾',
+      body:
+        '<p class="small">Dieses Gerät kann dein Spiel gerade nicht speichern. Wenn du die Seite schließt, ist der Spielstand weg. Kopier dir deshalb diesen Code und heb ihn gut auf.</p>' +
+        exportBoxHTML('save-code', code) +
+        '<p class="small muted">Später fügst du den Code hier oder unter Firma → ⚙️ ein und spielst weiter.</p>' +
+        importBoxHTML('save-import', 'Code von früher einfügen'),
+    });
+  }
   ACT.newGame = () => {
     if (host && host.saveNow) host.saveNow();
     UI.showSetup({ fromGame: true });
@@ -3791,11 +4502,27 @@
     el.classList.add('pulse');
     setTimeout(() => el.classList.remove('pulse'), 900);
   }
-  function slowDown() {
+  /** Tempo auf 1× (bei ernsten Warnungen). quiet: keine eigene Meldung – die Warnung sagt es mit. */
+  function slowDown(quiet) {
     if (st.speed > 1) {
       E.act.setSpeed(st, 1);
-      toast({ title: 'Tempo auf 1× gedrosselt', text: 'Damit du in Ruhe reagieren kannst.', kind: 'info' });
+      if (!quiet) toast({ title: 'Tempo auf 1× gedrosselt', text: 'Damit du in Ruhe reagieren kannst.', kind: 'info' });
+      return true;
     }
+    return false;
+  }
+  /** „Ansehen“-Knopf: Tab öffnen und (bei freigeschalteten Abos) die Karte zeigen. */
+  function goSee(tab, unlock) {
+    return () => {
+      if (!tabsOpen()[tab]) return;
+      switchTab(tab);
+      const el = unlock && $('#tier-' + unlock);
+      if (el) {
+        el.scrollIntoView({ block: 'center', behavior: P.reducedMotion() ? 'auto' : 'smooth' });
+        el.classList.add('flash');
+        setTimeout(() => el.classList.remove('flash'), 1600);
+      }
+    };
   }
   function handleNote(n) {
     switch (n.type) {
@@ -3820,7 +4547,8 @@
         buzz(15);
         break;
       case 'month':
-        toast({ icon: n.icon || '📅', title: n.title, text: n.text, kind: 'info', ms: 4200 });
+        // gleiche Gruppe: Kommt der nächste Monatsbericht, bevor dieser dran war, zählt nur der neueste
+        toast({ icon: n.icon || '📅', title: n.title, text: n.text, kind: 'info', group: 'month', ms: 3800 });
         sfx('notify');
         break;
       case 'zeugnis':
@@ -3831,20 +4559,24 @@
         buzz(40);
         openEventSheet();
         break;
-      case 'warn':
-        toast({ icon: n.icon, title: n.title, text: n.text, kind: 'warn', action: n.tab ? { label: 'Ansehen', fn: () => switchTab(n.tab) } : null });
+      case 'warn': {
+        const slow = slowDown(true);
+        toast({ icon: n.icon, title: n.title + (slow ? ' · Tempo 1×' : ''), text: n.text, kind: 'warn', action: n.tab ? { label: 'Ansehen', fn: goSee(n.tab) } : null });
         sfx('error');
         buzz(60);
-        slowDown();
         break;
-      case 'bad':
-        toast({ icon: n.icon, title: n.title, text: n.text, kind: 'bad' });
+      }
+      case 'bad': {
+        const slow = /dispo|pleite/i.test(n.title || '') && slowDown(true);
+        toast({ icon: n.icon, title: n.title + (slow ? ' · Tempo 1×' : ''), text: n.text, kind: 'bad' });
         sfx('error');
         buzz(40);
-        if (/dispo|pleite/i.test(n.title || '')) slowDown();
         break;
+      }
       case 'good':
-        toast({ icon: n.icon, title: n.title, text: n.text, kind: 'good' });
+        // Freischaltung (z. B. Pro): Knopf zum Ansehen und ein NEU-Punkt am Tab, bis du ihn besuchst
+        toast({ icon: n.icon, title: n.title, text: n.text, kind: 'good', action: n.tab ? { label: 'Ansehen', fn: goSee(n.tab, n.unlock) } : null });
+        if (n.tab && n.unlock && ui.tab !== n.tab && TAB_IDS.indexOf(n.tab) >= 0) uiFlags().seen[n.tab] = 0;
         sfx('coin');
         break;
       case 'ending':
@@ -3856,17 +4588,25 @@
   }
   UI.notes = function (notes) {
     if (!notes || !notes.length || !st) return;
-    notes.forEach((n) => {
-      try {
-        handleNote(n);
-      } catch (e) {
-        console.error(e);
-      }
-    });
+    // Entscheidungen zuerst: dann landen Zeugnis & Co. in der Warteschlange dahinter,
+    // statt kurz aufzugehen und gleich wieder verdrängt zu werden.
+    const first = { ending: 0, event: 1 };
+    const rank = (n) => (n && Object.prototype.hasOwnProperty.call(first, n.type) ? first[n.type] : 2);
+    notes
+      .map((n, i) => ({ n, i }))
+      .sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i)
+      .forEach(({ n }) => {
+        try {
+          handleNote(n);
+        } catch (e) {
+          console.error(e);
+        }
+      });
   };
 
   // ================================================================== Ereignisse, Zeugnis, Ende
   function checkPending() {
+    if (sheetCur && sheetCur.o.lock) return; // anderes Fenster spielt: hier nichts Neues aufmachen
     if (st.ended) {
       if (!sheetCur || sheetCur.o.kind !== 'ending') openEndingSheet();
       return;
@@ -3880,12 +4620,14 @@
     if ((sheetCur && sheetCur.o.key === key) || sheetQ.some((q) => q.key === key)) return;
     const body =
       '<p class="ev-text">' + esc(p.text) + '</p><div class="ev-choices">' +
-      p.choices
-        .map(
-          (c, i) =>
+      (Array.isArray(p.choices) ? p.choices : [])
+        .map((c, i) => {
+          c = c && typeof c === 'object' ? c : {};
+          return (
             '<button class="btn ev-choice" type="button" data-act="choose" data-i="' + i + '" id="ev-choice-' + i + '"' + (c.disabled ? ' aria-disabled="true"' : '') + '>' +
-            '<b>' + esc(c.label) + '</b>' + (c.hint ? '<small>' + esc(c.hint) + '</small>' : '') + (c.disabled ? '<small class="bad-ink">Nicht genug Geld</small>' : '') + '</button>'
-        )
+            '<b>' + esc(c.label || '…') + '</b>' + (c.hint ? '<small>' + esc(c.hint) + '</small>' : '') + (c.disabled ? '<small class="bad-ink">Nicht genug Geld</small>' : '') + '</button>'
+          );
+        })
         .join('') +
       '</div><p class="small muted center">Das Spiel wartet, bis du dich entschieden hast.</p>';
     openSheet({ key, kind: 'event', title: p.title, icon: p.icon, body, decision: true, prio: 3, pause: true, cls: 'sheet-event' });
@@ -3911,11 +4653,12 @@
   function openZeugnisSheet(z) {
     if (!z) return;
     openSheet({
-      key: 'zeugnis:' + z.year,
+      key: 'zeugnis:' + int0(z.year),
       title: 'Jahreszeugnis',
       icon: '📜',
       prio: 2,
       pause: true,
+      requeue: true, // kommt ein Ereignis dazwischen, erscheint das Zeugnis danach
       cls: 'sheet-zeugnis',
       body: zeugnisHTML(z) + '<button class="btn btn-primary btn-block" type="button" data-act="closeSheet">Weiter</button>',
       onOpen: () => {
@@ -3924,13 +4667,24 @@
       },
     });
   }
+  /** Gründer-Erfahrung aus einem Spielstand säubern: nur bekannte Vorteile, nur ganze Zahlen ≥ 0. */
+  function cleanPrestige(p) {
+    p = p && typeof p === 'object' ? p : {};
+    const perks = {};
+    D.PERKS.forEach((pk) => {
+      const lv = U.clamp(int0(own(p.perks, pk.id)), 0, pk.max);
+      if (lv > 0) perks[pk.id] = lv;
+    });
+    return { runs: Math.max(0, int0(p.runs)), points: Math.max(0, int0(p.points)), perks };
+  }
   function perkShopHTML(pts) {
     const pd = ui.perkDraft;
+    pts = Math.max(0, int0(pts));
     return (
-      '<div class="card soft perk-shop"><div class="card-h"><h3 class="card-t">Gründer-Erfahrung</h3><span class="chip chip-ai num">' + pd.points + ' Punkte</span></div>' +
-      '<p class="small">Diese Runde: +' + pts + ' ' + U.plural(pts, 'Punkt', 'Punkte') + '. Gib sie für Vorteile im nächsten Spiel aus:</p><div class="rows">' +
+      '<div class="card soft perk-shop"><div class="card-h"><h3 class="card-t">Gründer-Erfahrung</h3><span class="chip chip-ai num">' + U.fmtInt(pd.points) + ' ' + U.plural(pd.points, 'Punkt', 'Punkte') + '</span></div>' +
+      '<p class="small">Diese Runde: +' + U.fmtInt(pts) + ' ' + U.plural(pts, 'Punkt', 'Punkte') + '. Gib sie für Vorteile im nächsten Spiel aus:</p><div class="rows">' +
       D.PERKS.map((pk) => {
-        const lv = pd.perks[pk.id] || 0;
+        const lv = int0(pd.perks[pk.id]);
         const cost = lv + 1;
         const max = lv >= pk.max;
         return (
@@ -3957,12 +4711,23 @@
   }
   function openEndingSheet() {
     if (!st || !st.ended) return;
-    const key = 'ending:' + st.ended.kind + ':' + st.ended.day;
+    const key = 'ending:' + st.ended.kind + ':' + int0(st.ended.day);
     if (sheetCur && sheetCur.o.key === key) return;
-    const e = D.ENDINGS[st.ended.kind] || D.ENDINGS.bankrupt;
-    const pts = E.prestigePoints(st);
-    if (!ui.perkDraft || ui.perkDraft.key !== key) ui.perkDraft = { key, pts, points: (st.prestige.points || 0) + pts, perks: Object.assign({}, st.prestige.perks || {}) };
-    if (sheetCur && sheetCur.o.decision && sheetCur.o.kind !== 'ending') closeSheet(true, true);
+    const e = own(D.ENDINGS, st.ended.kind) || D.ENDINGS.bankrupt;
+    let pts = 0;
+    try {
+      pts = Math.max(0, int0(E.prestigePoints(st)));
+    } catch (x) {
+      pts = 0;
+    }
+    if (!ui.perkDraft || ui.perkDraft.key !== key) {
+      const pre = cleanPrestige(st.prestige);
+      ui.perkDraft = { key, pts, points: pre.points + pts, perks: pre.perks };
+    }
+    if (sheetCur && sheetCur.o.decision && sheetCur.o.kind !== 'ending' && !sheetCur.o.lock) {
+      if (sheetCur.o.requeue) queueSheet(sheetCur.o);
+      closeSheet(true, true);
+    }
     openSheet({
       key,
       kind: 'ending',
@@ -3983,7 +4748,7 @@
     const pd = ui.perkDraft;
     const pk = D.PERKS.find((x) => x.id === b.dataset.id);
     if (!pd || !pk) return;
-    const lv = pd.perks[pk.id] || 0;
+    const lv = int0(pd.perks[pk.id]);
     if (lv >= pk.max || pd.points < lv + 1) {
       sfx('error');
       toast({ title: lv >= pk.max ? 'Schon auf höchster Stufe.' : 'Nicht genug Punkte.', kind: 'info' });
@@ -3993,11 +4758,11 @@
     pd.perks[pk.id] = lv + 1;
     sfx('buy');
     const box = sheetCur && sheetCur.body.querySelector('.end-box');
-    if (box) box.innerHTML = endingHTML(D.ENDINGS[st.ended.kind] || D.ENDINGS.bankrupt, pd.pts);
+    if (box) box.innerHTML = endingHTML(own(D.ENDINGS, st.ended.kind) || D.ENDINGS.bankrupt, pd.pts);
   };
   ACT.ngPlus = () => {
     const pd = ui.perkDraft || { points: 0, perks: {} };
-    const prestige = { runs: (st.prestige.runs || 0) + 1, points: pd.points, perks: Object.assign({}, pd.perks) };
+    const prestige = { runs: cleanPrestige(st.prestige).runs + 1, points: Math.max(0, int0(pd.points)), perks: cleanPrestige({ perks: pd.perks }).perks };
     const bot = st.bot;
     ui.perkDraft = null;
     if (host && host.newGame) host.newGame({ botName: bot.name, personality: bot.personality, hue: bot.hue, prestige });
@@ -4013,6 +4778,7 @@
       icon: '🌙',
       prio: 2,
       pause: true,
+      requeue: true,
       body:
         '<p class="lead">' + r.days + ' ' + U.plural(r.days, 'Tag ist', 'Tage sind') + ' vergangen. ' + esc(st.bot.name) + ' hat die Stellung gehalten.</p>' +
         '<div class="kv-list">' +
@@ -4023,27 +4789,82 @@
         '<button class="btn btn-primary btn-block" type="button" data-act="closeSheet">Weiter geht\'s</button>',
     });
   };
-  UI.offerCloud = function (info, onLoad) {
+  /**
+   * Cloud-Spielstand anbieten. info: {day, users, bot, reason: 'boot'|'conflict', hasLocal}
+   * onLoad: Cloud-Stand laden · onKeep: den Stand hier behalten (überschreibt dann die Cloud).
+   */
+  UI.offerCloud = function (info, onLoad, onKeep) {
     if (!info) return;
     ui.cloudLoad = onLoad;
+    ui.cloudKeep = onKeep || null;
+    const conflict = info.reason === 'conflict';
+    const what = '<b>Tag ' + U.fmtInt(Math.max(0, int0(info.day)) + 1) + '</b>, ' + num(Math.max(0, U.safe(+info.users, 0))) + ' Nutzer' + (info.bot ? ' (' + esc(info.bot) + ')' : '');
     openSheet({
       key: 'cloud-offer',
-      title: 'Neuerer Spielstand',
+      title: conflict ? 'Woanders weitergespielt' : 'Neuerer Spielstand',
       icon: '☁️',
       decision: true,
       prio: 2,
       pause: true,
+      requeue: true,
       body:
-        '<p class="lead">In deiner Cloud liegt ein neuerer Spielstand: <b>Tag ' + ((info.day || 0) + 1) + '</b>, ' + num(info.users || 0) + ' Nutzer' + (info.bot ? ' (' + esc(info.bot) + ')' : '') + '. Laden?</p>' +
-        '<div class="btn-col"><button class="btn btn-primary btn-block" type="button" data-act="cloudLoad">Cloud-Spielstand laden</button>' +
-        '<button class="btn btn-block" type="button" data-act="closeSheet">Hier weiterspielen</button></div>',
+        (conflict
+          ? '<p class="lead">Auf einem anderen Gerät oder in einem anderen Fenster wurde weitergespielt. In deiner Cloud liegt jetzt: ' + what + '. Laden?</p>' +
+            '<p class="small muted">Bis du dich entscheidest, wird dieser Spielstand nicht in die Cloud geschrieben.</p>'
+          : '<p class="lead">In deiner Cloud liegt ein neuerer Spielstand: ' + what + '. Laden?</p>') +
+        '<div class="btn-col"><button class="btn btn-primary btn-block" type="button" data-act="cloudLoad" id="cloud-load">Cloud-Spielstand laden</button>' +
+        '<button class="btn btn-block" type="button" data-act="cloudKeep" id="cloud-keep">' + (info.hasLocal === false ? 'Nicht laden' : 'Hier weiterspielen') + '</button></div>',
     });
   };
   ACT.cloudLoad = () => {
     const fn = ui.cloudLoad;
     ui.cloudLoad = null;
+    ui.cloudKeep = null;
     closeSheet(true, true);
     if (fn) fn();
+  };
+  ACT.cloudKeep = () => {
+    const fn = ui.cloudKeep;
+    ui.cloudLoad = null;
+    ui.cloudKeep = null;
+    closeSheet();
+    if (fn) fn();
+  };
+  /** Eine andere Kopie (Fenster, Tab, App) spielt weiter: alles sperren, bis hier übernommen wird. */
+  UI.showElsewhere = function (onTakeOver) {
+    ui.takeOver = onTakeOver;
+    closeAllSheets(true);
+    openSheet({
+      key: 'elsewhere',
+      kind: 'lock',
+      lock: true,
+      decision: true,
+      prio: 9,
+      pause: true,
+      title: 'Spiel ist woanders offen',
+      icon: '🪟',
+      body:
+        '<p class="lead">Dein Spiel läuft in einem anderen Fenster weiter.</p>' +
+        '<p class="small muted">Damit kein Fortschritt verloren geht, speichert dieses Fenster nichts mehr. Mit „Hier weiterspielen“ holst du dir den neuesten Spielstand hierher. Dann wartet das andere Fenster.</p>' +
+        '<button class="btn btn-primary btn-block" type="button" data-act="takeOver" id="btn-takeover">Hier weiterspielen</button>',
+    });
+    updateAvatarMotion();
+  };
+  ACT.takeOver = () => {
+    const fn = ui.takeOver;
+    ui.takeOver = null;
+    sfx('tap');
+    if (fn) fn();
+  };
+  /** Nach langer Abwesenheit, aber das Spiel war pausiert: kurz sagen, dass nichts passiert ist. */
+  UI.pausedAway = function (still) {
+    toast({
+      icon: '⏸️',
+      title: still ? 'Dein Spiel ist pausiert.' : 'Dein Spiel war pausiert.',
+      text: 'Während du weg warst, ist darum nichts passiert.' + (still ? ' Tipp auf 1×, um weiterzuspielen.' : ''),
+      kind: 'info',
+      ms: 6000,
+    });
   };
 
   // ================================================================== Titelbild & neues Spiel
@@ -4078,13 +4899,25 @@
         '<div class="evo" aria-hidden="true">' + evo + '</div>' +
         '<div class="btn-col">' +
         (sm
-          ? '<button class="btn btn-primary btn-lg btn-block" type="button" data-act="titleContinue" id="btn-continue"><span class="btn-2l"><b>Weiterspielen</b><small>' + esc(sm.bot || 'Dein Bot') + ' · Tag ' + ((sm.day || 0) + 1) + ' · ' + num(sm.users || 0) + ' Nutzer</small></span></button>' +
+          ? '<button class="btn btn-primary btn-lg btn-block" type="button" data-act="titleContinue" id="btn-continue"><span class="btn-2l"><b>Weiterspielen</b><small>' + esc(titleLine(sm)) + '</small></span></button>' +
             '<button class="btn btn-lg btn-block" type="button" data-act="titleNew" id="btn-new" data-confirm="Alter Spielstand wird ersetzt. Sicher?">Neues Spiel</button>'
           : '<button class="btn btn-primary btn-lg btn-block" type="button" data-act="titleNew" id="btn-new">Neues Spiel</button>') +
         '</div>' +
         '<p class="small muted center">Chatbot bauen · Funktionen erforschen · Server aufrüsten · faire Abo-Preise finden</p>' +
         '</div>'
     );
+  };
+  function titleLine(sm) {
+    return (sm.bot || 'Dein Bot') + ' · Tag ' + U.fmtInt(Math.max(0, int0(sm.day)) + 1) + ' · ' + num(Math.max(0, U.safe(+sm.users, 0))) + ' Nutzer';
+  }
+  /** Der gespeicherte Stand hat sich geändert (anderes Fenster): Titelbild nachziehen. */
+  UI.titleInfo = function (info) {
+    if (ui.screen !== 'title') return;
+    const had = !!(ui.titleInfo && ui.titleInfo.summary);
+    ui.titleInfo = info || null;
+    const small = $('#btn-continue small');
+    if (info && info.summary && small) setText(small, titleLine(info.summary));
+    else if (had !== !!(info && info.summary) && !sheetCur && !$('.screen .armed')) UI.showTitle(info);
   };
   ACT.titleContinue = () => {
     sfx('tap');
@@ -4173,7 +5006,17 @@
     const s = ui.setup;
     sfx('level');
     buzz([20, 30, 20]);
-    if (host && host.newGame) host.newGame({ botName: name, personality: s.personality, hue: s.hue, prestige: st && s.fromGame ? st.prestige : undefined });
+    // Gründer-Erfahrung (Neues Spiel+) bleibt bei jedem "Neues Spiel" erhalten – auch vom Titelbild aus.
+    let pre = null;
+    if (s.fromGame && st) pre = st.prestige;
+    else if (host && host.savedPrestige) {
+      try {
+        pre = host.savedPrestige();
+      } catch (e) {
+        pre = null;
+      }
+    }
+    if (host && host.newGame) host.newGame({ botName: name, personality: s.personality, hue: s.hue, prestige: pre ? cleanPrestige(pre) : undefined });
   };
   function openIntro() {
     openSheet({
@@ -4185,7 +5028,7 @@
       pause: true,
       body:
         '<div class="intro"><div class="intro-av">' + botAvatar('av-md') + '</div>' +
-        '<p class="lead">„Hier ist meine Garage, ein alter Laptop und ' + money(st.cash) + ' Startgeld. Bau daraus eine KI, die die Leute lieben! Fang klein an: Schreib ' + esc(st.bot.name) + ' mal Hallo."</p></div>' +
+        '<p class="lead">„Hier ist meine Garage, ein alter Laptop und ' + money(st.cash) + ' Startgeld. Bau daraus eine KI, die die Leute lieben! Fang klein an: Schreib ' + esc(st.bot.name) + ' mal Hallo.“</p></div>' +
         '<button class="btn btn-primary btn-block" type="button" data-act="introGo" id="intro-go">Los!</button>',
     });
   }
@@ -4206,16 +5049,20 @@
     wireGlobal();
     document.addEventListener('pointermove', chartPoint);
     document.addEventListener('pointerdown', chartPoint);
+    document.addEventListener('pointerdown', noteTouch, true);
     document.addEventListener('pointerleave', chartLeave, true);
+    document.addEventListener('visibilitychange', updateAvatarMotion);
+    blinkAvatars();
   };
   UI.setState = function (s, opts) {
     opts = opts || {};
     st = s;
     d = E.derive(st);
     ui.gen++;
-    Object.assign(ui, { replies: 0, card: null, cardBusy: false, lastResult: null, draft: {}, pv: {}, exportCode: '', unread: false, perkDraft: null, bailoutHintDay: null, chatDraft: '', dragging: null, screen: null, thoughtAt: 0 });
+    // Ein neuer Spielstand fängt nie pausiert an (außer beim Live-Update: opts.paused).
+    Object.assign(ui, { replies: 0, card: null, cardBusy: false, lastResult: null, draft: {}, pv: {}, exportCode: '', exportDay: 0, importDraft: '', unread: false, perkDraft: null, bailoutHintDay: null, chatDraft: '', dragging: null, screen: null, thoughtAt: 0, paused: !!opts.paused, takeOver: null });
     chatLogEl = null;
-    closeAllSheets();
+    closeAllSheets(true);
     clearToasts();
     screenEl.hidden = true;
     screenEl.innerHTML = '';
@@ -4241,6 +5088,8 @@
   UI.isPaused = function () {
     return !st || ui.paused || !!ui.screen || !!(sheetCur && sheetCur.o.pause) || sheetQ.some((q) => q.pause);
   };
+  /** Hat der Spieler selbst auf ⏸ gedrückt? */
+  UI.isManualPause = () => !!(st && ui.paused);
   UI.getTab = () => ui.tab || 'bot';
   UI.screenOpen = () => !!ui.screen;
   UI.toast = toast;

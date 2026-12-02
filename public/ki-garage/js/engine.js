@@ -35,6 +35,7 @@
   const PERS = U.byId(D.PERSONALITIES);
   const TEAM = U.byId(D.TEAM);
   const ACH = U.byId(D.ACHIEVEMENTS);
+  const QUEST = U.byId(D.QUESTS);
 
   E.SEG_IDS = SEG_IDS;
   E.TIER_IDS = TIER_IDS;
@@ -46,7 +47,7 @@
    */
   E.newGame = function (opts) {
     opts = opts || {};
-    const prestige = opts.prestige || { runs: 0, points: 0, perks: {} };
+    const prestige = cleanPrestige(opts.prestige);
     const perk = (id) => (prestige.perks && prestige.perks[id]) || 0;
     const st = {
       v: C.saveVersion,
@@ -94,7 +95,10 @@
       months: [],
       month: freshMonth(),
       totals: { revenue: 0, costs: 0, chats: 0, feedback: 0, priceChanges: 0, newUsers: 0, churned: 0, msgs: 0, profitMonths: 0, peakUsers: 0, peakSubs: 0, dataSharingDays: 0, minRep: 50 },
-      quest: 0,
+      quest: 0, // Index des aktuellen Ziels (= erstes noch nicht geschafftes)
+      questDone: {}, // Ziel-id → Tag, an dem es geschafft wurde (auch außer der Reihe)
+      questQueue: [], // geschaffte Ziele, deren Meldung noch aussteht (höchstens 2 pro Tag)
+      questToday: { day: -1, n: 0 }, // wie viele Ziel-Meldungen es heute schon gab
       achievements: {},
       flags: {},
       risk: {},
@@ -143,7 +147,7 @@
     // Ein paar Freunde testen den Bot von Anfang an
     st.seg.schueler.users.free = 3;
     st.seg.entwickler.users.free = 2;
-    addNews(st, 'start', '👩‍🔧', 'Tante Tera leiht dir ihre Garage und 3.000 €. "Mach was Schlaues draus!"');
+    addNews(st, 'start', '👩‍🔧', 'Tante Tera leiht dir ihre Garage und 3.000 €. „Mach was Schlaues draus!“');
     return st;
   };
 
@@ -553,11 +557,16 @@
     d.research = st.research
       ? { id: st.research.id, progress: st.research.progress, total: st.research.total, daysLeft: Math.max(0, (st.research.total - st.research.progress) / d.researchSpeed) }
       : null;
+    // trainingInfo: idx, progress, total, perDay (RE pro Tag), share, minEnd (Tag, vor dem es nicht fertig wird),
+    //   computeDone (die Rechenarbeit ist erledigt, es fehlt nur noch Zeit), computeDaysLeft (Tage nur für die Rechenarbeit),
+    //   minDaysLeft (Tage der Mindestdauer, die noch übrig sind), daysLeft (Tage bis fertig: das Längere von beidem, mind. 1).
     if (st.training) {
       const tr = st.training;
       const perDay = d.capacityTrain;
-      const byCompute = perDay > 0 ? (tr.total - tr.progress) / perDay : tr.progress >= tr.total ? 0 : Infinity;
-      d.trainingInfo = { idx: tr.idx, progress: tr.progress, total: tr.total, perDay, daysLeft: Math.max(byCompute, (tr.minEnd || 0) - day), share: tr.share, minEnd: tr.minEnd || 0 };
+      const computeDone = tr.progress >= tr.total - 1e-6;
+      const byCompute = computeDone ? 0 : perDay > 0 ? (tr.total - tr.progress) / perDay : Infinity;
+      const minDaysLeft = Math.max(0, (tr.minEnd || 0) - day);
+      d.trainingInfo = { idx: tr.idx, progress: tr.progress, total: tr.total, perDay, daysLeft: Math.max(1, byCompute, minDaysLeft), share: tr.share, minEnd: tr.minEnd || 0, computeDone, computeDaysLeft: byCompute, minDaysLeft };
     } else d.trainingInfo = null;
     d.dataPerDay = dataPerDay(st, d);
     return d;
@@ -854,7 +863,14 @@
     // ---------- Warnungen
     if (d2.util > 1.05 && (!st.flags.warnUtil || day - st.flags.warnUtil > 20)) {
       st.flags.warnUtil = day;
-      notes.push({ type: 'warn', icon: '🥵', title: 'Server überlastet', text: 'Auslastung ' + U.fmtPct(d2.util) + '. Dein Bot wird langsam, Leute werden sauer.', tab: 'server' });
+      // Liegt es nur an einem Ereignis (z. B. Stromausfall), sag das – sonst kauft man in Panik Server.
+      const capCut = modMult(st, 'capMult');
+      const cut = st.mods.filter((m) => m.type === 'capMult' && m.mult < 1 && m.until > day + 1).sort((a, b) => a.mult - b.mult)[0];
+      const why =
+        cut && capCut < 1 && d2.util * capCut <= 1.05
+          ? (cut.src ? '„' + cut.src + '“' : 'Ein Ereignis') + ' kostet noch ' + U.fmtDays(cut.until - day - 1) + ' Kapazität. Danach läuft es wieder normal.'
+          : 'Dein Bot wird langsam, Leute werden sauer.';
+      notes.push({ type: 'warn', icon: '🥵', title: 'Server überlastet', text: 'Auslastung ' + U.fmtPct(d2.util) + '. ' + why, tab: 'server' });
     }
     if (d2.util > 1.5) unlockAch(st, 'schwitz', notes);
     if (d2.supportRatio < 0.7 && d2.users > 500 && (!st.flags.warnSupport || day - st.flags.warnSupport > 40)) {
@@ -880,8 +896,9 @@
     // ---------- Zufallsereignisse
     maybeEvent(st, d2, notes);
 
-    // ---------- Quests & Erfolge
+    // ---------- Quests, Freischaltungen & Erfolge
     checkQuests(st, d2, notes);
+    checkTierUnlocks(st, notes);
     checkAchievements(st, d2, notes);
     if (st.reputation < 25) st.flags.lowRep = true;
     return notes;
@@ -914,7 +931,7 @@
     st.training = null;
     const gain = st.model.quality - old;
     addNews(st, 'model', '🧠', st.bot.name + ' ' + st.model.gen + '.0 ist live! IQ ' + U.fmtDec(st.model.quality, 0) + ' (' + U.fmtDelta(gain, (x) => U.fmtDec(x, 0)) + ').');
-    notes.push({ type: 'level', icon: '🧠', title: st.bot.name + ' ' + st.model.gen + '.0 ist live!', text: 'Modell "' + m.name + '": IQ ' + U.fmtDec(st.model.quality, 0) + (dataF < 0.97 ? '. Mit mehr Trainingsdaten wäre mehr drin gewesen.' : '.'), model: true });
+    notes.push({ type: 'level', icon: '🧠', title: st.bot.name + ' ' + st.model.gen + '.0 ist live!', text: 'Modell „' + m.name + '“: IQ ' + U.fmtDec(st.model.quality, 0) + (dataF < 0.97 ? '. Mit mehr Trainingsdaten wäre mehr drin gewesen.' : '.'), model: true });
     // Neues Modell = Hype
     SEG_IDS.forEach((s) => (st.seg[s].aware = Math.min(1, st.seg[s].aware * 1.04 + 0.0006)));
   }
@@ -947,21 +964,29 @@
     if (st.months.length > C.historyMonths) st.months.splice(0, st.months.length - C.historyMonths);
     if (profit > 0 && M.revenue > 0) st.totals.profitMonths++;
     st.month = freshMonth();
+    // Nur Gründe, die wirklich vorkamen (gerundet mindestens 1), die zwei häufigsten
     const reasons = Object.keys(rec.churnReasons)
+      .filter((k) => rec.churnReasons[k] > 0)
       .sort((a, b) => rec.churnReasons[b] - rec.churnReasons[a])
       .slice(0, 2)
       .map((k) => REASON_LABEL[k] || k);
+    let churnTxt = '';
+    if (rec.churned > 0) {
+      churnTxt = ' · ' + U.fmtInt(rec.churned) + ' ' + U.plural(rec.churned, 'Kündigung', 'Kündigungen');
+      const top = rec.churned === 1 ? reasons.slice(0, 1) : reasons;
+      if (top.length) churnTxt += ' (' + (rec.churned === 1 ? 'Grund: ' : 'vor allem: ') + top.join(', ') + ')';
+    }
     notes.push({
       type: 'month',
       icon: '📅',
       title: 'Monatsbericht ' + U.fmtMonth(rec.m),
-      text: 'Umsatz ' + U.fmtMoney(rec.revenue) + ' · Kosten ' + U.fmtMoney(rec.costs) + ' · ' + (profit >= 0 ? 'Gewinn ' : 'Verlust ') + U.fmtMoney(Math.abs(profit)) + (rec.churned > 0 ? ' · ' + U.fmtInt(rec.churned) + ' Kündigungen' + (reasons.length ? ' (vor allem: ' + reasons.join(', ') + ')' : '') : ''),
+      text: 'Umsatz ' + U.fmtMoney(rec.revenue) + ' · Kosten ' + U.fmtMoney(rec.costs) + ' · ' + (profit >= 0 ? 'Gewinn ' : 'Verlust ') + U.fmtMoney(Math.abs(profit)) + churnTxt,
       month: rec,
     });
     // Gesetz: Strafe wird über costLaw laufend abgebucht
   }
 
-  const REASON_LABEL = { price: 'zu teuer', quality: 'zu dumm', features: 'Funktionen fehlen', speed: 'zu langsam', trust: 'kein Vertrauen', support: 'kein Support', limits: 'Limits & Werbung', events: 'Skandale', fun: 'Persönlichkeit', normal: 'normale Fluktuation' };
+  const REASON_LABEL = { price: 'zu teuer', quality: 'zu dumm', features: 'Funktionen fehlen', speed: 'zu langsam', trust: 'kein Vertrauen', support: 'kein Support', limits: 'Limits & Werbung', events: 'Skandale', fun: 'Persönlichkeit', normal: 'ohne besonderen Grund' };
   E.REASON_LABEL = REASON_LABEL;
 
   // =================================================================== Bewertungen
@@ -993,11 +1018,13 @@
       if (key === 'limits' || key === 'support' || key === 'events') key = 'fun';
       if (U.chance(st, 0.2)) key = 'fun';
     }
-    const pool = (D.REVIEW_TEXT[kind][key] || D.REVIEW_TEXT[kind].quality || []).slice();
+    let pool = (D.REVIEW_TEXT[kind][key] || D.REVIEW_TEXT[kind].quality || []).slice();
+    // Ohne konkret fehlende Funktion keine Texte, die eine nennen
+    if (kind === 'complaint' && !o.missingTop && pool.some((x) => x.indexOf('{feature}') < 0)) pool = pool.filter((x) => x.indexOf('{feature}') < 0);
     if (!pool.length) return;
     let text = U.pick(st, pool);
     const comp = U.pick(st, D.COMPETITORS).name;
-    const missing = o.missingTop ? FEAT[o.missingTop].name : 'Bilder malen';
+    const missing = o.missingTop ? FEAT[o.missingTop].name : FEAT.bild.name;
     const owned = E.tierFeatures(st, pick.t).filter((f) => f !== 'smalltalk');
     const ownedName = owned.length ? FEAT[U.pick(st, owned)].name : st.bot.name;
     text = text
@@ -1102,34 +1129,41 @@
     return out;
   }
 
-  /** Kurzer Hinweistext zu Effekten: "−5.000 € · Ruf −6 · Bekanntheit ↑" */
+  /**
+   * Kurzer Hinweistext zu Effekten: "−5.000 € · Ruf −6 · Laune −4 für 6 Tage (nur Alltags-Leute)".
+   * Zeitlich begrenzte Effekte nennen ihre Dauer. Forschung: "+2 Tage" heißt Verzögerung, "−2 Tage" schneller;
+   * mit st erscheint das nur, wenn gerade etwas erforscht wird (sonst wirkt es nicht).
+   */
   E.effectHint = function (eff, st) {
     const parts = [];
+    const dur = (x) => (x && x.days > 0 ? ' für ' + U.fmtDays(x.days) : '');
+    const only = (x) => (x && x.seg && SEG[x.seg] ? ' (nur ' + SEG[x.seg].name + ')' : '');
     if (eff.cash) parts.push(U.fmtDelta(eff.cash, U.fmtMoney));
     if (eff.equity) parts.push('Anteile ' + U.fmtDelta(eff.equity * 100, (x) => U.fmtDec(x, 0)) + ' %');
     if (eff.reputation) parts.push('Ruf ' + U.fmtDelta(eff.reputation, (x) => U.fmtDec(x, 0)));
     if (eff.safety) parts.push('Sicherheit ' + U.fmtDelta(eff.safety, (x) => U.fmtDec(x, 0)));
     if (eff.aware) parts.push('Bekanntheit ↑');
-    if (eff.surge) parts.push('Ansturm ×' + U.fmtDec(eff.surge.mult, 1));
-    if (eff.mood) parts.push('Laune ' + U.fmtDelta(eff.mood.value, (x) => U.fmtDec(x, 0)));
-    if (eff.capMult) parts.push('Kapazität −' + U.fmtPct(1 - eff.capMult.mult));
-    if (eff.costMult) parts.push('Serverpreise +' + U.fmtPct(eff.costMult.mult - 1));
-    if (eff.compPrice) parts.push('Konkurrenz billiger');
+    if (eff.surge) parts.push('Ansturm ×' + U.fmtDec(eff.surge.mult, 1) + dur(eff.surge) + only(eff.surge));
+    if (eff.mood) parts.push('Laune ' + U.fmtDelta(eff.mood.value, (x) => U.fmtDec(x, 0)) + dur(eff.mood) + only(eff.mood));
+    if (eff.capMult) parts.push('Kapazität −' + U.fmtPct(1 - eff.capMult.mult) + dur(eff.capMult));
+    if (eff.costMult) parts.push('Serverpreise +' + U.fmtPct(eff.costMult.mult - 1) + dur(eff.costMult));
+    if (eff.compPrice) parts.push('Konkurrenz billiger' + dur(eff.compPrice));
     if (eff.data) parts.push('Daten +' + U.fmtNum(eff.data));
     if (eff.quality) parts.push('IQ ' + U.fmtDelta(eff.quality, (x) => U.fmtDec(x, 1)));
-    if (eff.research) parts.push('Forschung ' + eff.research + ' Tage');
+    if (eff.research && (!st || st.research)) parts.push('Forschung ' + (eff.research < 0 ? '+' : '−') + U.fmtDays(Math.abs(eff.research)));
     if (eff.expect) parts.push('Ansprüche steigen');
-    if (eff.trainBoost) parts.push('Training +' + U.fmtPct(eff.trainBoost));
-    if (eff.upgradeBoost) parts.push('Mehr Abo-Abschlüsse');
+    if (eff.trainBoost && (!st || st.training)) parts.push('Training +' + U.fmtPct(eff.trainBoost));
+    if (eff.upgradeBoost) parts.push('Mehr Abo-Abschlüsse' + dur(eff.upgradeBoost));
     if (eff.dataSharingOff) parts.push('Keine Chat-Daten mehr');
-    if (eff.pilot) parts.push('30 Tage Stabilität nötig');
+    if (eff.pilot) parts.push(U.fmtDays(eff.pilot.days || 30) + ' Stabilität nötig');
     if (eff.chance) parts.push('Risiko!');
     if (eff.ending) parts.push('Spielende');
     if (eff.flag === 'ada') parts.push('15.000 €/Monat · Forschung +40 %');
     return parts.join(' · ');
   };
 
-  function applyEffects(st, eff, notes) {
+  /** src: Titel des Ereignisses (für Hinweise wie „Sicherung raus!“ kostet noch 2 Tage Kapazität). */
+  function applyEffects(st, eff, notes, src) {
     if (!eff) return;
     if (eff.cash) {
       st.cash += eff.cash;
@@ -1162,7 +1196,7 @@
       });
     }
     if (eff.mood) st.moods.push({ value: eff.mood.value, until: st.day + eff.mood.days, reason: eff.mood.reason || '', seg: eff.mood.seg || null });
-    const mod = (type, x) => x && st.mods.push({ type, mult: x.mult, until: st.day + x.days, seg: x.seg || null });
+    const mod = (type, x) => x && st.mods.push({ type, mult: x.mult, until: st.day + x.days, seg: x.seg || null, src: src || '' });
     mod('surge', eff.surge);
     mod('capMult', eff.capMult);
     mod('costMult', eff.costMult);
@@ -1185,7 +1219,7 @@
       let p = eff.chance.p;
       if (p === 'safety') p = U.clamp(0.25 + safetyLevel(st) / 100, 0.25, 0.95);
       const win = U.chance(st, p);
-      applyEffects(st, win ? eff.chance.win : eff.chance.lose, notes);
+      applyEffects(st, win ? eff.chance.win : eff.chance.lose, notes, src);
       if (notes) notes.push({ type: win ? 'good' : 'bad', icon: win ? '🍀' : '💥', title: win ? 'Glück gehabt!' : 'Pech gehabt!', text: (win ? eff.chance.win.news : eff.chance.lose.news) || '' });
     }
     if (eff.ending === 'exit') {
@@ -1202,7 +1236,7 @@
     let text;
     if (r >= 1.15) {
       title = 'Testsieger!';
-      text = '"' + st.bot.name + ' ist der klügste Bot im Test." Bekanntheit und Ruf steigen.';
+      text = '„' + st.bot.name + ' ist der klügste Bot im Test.“ Bekanntheit und Ruf steigen.';
       SEG_IDS.forEach((s) => (st.seg[s].aware = Math.min(1, st.seg[s].aware + 0.012)));
       st.reputation = Math.min(100, st.reputation + 6);
     } else if (r >= 0.95) {
@@ -1211,7 +1245,7 @@
       SEG_IDS.forEach((s) => (st.seg[s].aware = Math.min(1, st.seg[s].aware + 0.004)));
     } else {
       title = 'Note: Mangelhaft';
-      text = '"' + st.bot.name + ' hinkt der Konkurrenz hinterher." Trainiere ein größeres Modell!';
+      text = '„' + st.bot.name + ' hinkt der Konkurrenz hinterher.“ Trainiere ein größeres Modell!';
       st.reputation = Math.max(0, st.reputation - 6);
       st.moods.push({ value: -4, until: st.day + 20, reason: 'Schlechter Test', seg: null });
     }
@@ -1241,17 +1275,24 @@
     if (eff.cash < 0 && st.cash < -eff.cash && !eff.chance) {
       // Kann sich die Wahl nicht leisten → trotzdem (Dispo), aber Ruf leidet nicht
     }
-    applyEffects(st, eff, notes || []);
+    applyEffects(st, eff, notes || [], p.title);
     return { ok: true, label: c.label };
   };
 
   // =================================================================== Quests & Erfolge
+  /** Erforschte Funktionen (ohne Smalltalk, den es geschenkt gibt). */
+  function researchedCount(st) {
+    return Object.keys(st.feat).filter((id) => st.feat[id] && FEAT[id] && !FEAT[id].start).length;
+  }
+  E.researchedCount = researchedCount;
+
+  /** Fortschritt eines Ziels → { frac 0–1, cur, goal, done }. Einmal geschafft bleibt geschafft. */
   E.questProgress = function (st, d, q) {
     const c = q.check;
     d = d || E.derive(st);
     const parts = [];
     if (c.chats !== undefined) parts.push([st.totals.chats, c.chats]);
-    if (c.features !== undefined) parts.push([Object.keys(st.feat).length, c.features]);
+    if (c.features !== undefined) parts.push([researchedCount(st), c.features]);
     if (c.modelIdx !== undefined) parts.push([st.model.idx >= c.modelIdx ? 1 : 0, 1]);
     if (c.users !== undefined) parts.push([d.users, c.users]);
     if (c.subs !== undefined) parts.push([d.subs, c.subs]);
@@ -1278,26 +1319,86 @@
         goal = b;
       }
     });
+    if (st.questDone && st.questDone[q.id] !== undefined) return { frac: 1, cur: Math.max(cur, goal), goal, done: true };
     return { frac, cur, goal, done: frac >= 1 };
   };
 
+  /**
+   * Ziele: Jedes Ziel, dessen Bedingung erfüllt ist, gilt sofort als geschafft – auch außer der Reihe
+   * (Belohnung genau einmal, Tag in st.questDone). st.quest zeigt immer auf das erste noch offene Ziel
+   * (Ziel-Chip, Tabs). Die Meldungen kommen dosiert: höchstens QUEST_NOTES_PER_DAY pro Spieltag,
+   * der Rest wartet in st.questQueue auf die nächsten Tage.
+   */
+  const QUEST_NOTES_PER_DAY = 2;
   function checkQuests(st, d, notes) {
-    let guard = 0;
-    while (st.quest < D.QUESTS.length && guard++ < 5) {
-      const q = D.QUESTS[st.quest];
-      if (!E.questProgress(st, d, q).done) break;
-      st.quest++;
+    const done = st.questDone || (st.questDone = {});
+    if (!Array.isArray(st.questQueue)) st.questQueue = [];
+    if (!st.questToday || typeof st.questToday !== 'object') st.questToday = { day: -1, n: 0 };
+    D.QUESTS.forEach((q) => {
+      if (done[q.id] !== undefined || !E.questProgress(st, d, q).done) return;
+      done[q.id] = st.day;
       const r = q.reward || {};
       if (r.cash) st.cash += r.cash;
       if (r.data) st.data += r.data;
-      const rew = [r.cash ? '+' + U.fmtMoney(r.cash) : '', r.data ? '+' + U.fmtNum(r.data) + ' Daten' : ''].filter(Boolean).join(' · ');
-      notes.push({ type: 'quest', icon: '🎯', title: 'Ziel geschafft: ' + q.title, text: rew || 'Weiter so!', quest: q.id });
       addNews(st, 'quest', '🎯', 'Ziel geschafft: ' + q.title);
+      st.questQueue.push(q.id);
+    });
+    while (st.quest < D.QUESTS.length && done[D.QUESTS[st.quest].id] !== undefined) st.quest++;
+    const today = st.questToday;
+    if (today.day !== st.day) {
+      today.day = st.day;
+      today.n = 0;
+    }
+    while (st.questQueue.length && today.n < QUEST_NOTES_PER_DAY) {
+      const q = QUEST[st.questQueue.shift()];
+      if (!q) continue;
+      today.n++;
+      const r = q.reward || {};
+      const rew = [r.cash ? '+' + U.fmtMoney(r.cash) : '', r.data ? '+' + U.fmtNum(r.data) + ' Daten' : ''].filter(Boolean).join(' · ');
+      const note = { type: 'quest', icon: '🎯', title: 'Ziel geschafft: ' + q.title, text: rew || 'Weiter so!', quest: q.id };
+      if (q.tip) note.tip = q.tip;
+      notes.push(note);
     }
   }
+
+  /** Pro/Business: Sobald die Bedingung zum ersten Mal erfüllt ist, bleibt das Abo freigeschaltet – mit einer Meldung. */
+  function checkTierUnlocks(st, notes) {
+    PAID.forEach((id) => {
+      const t = TIER[id];
+      const tt = st.tiers[id];
+      if (!t.unlock || tt.unlocked || !E.tierUnlocked(st, id)) return;
+      tt.unlocked = true;
+      const f = (t.unlock.anyFeature || []).find((x) => has(st, x));
+      const why =
+        t.unlock.subs !== undefined && usersOf(st).subs >= t.unlock.subs
+          ? 'Freigeschaltet durch deine ersten ' + U.fmtInt(t.unlock.subs) + ' Abonnenten.'
+          : f
+            ? 'Freigeschaltet durch „' + FEAT[f].name + '“.'
+            : 'Jetzt freigeschaltet.';
+      addNews(st, 'tier', '🔓', t.name + ' ist freigeschaltet.');
+      notes.push({ type: 'good', icon: '🔓', title: t.name + ' ist freigeschaltet!', text: why + ' ' + t.name + (t.who ? ' (' + t.who + ')' : '') + ' kannst du jetzt unter Abos einschalten.', tab: 'abos', unlock: id });
+    });
+  }
+
+  /** Prüft Ziele und Freischaltungen (die UI ruft das nach jeder Aktion auf, die Engine jeden Tag). */
   E.checkQuests = function (st, notes) {
-    checkQuests(st, E.derive(st), notes || []);
+    notes = notes || [];
+    checkQuests(st, E.derive(st), notes);
+    checkTierUnlocks(st, notes);
+    return notes;
   };
+  /** Ist das Ziel (Index in D.QUESTS oder id) geschafft? Gilt auch für Ziele, die außer der Reihe erledigt wurden. */
+  E.questIsDone = function (st, q) {
+    const quest = typeof q === 'number' ? D.QUESTS[q] : QUEST[q];
+    return !!quest && !!st.questDone && st.questDone[quest.id] !== undefined;
+  };
+  /** Für Ziel-Listen: 'done' (geschafft) · 'cur' (aktuelles Ziel) · 'todo'. */
+  E.questState = function (st, i) {
+    if (E.questIsDone(st, i)) return 'done';
+    return i === st.quest ? 'cur' : 'todo';
+  };
+  /** Anzahl geschaffter Ziele. */
+  E.questsDone = (st) => D.QUESTS.filter((q) => E.questIsDone(st, q.id)).length;
 
   function unlockAch(st, id, notes) {
     if (st.achievements[id] !== undefined || !ACH[id]) return false;
@@ -1328,7 +1429,7 @@
     if (d.valuation >= 1e9) unlockAch(st, 'einhorn', notes);
     if (st.world) unlockAch(st, 'weltmarkt', notes);
     if (d.rating >= 4.7 && d.users >= 10000) unlockAch(st, 'fuenf_sterne', notes);
-    if (Object.keys(st.feat).length >= 21) unlockAch(st, 'vollausbau', notes);
+    if (researchedCount(st) >= 20) unlockAch(st, 'vollausbau', notes);
   }
 
   // =================================================================== Spielende
@@ -1404,19 +1505,39 @@
     return ok('Abgebrochen. ' + U.fmtMoney(refund) + ' zurück.');
   };
 
+  /**
+   * Vorschau fürs Training von Modell idx mit dem Server-Anteil share. Felder:
+   *  idx, model, share, perDay (Recheneinheiten pro Tag fürs Training), days (Dauer),
+   *  minDays (Mindestdauer: so lange dauert es auch mit gemieteter Rechenzeit), quality, gain,
+   *  dataF, dataHave, dataNeed, fee, loadFactor (Rechenaufwand pro Nachricht danach ÷ jetzt),
+   *  cloudCost (die ganze Rechenarbeit mieten), reason (warum es nicht geht) und canStart,
+   *  userLoad: Auslastung für deine Nutzer während des Trainings = Bedarf ÷ Leistung, die für sie übrig
+   *    bleibt (über 1 = überlastet; Infinity, wenn für sie nichts übrig bleibt, es aber Bedarf gibt),
+   *  offline: true, wenn für deine Nutzer gar keine Leistung übrig bleibt, obwohl es welche gibt
+   *    (der Bot ist dann bis zum Ende des Trainings offline),
+   *  options: [{ share, perDay, days, userLoad, offline }] für jeden Anteil aus D.CONFIG.trainShares.
+   */
   E.trainingPreview = function (st, idx, share) {
     const m = D.MODELS[idx];
     if (!m) return null;
     const d = E.derive(st);
     share = share || 0.5;
     const perDay = d.capacityRaw * share;
+    const minDays = m.minDays || 1;
+    const daysFor = (pd) => (pd > 0 ? Math.max(minDays, m.trainRE / pd) : Infinity);
+    const userLoadFor = (sh) => {
+      const cap = d.capacityRaw * (1 - sh);
+      return cap > 0 ? d.load / cap : d.load > 0 ? Infinity : 0;
+    };
+    const offlineFor = (sh) => d.capacityRaw * (1 - sh) <= 0 && d.users > 0;
+    const options = C.trainShares.map((sh) => ({ share: sh, perDay: d.capacityRaw * sh, days: daysFor(d.capacityRaw * sh), userLoad: userLoadFor(sh), offline: offlineFor(sh) }));
     const dataF = 0.55 + 0.45 * Math.min(1, st.data / Math.max(1, m.data));
     const featBonus = 1 + 0.004 * Object.keys(st.feat).length;
     const q = m.q * dataF * featBonus;
     const can = idx > st.model.idx || (idx === st.model.idx && q > st.model.quality + 0.5);
     let reason = null;
     if (st.training) reason = 'Es läuft schon ein Training.';
-    else if (idx > st.model.idx + 1) reason = 'Erst "' + D.MODELS[st.model.idx + 1].name + '" trainieren.';
+    else if (idx > st.model.idx + 1) reason = 'Erst „' + D.MODELS[st.model.idx + 1].name + '“ trainieren.';
     else if (!can) reason = 'Bringt keine Verbesserung.';
     else if (st.cash < m.fee) reason = 'Nicht genug Geld (' + U.fmtMoney(m.fee) + ').';
     const newCost = m.msgCost * d.computeMult;
@@ -1425,8 +1546,8 @@
       model: m,
       share,
       perDay,
-      days: perDay > 0 ? Math.max(m.minDays || 1, m.trainRE / perDay) : Infinity,
-      minDays: m.minDays || 1,
+      days: daysFor(perDay),
+      minDays,
       quality: U.round(q, 1),
       gain: U.round(q - (st.model.quality + st.model.tune), 1),
       dataF,
@@ -1437,6 +1558,9 @@
       cloudCost: Math.round(m.trainRE * C.cloudTrainPricePerRE),
       reason,
       canStart: !reason,
+      userLoad: userLoadFor(share),
+      offline: offlineFor(share),
+      options,
     };
   };
 
@@ -1447,7 +1571,7 @@
     st.cash -= p.fee;
     st.month.invest += p.fee;
     st.training = { idx, share: C.trainShares.includes(share) ? share : 0.5, progress: 0, total: p.model.trainRE, startDay: st.day, minEnd: st.day + (p.model.minDays || 1) };
-    return ok('Training gestartet: Modell "' + p.model.name + '".');
+    return ok('Training gestartet: Modell „' + p.model.name + '“.');
   };
   A.setTrainShare = function (st, share) {
     if (!st.training) return no('Kein Training aktiv.');
@@ -1460,12 +1584,13 @@
     st.training = null;
     return ok('Training abgebrochen.');
   };
-  /** Mietet Rechenzeit fürs laufende Training. frac = Anteil des Rests (0–1). */
+  /** Mietet Rechenzeit fürs laufende Training. frac = Anteil des Rests (0–1). Die Mindestdauer bleibt. */
   A.buyTrainCompute = function (st, frac) {
     if (!st.training) return no('Kein Training aktiv.');
     const rest = st.training.total - st.training.progress;
     const amount = rest * U.clamp(frac || 1, 0, 1);
     const cost = Math.ceil(amount * C.cloudTrainPricePerRE);
+    if (cost <= 0 || amount <= 0) return no('Die Rechenzeit ist schon komplett. Jetzt braucht das Training nur noch Zeit.');
     if (st.cash < cost) return no('Nicht genug Geld (' + U.fmtMoney(cost) + ').');
     st.cash -= cost;
     st.month.invest += cost;
@@ -1473,7 +1598,9 @@
     if (st.training.progress >= st.training.total - 1e-6) {
       st.training.progress = st.training.total;
     }
-    return ok('Rechenzeit gemietet: ' + U.fmtMoney(cost) + '.');
+    const minLeft = Math.max(0, (st.training.minEnd || 0) - st.day);
+    const wait = st.training.progress >= st.training.total && minLeft > 1 ? ' Fertig ist es trotzdem erst ' + U.fmtInDays(minLeft) + ' (Mindestdauer).' : '';
+    return ok('Rechenzeit gemietet: ' + U.fmtMoney(cost) + '.' + wait);
   };
   E.trainComputeCost = function (st, frac) {
     if (!st.training) return 0;
@@ -1484,12 +1611,28 @@
   E.serverPrice = function (st, id) {
     return Math.round(SERV[id].price * modMult(st, 'costMult'));
   };
+  /** Warum kein Platz ist und was hilft – ohne zu einem Umzug zu raten, der gar nicht geht. */
+  function noRoomReason(st, s) {
+    const next = D.LOCATIONS[LOC_IDS.indexOf(st.location) + 1];
+    const free = Math.max(0, LOC[st.location].slots - slotsUsed(st));
+    const sellHint = 'Verkauf alte Server oder miete Cloud dazu.';
+    if (!next) return 'Kein Platz mehr, und größer geht es nicht. ' + sellHint;
+    const need = E.moveStatus(st, next.id).need;
+    if (!need) return 'Kein Platz mehr. Zieh um!';
+    // Der nächste Standort hat eine Bedingung (Orbit: Quanten-Kern).
+    const rq = SERV[need];
+    if (rq && rq.id === s.id) return 'Kein Platz: ' + s.name + ' braucht ' + U.fmtInt(s.slots) + ' freie Plätze, frei ' + U.plural(free, 'ist', 'sind') + ' ' + U.fmtInt(free) + '. Verkauf alte Server!';
+    // (Artikel passen zu „Quanten-Kern“, dem einzigen Server, den ein Standort voraussetzt)
+    if (rq && rq.req && !has(st, rq.req)) return 'Kein Platz mehr. Umziehen geht erst mit einem ' + rq.name + ' (braucht „' + FEAT[rq.req].name + '“). Bis dahin: ' + sellHint;
+    if (rq) return 'Kein Platz mehr. Umziehen geht erst mit einem ' + rq.name + ': Verkauf alte Server, damit ' + U.fmtInt(rq.slots) + ' Plätze dafür frei werden.';
+    return 'Kein Platz mehr. ' + sellHint;
+  }
   E.serverAvailable = function (st, id) {
     const s = SERV[id];
     if (!s) return { ok: false, reason: 'Unbekannt.' };
     if (s.req && !has(st, s.req)) return { ok: false, reason: 'Braucht ' + FEAT[s.req].name + '.' };
     if (s.max && (st.servers[id] || 0) >= s.max) return { ok: false, reason: 'Nur einer möglich.' };
-    if (slotsUsed(st) + s.slots > LOC[st.location].slots) return { ok: false, reason: 'Kein Platz mehr. Zieh um!' };
+    if (slotsUsed(st) + s.slots > LOC[st.location].slots) return { ok: false, reason: noRoomReason(st, s), noRoom: true };
     const price = E.serverPrice(st, id);
     if (st.cash < price) return { ok: false, reason: 'Nicht genug Geld.', price };
     return { ok: true, price };
@@ -1520,14 +1663,33 @@
     if (!on) st.cloud = Math.min(st.cloud, st.cloud); // Einheiten bleiben, bis du sie selbst änderst
     return ok(on ? 'Auto-Skalierung an.' : 'Auto-Skalierung aus.');
   };
-  A.moveTo = function (st, id) {
+  /**
+   * Kann man nach id umziehen? → { ok, reason?, price?, need? }. need = id des Servers (oder der Funktion),
+   * den der Standort voraussetzt und der noch fehlt. Wie bei serverAvailable: price steht nur dabei,
+   * wenn es allein am Geld scheitert.
+   */
+  E.moveStatus = function (st, id) {
     const l = LOC[id];
-    if (!l) return no('Unbekannt.');
+    if (!l) return { ok: false, reason: 'Unbekannt.' };
     const cur = LOC_IDS.indexOf(st.location);
     const idx = LOC_IDS.indexOf(id);
-    if (idx <= cur) return no('Zurück willst du nicht.');
-    if (l.req && !has(st, l.req) && !st.servers[l.req]) return no('Braucht erst einen Quanten-Kern.');
-    if (st.cash < l.price) return no('Nicht genug Geld.');
+    if (idx <= cur) return { ok: false, reason: 'Zurück willst du nicht.' };
+    if (l.req && !has(st, l.req) && !st.servers[l.req]) {
+      const rq = SERV[l.req];
+      if (!rq) return { ok: false, reason: 'Braucht erst „' + (FEAT[l.req] ? FEAT[l.req].name : l.req) + '“.', need: l.req };
+      let how;
+      if (rq.req && !has(st, rq.req)) how = 'Den gibt es erst nach der Forschung „' + FEAT[rq.req].name + '“.';
+      else if (slotsUsed(st) + rq.slots > LOC[st.location].slots) how = 'Er braucht ' + U.fmtInt(rq.slots) + ' freie Plätze: Verkauf dafür alte Server.';
+      else how = 'Kauf ihn unter Server.';
+      return { ok: false, reason: 'Braucht erst einen ' + rq.name + '. ' + how, need: l.req };
+    }
+    if (st.cash < l.price) return { ok: false, reason: 'Nicht genug Geld.', price: l.price };
+    return { ok: true, price: l.price };
+  };
+  A.moveTo = function (st, id) {
+    const ms = E.moveStatus(st, id);
+    if (!ms.ok) return no(ms.reason);
+    const l = LOC[id];
     st.cash -= l.price;
     st.month.invest += l.price;
     st.location = id;
@@ -1594,14 +1756,32 @@
     return ok(TIER[id].name + ' abgeschaltet.');
   };
 
-  /** Vorschau einer Preisänderung: was passiert mit Abschlüssen, Laune, Umsatz? */
+  /**
+   * Vorschau einer Preisänderung: was passiert mit Abschlüssen, Laune, Umsatz? Felder:
+   *  tier, off (das Abo ist gerade aus), oldPrice (aktueller Preis), basePrice (Preis im Vorher-Szenario),
+   *  price (neuer Preis, auf Mindest-/Höchstpreis begrenzt), subsNow (Abonnenten jetzt),
+   *  satNow (tatsächliche Laune der Abonnenten jetzt, nach Abonnenten gewichtet; null, wenn es keine gibt),
+   *  satBefore / satAfter (Ziel-Laune, auf die sich die Laune vorher / nachher einpendelt),
+   *  leaveNow (Sofort-Kündigungen), satDrop / satBoost (Laune-Schock bzw. -Plus für Bestandskunden),
+   *  newPerMonthBefore / newPerMonthAfter (neue Abos pro Monat), churnBefore / churnAfter (Kündigungsrate pro Monat),
+   *  mrrBefore / mrrAfter (Abo-Umsatz pro Monat jetzt / direkt nach der Änderung), mrrIn3Before / mrrIn3After
+   *  (Abo-Umsatz pro Monat in 3 Monaten), costPerSub (laufende Kosten pro Abonnent und Monat),
+   *  profitIn3Before / profitIn3After, cooldown (Tage bis zur nächsten Preisänderung),
+   *  wtp [{ seg, wtp, value }] (Zahlungsbereitschaft und gefühlter Wert je Zielgruppe, nach der Änderung).
+   * Ist das Abo aus, ist „vorher“ das eingeschaltete Abo zum gespeicherten Preis (basePrice) – kein leeres Abo
+   * mit erfundener Laune. Einen Preisschock gibt es dann nicht: Es hat ja noch niemand bezahlt.
+   */
   E.previewPrice = function (st, id, price) {
     const t = st.tiers[id];
     if (!t || id === 'free') return null;
     price = U.clamp(U.round(price, 2), TIER[id].minPrice, TIER[id].maxPrice);
     const old = t.price;
+    const off = !t.on;
+    const withPrice = (p) => Object.assign({}, st, { tiers: Object.assign({}, st.tiers, { [id]: Object.assign({}, t, { price: p, on: true }) }) });
     const d0 = E.derive(st);
-    const st2 = Object.assign({}, st, { tiers: Object.assign({}, st.tiers, { [id]: Object.assign({}, t, { price, on: true }) }) });
+    const stB = off ? withPrice(old) : st; // Vorher-Szenario
+    const dB = off ? E.derive(stB) : d0;
+    const st2 = withPrice(price);
     const d1 = E.derive(st2);
     const sum = (d, f) => U.sum(SEG_IDS.map((s) => f(d.seg[s], s)));
     // Erwartete neue Abos pro Monat (Neukunden + Upgrades) für dieses Abo
@@ -1621,6 +1801,17 @@
         return newc + up;
       });
     const subsNow = d0.tierUsers[id];
+    // Tatsächliche Laune jetzt (wie in der Abo-Karte), nicht das Ziel, auf das sie sich zubewegt
+    let nNow = 0;
+    let sNow = 0;
+    SEG_IDS.forEach((s) => {
+      const n = st.seg[s].users[id];
+      if (n > 0) {
+        nNow += n;
+        sNow += n * st.seg[s].sat[id];
+      }
+    });
+    const satNow = nNow >= 0.5 ? sNow / nNow : null;
     const xAvg = (d) => {
       let w = 0;
       let x = 0;
@@ -1633,12 +1824,12 @@
       });
       return w > 0 ? x / w : 50;
     };
-    const shock = priceShock(st, id, old, price, d1);
-    const xBefore = xAvg(d0);
+    const shock = off ? { leave: 0, satDrop: 0, satBoost: 0 } : priceShock(st, id, old, price, d1);
+    const xBefore = xAvg(dB);
     const xAfter = xAvg(d1);
     const churnBefore = E.churnRate(xBefore, false);
     const churnAfter = E.churnRate(Math.max(0, xAfter - shock.satDrop * 0.3), false);
-    const flowBefore = t.on ? flow(d0, st) : 0;
+    const flowBefore = flow(dB, stB);
     const flowAfter = flow(d1, st2);
     const subsAfter = Math.max(0, subsNow - shock.leave);
     // Laufende Kosten pro Abonnent und Monat (Rechenleistung + Strom), grob geschätzt
@@ -1655,9 +1846,12 @@
     const subsIn3After = Math.max(0, subsAfter + 3 * (flowAfter - churnAfter * subsAfter));
     return {
       tier: id,
+      off,
       oldPrice: old,
+      basePrice: old,
       price,
       subsNow,
+      satNow,
       leaveNow: shock.leave,
       satDrop: shock.satDrop,
       satBoost: shock.satBoost,
@@ -1772,7 +1966,7 @@
         st.seg[s].sat[tierId] = Math.max(0, st.seg[s].sat[tierId] - drop);
         if (drop > 0) hit += n;
       });
-      if (hit > 0 && tierId !== 'free') addNews(st, 'tier', '😤', f.name + ' aus ' + TIER[tierId].name + ' gestrichen. Die Abonnenten sind not amused.');
+      if (hit > 0 && tierId !== 'free') addNews(st, 'tier', '😤', f.name + ' aus ' + TIER[tierId].name + ' gestrichen. Die Abonnenten sind gar nicht begeistert.');
     }
     return ok();
   };
@@ -1811,7 +2005,7 @@
     st.world = true;
     // Gleich viele Menschen kennen dich – aber der Markt ist jetzt viel größer.
     SEG_IDS.forEach((s) => (st.seg[s].aware = st.seg[s].aware / D.WORLD.mult));
-    addNews(st, 'world', '🌍', 'Hello World! ' + st.bot.name + ' ist jetzt weltweit verfügbar.');
+    addNews(st, 'world', '🌍', 'Ab in die Welt! ' + st.bot.name + ' ist jetzt weltweit verfügbar.');
     return ok('Weltmarkt erschlossen!');
   };
 
@@ -1841,7 +2035,8 @@
     if (from === 'user') st.totals.chats++;
     return ok();
   };
-  /** 👍/👎 auf eine Bot-Antwort: Daten + Feinschliff, begrenzt pro Tag. */
+  /** 👍/👎 auf eine Bot-Antwort: Trainingsdaten fürs nächste Modell (begrenzt pro Tag). IQ-Feinschliff nur, wenn
+   *  C.feedbackQuality > 0 – den gibt es sonst im Swipe-Training. Zählt fürs Ziel „Feinschliff“ (totals.feedback). */
   A.feedback = function (st, msgIndex, good) {
     const m = st.chat.log[msgIndex];
     if (!m || m.from !== 'bot' || m.rated) return no('Schon bewertet.');
@@ -1855,7 +2050,7 @@
     st.chat.feedbackToday++;
     st.data += C.feedbackData;
     if (C.feedbackQuality > 0 && st.model.tune < C.feedbackCap) st.model.tune = Math.min(C.feedbackCap, st.model.tune + C.feedbackQuality);
-    return ok('+' + C.feedbackData + ' ' + U.plural(C.feedbackData, 'Datenpunkt', 'Datenpunkte') + (C.feedbackQuality > 0 ? ' · Feinschliff +' + U.fmtDec(C.feedbackQuality, 2) + ' IQ' : ''));
+    return ok('+' + C.feedbackData + ' ' + U.plural(C.feedbackData, 'Datenpunkt', 'Datenpunkte') + ' fürs nächste Modell' + (C.feedbackQuality > 0 ? ' · Feinschliff +' + U.fmtDec(C.feedbackQuality, 2) + ' IQ' : ''));
   };
   A.remember = function (st, key, value) {
     const mem = st.chat.memory;
@@ -1914,20 +2109,42 @@
     if (st.cash >= 0) return no('Du bist doch gar nicht im Minus.');
     st.flags.bailout = st.day;
     st.cash += C.bailout;
-    addNews(st, 'bailout', '👩‍🔧', 'Tante Tera hilft aus: +' + U.fmtMoney(C.bailout) + '. "Aber das war das letzte Mal!"');
+    addNews(st, 'bailout', '👩‍🔧', 'Tante Tera hilft aus: +' + U.fmtMoney(C.bailout) + '. „Aber das war das letzte Mal!“');
     return ok('Tante Tera überweist ' + U.fmtMoney(C.bailout) + '.');
   };
   E.canBailout = (st) => st.flags.bailout === undefined && st.cash < 0;
 
+  /**
+   * Tabs öffnen sich schrittweise: nach einem Ziel (auch wenn es außer der Reihe geschafft wurde) oder
+   * spätestens, wenn st.day größer als day ist; der Server-Tab auch, sobald die Auslastung über util steigt.
+   */
+  const TAB_RULES = {
+    funktionen: { quest: 'hallo', day: 6 },
+    server: { quest: 'feature1', day: 14, util: 0.6 },
+    firma: { quest: 'train1', day: 20 },
+    abos: { quest: 'users50', day: 28 },
+  };
+  E.TAB_RULES = TAB_RULES;
   /** Welche Tabs schon sichtbar sind (schrittweise Einführung). Einmal offen, bleibt offen. */
   E.tabs = function (st, d) {
-    d = d || E.derive(st);
     const open = st.flags.tabs || (st.flags.tabs = { bot: true });
-    if (st.quest >= 1 || st.day > 6) open.funktionen = true;
-    if (st.quest >= 2 || d.util > 0.6 || st.day > 14) open.server = true;
-    if (st.quest >= 3 || st.day > 20) open.firma = true;
-    if (st.quest >= 4 || st.day > 28) open.abos = true;
+    Object.keys(TAB_RULES).forEach((id) => {
+      if (open[id]) return;
+      const r = TAB_RULES[id];
+      if (E.questIsDone(st, r.quest) || st.day > r.day) open[id] = true;
+      else if (r.util) {
+        d = d || E.derive(st);
+        if (d.util > r.util) open[id] = true;
+      }
+    });
     return { bot: true, funktionen: !!open.funktionen, server: !!open.server, abos: !!open.abos, firma: !!open.firma };
+  };
+  /** Kurzer Text, wann ein gesperrter Tab aufgeht (null, wenn er offen ist). Gleiche Regeln wie E.tabs. */
+  E.tabLockReason = function (st, tabId, d) {
+    const r = TAB_RULES[tabId];
+    if (!r || E.tabs(st, d)[tabId]) return null;
+    const q = QUEST[r.quest];
+    return 'Geht auf, sobald du das Ziel „' + q.title + '“ geschafft hast' + (r.util ? ' oder deine Server voller werden' : '') + ' – spätestens ' + U.fmtInDays(r.day + 1 - st.day) + '.';
   };
 
   /** Fortschritt, während das Spiel zu war: 1 Spieltag pro 15 Minuten, max. 5 Tage, ohne Ereignisse. */
@@ -2018,72 +2235,326 @@
     const u = usersOf(st);
     return { day: st.day, bot: st.bot.name, users: Math.round(u.total), subs: Math.round(u.subs), cash: Math.round(st.cash), ended: st.ended ? st.ended.kind : null };
   };
-  /** Liest einen Spielstand. Repariert fehlende Felder, gibt null bei Müll zurück. */
-  E.deserialize = function (str) {
+  // ------------------------------------------------------------------ Spielstand säubern
+  // Ein Spielstand kann von außen kommen (eingefügter Code, Cloud). Darum bekommt beim Laden jedes Feld den
+  // Typ, den es in einem frischen Spiel (E.newGame) hat: Zahlen bleiben endliche Zahlen (sonst die Vorgabe),
+  // Texte bleiben Texte, Wahrheitswerte Wahrheitswerte – auch in Listen und offenen Tabellen (Erfolge,
+  // Bewertungen, Zeugnisse, Chat …). Was nicht passt, fliegt raus. Felder, die anfangs null sind
+  // (training, research, pilot, ended, chat.memory.name), haben eigene Regeln.
+  const BAD_KEY = /^(__proto__|constructor|prototype)$/;
+  const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  const fin = (v) => typeof v === 'number' && isFinite(v);
+  const own = (map, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(map, k);
+  function num(v, def, lo, hi) {
+    let x = fin(v) ? v : def;
+    if (lo !== undefined && x < lo) x = lo;
+    if (hi !== undefined && x > hi) x = hi;
+    return x;
+  }
+  const int = (v, def, lo, hi) => Math.floor(num(v, def, lo, hi));
+  const str = (v, def, max) => (typeof v === 'string' ? v.slice(0, max || 500) : def);
+  const segOrNull = (v) => (own(SEG, v) ? v : null);
+
+  /** Schlichte Daten (Texte, endliche Zahlen, Wahrheitswerte, null, Listen, Objekte), begrenzt tief und groß. */
+  function plain(v, depth) {
+    depth = depth || 0;
+    if (typeof v === 'string') return v.slice(0, 2000);
+    if (typeof v === 'boolean' || v === null || fin(v)) return v;
+    if (depth >= 4) return undefined;
+    if (Array.isArray(v)) return v.slice(0, 200).map((x) => plain(x, depth + 1)).filter((x) => x !== undefined);
+    if (isObj(v)) {
+      const out = {};
+      Object.keys(v)
+        .slice(0, 200)
+        .forEach((k) => {
+          if (BAD_KEY.test(k)) return;
+          const x = plain(v[k], depth + 1);
+          if (x !== undefined) out[k] = x;
+        });
+      return out;
+    }
+    return undefined;
+  }
+  /** Liste säubern: fn(eintrag) → sauberer Eintrag oder undefined/null (fliegt raus). fromEnd: die letzten max behalten. */
+  function list(v, fn, max, fromEnd) {
+    if (!Array.isArray(v)) return [];
+    const out = v.map((x) => fn(x)).filter((x) => x !== undefined && x !== null);
+    if (out.length <= max) return out;
+    return fromEnd ? out.slice(out.length - max) : out.slice(0, max);
+  }
+  /** Offene Tabelle säubern: Schlüssel ok(k)? Wert über fn (undefined = weg). */
+  function table(v, keyOk, fn, max) {
+    const out = {};
+    if (!isObj(v)) return out;
+    let n = 0;
+    Object.keys(v).forEach((k) => {
+      if (BAD_KEY.test(k) || !keyOk(k) || n >= (max || 500)) return;
+      const x = fn(v[k], k);
+      if (x !== undefined) {
+        out[k] = x;
+        n++;
+      }
+    });
+    return out;
+  }
+  const idsOf = (map) => (k) => own(map, k);
+  const numVal = (lo) => (x) => (fin(x) ? (lo !== undefined ? Math.max(lo, x) : x) : undefined);
+  const yes = (x) => (x === true || x === 1 ? true : undefined);
+
+  /** Bringt raw in die Form der Vorlage tpl. sch: Funktion (raw, tpl) → Wert, oder Objekt mit Regeln je Feld. */
+  function fit(tpl, raw, sch) {
+    if (typeof sch === 'function') return sch(raw, tpl);
+    if (typeof tpl === 'number') return fin(raw) ? raw : tpl;
+    if (typeof tpl === 'string') return str(raw, tpl, 500);
+    if (typeof tpl === 'boolean') return typeof raw === 'boolean' ? raw : tpl;
+    if (Array.isArray(tpl)) return tpl.slice(); // Listen brauchen eine Regel
+    if (isObj(tpl)) {
+      const r = isObj(raw) ? raw : {};
+      const out = {};
+      Object.keys(tpl).forEach((k) => (out[k] = fit(tpl[k], r[k], sch && sch[k])));
+      if (sch && sch['*']) {
+        Object.keys(r).forEach((k) => {
+          if (k in tpl || BAD_KEY.test(k)) return;
+          const x = sch['*'](r[k], k);
+          if (x !== undefined) out[k] = x;
+        });
+      }
+      return out;
+    }
+    return tpl;
+  }
+
+  function cleanPrestige(v) {
+    const r = isObj(v) ? v : {};
+    const perks = {};
+    if (isObj(r.perks)) {
+      D.PERKS.forEach((p) => {
+        const x = r.perks[p.id];
+        if (fin(x) && x >= 1) perks[p.id] = int(x, 0, 0, p.max);
+      });
+    }
+    return { runs: int(r.runs, 0, 0), points: int(r.points, 0, 0), perks };
+  }
+  function cleanEffects(v, depth) {
+    const out = {};
+    if (!isObj(v)) return out;
+    ['cash', 'equity', 'reputation', 'safety', 'data', 'quality', 'expect', 'trainBoost', 'research', 'exitValue'].forEach((k) => {
+      if (fin(v[k])) out[k] = v[k];
+    });
+    ['dataSharingOff', 'review', 'award'].forEach((k) => {
+      if (v[k] === true) out[k] = true;
+    });
+    if (typeof v.news === 'string') out.news = v.news.slice(0, 300);
+    if (own(EVENT_FLAGS, v.flag)) out.flag = v.flag;
+    if (v.ending === 'exit') out.ending = 'exit';
+    ['aware', 'users'].forEach((k) => {
+      if (isObj(v[k])) out[k] = table(v[k], (s) => s === 'all' || own(SEG, s), numVal());
+    });
+    if (isObj(v.mood)) out.mood = { value: num(v.mood.value, 0, -100, 100), days: num(v.mood.days, 1, 0, 3650), reason: str(v.mood.reason, '', 100), seg: segOrNull(v.mood.seg) };
+    ['surge', 'capMult', 'costMult', 'compPrice', 'upgradeBoost'].forEach((k) => {
+      if (isObj(v[k])) out[k] = { mult: num(v[k].mult, 1, 0.01, 100), days: num(v[k].days, 1, 0, 3650), seg: segOrNull(v[k].seg) };
+    });
+    if (isObj(v.compQ) && D.COMPETITORS.some((c) => c.id === v.compQ.id)) out.compQ = { id: v.compQ.id, delta: num(v.compQ.delta, 0, -100, 100) };
+    if (isObj(v.pilot) && own(SEG, v.pilot.seg)) out.pilot = { seg: v.pilot.seg, subs: num(v.pilot.subs, 0, 0, 1e6), days: num(v.pilot.days, 30, 1, 3650) };
+    if (isObj(v.chance) && (depth || 0) < 2) {
+      out.chance = { p: v.chance.p === 'safety' ? 'safety' : num(v.chance.p, 0.5, 0, 1), win: cleanEffects(v.chance.win, (depth || 0) + 1), lose: cleanEffects(v.chance.lose, (depth || 0) + 1) };
+    }
+    return out;
+  }
+  const EVENT_FLAGS = {};
+  D.EVENTS.forEach((ev) => ev.choices.forEach((c) => c.effects && typeof c.effects.flag === 'string' && (EVENT_FLAGS[c.effects.flag] = true)));
+
+  function cleanPending(p) {
+    if (!isObj(p) || !Array.isArray(p.choices)) return undefined;
+    const choices = p.choices
+      .slice(0, 6)
+      .filter(isObj)
+      .map((c) => ({ label: str(c.label, '…', 200), effects: cleanEffects(c.effects, 0), hint: str(c.hint, '', 300), disabled: c.disabled === true }));
+    if (!choices.length) return undefined;
+    if (choices.every((c) => c.disabled)) choices.forEach((c) => (c.disabled = false));
+    return { id: str(p.id, 'ereignis', 40), icon: str(p.icon, '❗', 16), title: str(p.title, 'Ereignis', 200), text: str(p.text, '', 1000), choices, day: num(p.day, 0) };
+  }
+  const MSG_KEYS = { from: 1, text: 1, day: 1, rated: 1, mi: 1, intent: 1, feature: 1, missing: 1, lang: 1, note: 1, art: 1, code: 1, ai: 1, speak: 1, actionDone: 1, frames: 1, melody: 1, action: 1 };
+  function cleanMsg(m) {
+    if (!isObj(m) || (m.from !== 'user' && m.from !== 'bot')) return undefined;
+    const out = { from: m.from, text: str(m.text, '', 2000), day: num(m.day, 0) };
+    if (m.rated === 'up' || m.rated === 'down') out.rated = m.rated;
+    if (fin(m.mi)) out.mi = int(m.mi, 0, 0, D.MODELS.length - 1);
+    ['intent', 'feature', 'missing', 'lang', 'note'].forEach((k) => typeof m[k] === 'string' && (out[k] = m[k].slice(0, 200)));
+    ['art', 'code'].forEach((k) => typeof m[k] === 'string' && (out[k] = m[k].slice(0, 6000)));
+    ['ai', 'speak', 'actionDone'].forEach((k) => typeof m[k] === 'boolean' && (out[k] = m[k]));
+    if (Array.isArray(m.frames)) out.frames = m.frames.filter((f) => typeof f === 'string').slice(0, 60).map((f) => f.slice(0, 2000));
+    if (Array.isArray(m.melody)) out.melody = m.melody.filter((n) => Array.isArray(n) && fin(n[0]) && fin(n[1]) && n[1] > 0).slice(0, 300).map((n) => [num(n[0], 0, 0, 20000), num(n[1], 0.2, 0.01, 10)]);
+    if (isObj(m.action)) out.action = plain(m.action, 1);
+    // weitere Extras nur als einfache Werte
+    Object.keys(m).forEach((k) => {
+      if (own(MSG_KEYS, k) || BAD_KEY.test(k)) return;
+      const x = m[k];
+      if (typeof x === 'string') out[k] = x.slice(0, 500);
+      else if (typeof x === 'boolean' || fin(x)) out[k] = x;
+    });
+    return out;
+  }
+  function cleanFlags(v) {
+    return table(
+      v,
+      (k) => k.length <= 40,
+      (x, k) => {
+        if (k === 'tabs') return isObj(x) ? table(x, (t) => ['bot', 'funktionen', 'server', 'abos', 'firma'].includes(t), (y) => (y ? true : undefined)) : undefined;
+        if (k === 'ui') return isObj(x) ? plain(x, 1) : undefined; // gehört der Oberfläche
+        return typeof x === 'boolean' || fin(x) ? x : undefined; // Tage oder Schalter
+      },
+      100
+    );
+  }
+  const MONTH_REC = { m: 0, revenue: 0, subRevenue: 0, adRevenue: 0, costs: 0, invest: 0, profit: 0, newUsers: 0, newSubs: 0, churned: 0, churnReasons: {}, users: 0, subs: 0, sat: 0, rating: 0, cash: 0, valuation: 0, breakdown: { servers: 0, rent: 0, salaries: 0, energy: 0, marketing: 0, other: 0 } };
+  const reasonTable = (v) => table(v, idsOf(REASON_LABEL), numVal(0));
+  const SUBJECTS = D.ZEUGNIS.subjects.map((x) => x.id);
+  const REVIEW_KEYS = { price: 1, quality: 1, features: 1, speed: 1, trust: 1, support: 1, limits: 1, fun: 1, events: 1 };
+  const featSet = (globalOk) => (v, tpl) => {
+    const out = Object.assign({}, tpl);
+    Object.assign(out, table(v, (k) => own(FEAT, k) && (globalOk || !FEAT[k].global), yes));
+    return out;
+  };
+  const tierRules = {};
+  TIER_IDS.forEach((t) => {
+    tierRules[t] = { feats: featSet(false), limit: (v, tpl) => (t === 'free' && TIER.free.limits.includes(v) ? v : tpl) };
+  });
+
+  const SAVE_RULES = {
+    rng: (v, tpl) => (fin(v) ? v >>> 0 : tpl),
+    bot: { name: (v, tpl) => str(v, tpl, 20), personality: (v, tpl) => (own(PERS, v) ? v : tpl) },
+    training: (v) => {
+      if (!isObj(v) || !Number.isInteger(v.idx) || !D.MODELS[v.idx]) return null;
+      const total = num(v.total, D.MODELS[v.idx].trainRE, 0);
+      return { idx: v.idx, share: C.trainShares.includes(v.share) ? v.share : 0.5, progress: num(v.progress, 0, 0, total), total, startDay: num(v.startDay, 0), minEnd: num(v.minEnd, 0) };
+    },
+    research: (v) => {
+      if (!isObj(v) || !own(FEAT, v.id)) return null;
+      const total = num(v.total, Math.max(1, FEAT[v.id].days), 1);
+      return { id: v.id, progress: num(v.progress, 0, 0, total), total };
+    },
+    feat: featSet(true),
+    dataBought: (v) => table(v, idsOf(DATASET), (x) => (fin(x) && x >= 1 ? Math.floor(x) : undefined)),
+    // Fehlt ein Server, wurde er verkauft. Steht Unsinn drin, gilt die Vorgabe (der alte Laptop).
+    servers: (v, tpl) =>
+      isObj(v)
+        ? table(v, idsOf(SERV), (x, id) => (fin(x) ? (x >= 1 ? Math.min(Math.floor(x), SERV[id].max || 1e6) : undefined) : own(tpl, id) ? tpl[id] : undefined))
+        : Object.assign({}, tpl),
+    location: (v, tpl) => (own(LOC, v) ? v : tpl),
+    tiers: tierRules,
+    campaigns: (v) => list(v, (c) => (isObj(c) && own(CAMP, c.id) ? { id: c.id, left: int(c.left, 0, 0, CAMP[c.id].days) } : undefined), D.CAMPAIGNS.length),
+    campaignReady: (v) => table(v, idsOf(CAMP), numVal()),
+    mods: (v) => list(v, (m) => (isObj(m) && ['surge', 'capMult', 'costMult', 'compPrice', 'upgradeBoost'].includes(m.type) ? { type: m.type, mult: num(m.mult, 1, 0.01, 100), until: num(m.until, 0), seg: segOrNull(m.seg), src: str(m.src, '', 100) } : undefined), 50),
+    moods: (v) => list(v, (m) => (isObj(m) ? { value: num(m.value, 0, -100, 100), until: num(m.until, 0), reason: str(m.reason, '', 100), seg: segOrNull(m.seg) } : undefined), 50),
+    comp: (v, tpl) =>
+      tpl.map((c) => {
+        const r = Array.isArray(v) ? v.find((x) => isObj(x) && x.id === c.id) : null;
+        return { id: c.id, jump: num(r && r.jump, 0, -1000, 1000) };
+      }),
+    pending: (v) => list(v, cleanPending, 5),
+    eventLog: (v) => table(v, idsOf(EVENT), numVal()),
+    news: (v) => list(v, (n) => (isObj(n) && typeof n.text === 'string' ? { day: num(n.day, 0), kind: str(n.kind, 'info', 20), icon: str(n.icon, '📰', 16), text: n.text.slice(0, 400) } : undefined), C.newsMax),
+    reviews: (v) =>
+      list(
+        v,
+        (r) =>
+          isObj(r) && own(SEG, r.seg) && own(TIER, r.tier)
+            ? { day: num(r.day, 0), seg: r.seg, tier: r.tier, stars: int(r.stars, 3, 1, 5), text: str(r.text, '', 300), name: str(r.name, 'Jemand', 60), kind: r.kind === 'praise' ? 'praise' : 'complaint', key: own(REVIEW_KEYS, r.key) ? r.key : 'quality' }
+            : undefined,
+        C.reviewsMax
+      ),
+    history: (v) => list(v, (h) => (isObj(h) ? fit({ d: 0, u: 0, s: 0, c: 0, m: 0, sat: 0, ut: 0, q: 0 }, h) : undefined), C.historyDays, true),
+    months: (v) => list(v, (m) => (isObj(m) ? fit(MONTH_REC, m, { churnReasons: reasonTable }) : undefined), C.historyMonths, true),
+    month: { churnReasons: reasonTable },
+    quest: (v) => int(v, 0, 0, D.QUESTS.length),
+    questDone: (v) => table(v, idsOf(QUEST), numVal()),
+    questQueue: (v) => list(v, (id) => (own(QUEST, id) ? id : undefined), D.QUESTS.length),
+    achievements: (v) => table(v, idsOf(ACH), numVal()),
+    flags: cleanFlags,
+    risk: (v) => table(v, (k) => /^[a-z_]{1,20}$/.test(k), numVal(0), 20),
+    pilot: (v) => (isObj(v) && own(SEG, v.seg) ? { seg: v.seg, subs: num(v.subs, 0, 0, 1e6), endDay: num(v.endDay, 0), upSum: num(v.upSum, 0, 0), upN: num(v.upN, 0, 0) } : null),
+    chat: {
+      log: (v) => list(v, cleanMsg, C.chatMax, true),
+      memory: {
+        name: (v) => (typeof v === 'string' ? v.slice(0, 30) : null),
+        likes: (v) => list(v, (x) => (typeof x === 'string' ? x.slice(0, 40) : undefined), 10, true),
+        facts: (v) => table(v, (k) => k.length <= 30, (x) => (typeof x === 'string' ? x.slice(0, 80) : undefined), 20),
+      },
+    },
+    zeugnisse: (v) =>
+      list(
+        v,
+        (z) => {
+          if (!isObj(z)) return undefined;
+          const g = isObj(z.grades) ? z.grades : {};
+          const grades = {};
+          SUBJECTS.forEach((k) => (grades[k] = int(g[k], 3, 1, 6)));
+          return { year: int(z.year, 1, 1, 999), grades, avg: num(z.avg, 3, 1, 6), remark: str(z.remark, '', 300), day: num(z.day, 0) };
+        },
+        20,
+        true
+      ),
+    prestige: cleanPrestige,
+    ended: (v) => (isObj(v) && ['good', 'chaos', 'exit', 'bankrupt'].includes(v.kind) ? { kind: v.kind, day: num(v.day, 0), wealth: num(v.wealth, 0, 0), valuation: num(v.valuation, 0, 0) } : null),
+    // Unbekannte Felder (z. B. aus neueren Versionen) bleiben nur als schlichte Daten; interne (_…) nie.
+    '*': (v, k) => (k.charAt(0) === '_' ? undefined : plain(v, 1)),
+  };
+
+  /** Liest einen Spielstand (Text oder Objekt). Repariert fehlende und kaputte Felder, gibt null bei Müll zurück. */
+  E.deserialize = function (text) {
     let raw;
     try {
-      raw = typeof str === 'string' ? JSON.parse(str) : str;
+      raw = typeof text === 'string' ? JSON.parse(text) : text;
     } catch (e) {
       return null;
     }
-    if (!raw || typeof raw !== 'object' || typeof raw.day !== 'number' || !raw.seg || !raw.tiers) return null;
-    const base = E.newGame({ botName: raw.bot && raw.bot.name, personality: raw.bot && raw.bot.personality, hue: raw.bot && raw.bot.hue, seed: raw.rng, prestige: raw.prestige });
-    const st = deepMerge(base, raw);
-    // Zahlen säubern
-    st.cash = U.safe(st.cash, 0);
-    st.day = Math.max(0, Math.floor(U.safe(st.day, 0)));
-    st.dayFrac = U.clamp(U.safe(st.dayFrac, 0), 0, 1);
-    st.reputation = U.clamp(U.safe(st.reputation, 50), 0, 100);
-    st.equity = U.clamp(U.safe(st.equity, 1), 0.01, 1);
-    st.data = Math.max(0, U.safe(st.data, 0));
+    if (!isObj(raw) || typeof raw.day !== 'number' || !isObj(raw.seg) || !isObj(raw.tiers)) return null;
+    const rb = isObj(raw.bot) ? raw.bot : {};
+    const base = E.newGame({ botName: typeof rb.name === 'string' ? rb.name : undefined, personality: rb.personality, hue: fin(rb.hue) ? rb.hue : undefined, seed: fin(raw.rng) ? raw.rng : undefined, prestige: cleanPrestige(raw.prestige) });
+    const st = fit(base, raw, SAVE_RULES);
+    // Wertebereiche (auch nach oben: absurde Zahlen würden sonst zu Unendlich/NaN aufschaukeln)
+    st.day = U.clamp(Math.floor(st.day), 0, 1e6);
+    st.cash = U.clamp(st.cash, -1e15, 1e15);
+    st.dayFrac = U.clamp(st.dayFrac, 0, 1);
+    st.reputation = U.clamp(st.reputation, 0, 100);
+    st.equity = U.clamp(st.equity, 0.01, 1);
+    st.data = U.clamp(st.data, 0, 1e13);
+    st.cloud = U.clamp(Math.round(st.cloud), 0, D.CLOUD.maxUnits);
+    st.cards = U.clamp(st.cards, 0, C.cardsMax);
+    st.cardStreak = Math.max(0, Math.floor(st.cardStreak));
+    st.rating = U.clamp(st.rating, 1, 5);
+    st.overdraftDays = Math.max(0, Math.floor(st.overdraftDays));
+    st.perkResearch = U.clamp(st.perkResearch, 1, 10);
     if (!C.speeds.includes(st.speed)) st.speed = 1;
-    if (!D.MODELS[st.model.idx]) st.model.idx = 0;
-    st.model.quality = Math.max(1, U.safe(st.model.quality, C.startQuality));
-    st.model.tune = U.clamp(U.safe(st.model.tune, 0), 0, C.feedbackCap);
-    if (!LOC[st.location]) st.location = 'garage';
-    Object.keys(st.servers).forEach((id) => {
-      if (!SERV[id]) delete st.servers[id];
-      else st.servers[id] = Math.max(0, Math.floor(U.safe(st.servers[id], 0)));
-    });
-    Object.keys(st.feat).forEach((id) => {
-      if (!FEAT[id]) delete st.feat[id];
-    });
+    if (!Number.isInteger(st.model.idx) || !D.MODELS[st.model.idx]) st.model.idx = 0;
+    st.model.quality = U.clamp(st.model.quality, 1, 1e4);
+    st.model.tune = U.clamp(st.model.tune, 0, C.feedbackCap);
+    st.model.gen = Math.max(1, Math.floor(st.model.gen));
+    D.TEAM.forEach((r) => (st.team[r.id] = U.clamp(Math.floor(st.team[r.id]), 0, 1e4)));
     SEG_IDS.forEach((s) => {
       const ss = st.seg[s];
-      ss.aware = U.clamp(U.safe(ss.aware, 0), 0, 1);
-      ss.ex = Math.max(0, U.safe(ss.ex, 0));
+      ss.aware = U.clamp(ss.aware, 0, 1);
+      ss.ex = U.clamp(ss.ex, 0, 1e9);
       TIER_IDS.forEach((t) => {
-        ss.users[t] = Math.max(0, U.safe(ss.users[t], 0));
-        ss.sat[t] = U.clamp(U.safe(ss.sat[t], 60), 0, 100);
+        ss.users[t] = U.clamp(ss.users[t], 0, 1e9);
+        ss.sat[t] = U.clamp(ss.sat[t], 0, 100);
       });
     });
     TIER_IDS.forEach((t) => {
       const tt = st.tiers[t];
-      tt.price = t === 'free' ? 0 : U.clamp(U.safe(tt.price, TIER[t].price), TIER[t].minPrice, TIER[t].maxPrice);
-      Object.keys(tt.feats || {}).forEach((f) => {
-        if (!FEAT[f]) delete tt.feats[f];
-      });
+      tt.price = t === 'free' ? 0 : U.clamp(tt.price, TIER[t].minPrice, TIER[t].maxPrice);
+      if (tt.on) tt.unlocked = true;
     });
-    if (st.research && !FEAT[st.research.id]) st.research = null;
-    if (st.training && !D.MODELS[st.training.idx]) st.training = null;
-    st.pending = Array.isArray(st.pending) ? st.pending.filter((p) => p && Array.isArray(p.choices) && p.choices.length) : [];
+    if (!TIER_IDS.some((t) => st.tiers[t].on)) st.tiers.free.on = true;
+    if (st.research && has(st, st.research.id)) st.research = null;
+    // Ziele: Alte Spielstände kennen questDone noch nicht → alles vor dem aktuellen Ziel gilt als geschafft.
+    for (let i = 0; i < st.quest; i++) if (st.questDone[D.QUESTS[i].id] === undefined) st.questDone[D.QUESTS[i].id] = st.day;
+    while (st.quest < D.QUESTS.length && st.questDone[D.QUESTS[st.quest].id] !== undefined) st.quest++;
+    st.questQueue = st.questQueue.filter((id, i, a) => a.indexOf(id) === i && st.questDone[id] !== undefined);
     st.v = C.saveVersion;
     return st;
   };
-  function deepMerge(base, raw) {
-    if (Array.isArray(base)) return Array.isArray(raw) ? raw : base;
-    if (base && typeof base === 'object') {
-      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-      const out = Object.assign({}, base);
-      Object.keys(raw).forEach((k) => {
-        out[k] = k in base ? deepMerge(base[k], raw[k]) : raw[k];
-      });
-      return out;
-    }
-    if (raw === undefined || raw === null) return base;
-    if (typeof base === 'number' && typeof raw !== 'number') return base;
-    return raw;
-  }
 
   K.engine = E;
 })((globalThis.KIT = globalThis.KIT || {}));

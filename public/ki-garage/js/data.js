@@ -21,7 +21,7 @@
     reviewsMax: 40,
     chatMax: 80,
     feedbackPerDay: 8, // 👍/👎 pro Spieltag, die etwas bringen
-    feedbackData: 1, // Trainingsdaten pro 👍/👎 im Chat (IQ gibt es nur im Swipe-Training, wo richtig/falsch zählt)
+    feedbackData: 1, // Trainingsdaten pro 👍/👎 im Chat (fürs nächste Modell; IQ gibt es nur im Swipe-Training, wo richtig/falsch zählt)
     feedbackQuality: 0, // Feinschliff (IQ) pro Chat-Bewertung
     feedbackCap: 3,
     cardsMax: 12, // Swipe-Training: so viele Karten passen in den Stapel
@@ -51,8 +51,8 @@
     satSmoothing: 0.09, // wie schnell Zufriedenheit dem Erlebnis folgt (pro Tag)
     trialRate: 0.012, // Anteil der Neugierigen, die pro Tag ein sehr attraktives Angebot ausprobieren
     exReturn: 0.003, // enttäuschte Ex-Nutzer geben dir pro Tag mit dieser Rate eine zweite Chance
-    considerUpgrade: 0.012,
-    upgradeGate: 0.25, // wie streng Free-Nutzer abwägen, ob sich ein Abo lohnt (× Zahlungsbereitschaft) // Anteil Free-Nutzer, die pro Tag über ein Abo nachdenken
+    considerUpgrade: 0.012, // Anteil Free-Nutzer, die pro Tag über ein Abo nachdenken
+    upgradeGate: 0.25, // wie streng Free-Nutzer abwägen, ob sich ein Abo lohnt (× Zahlungsbereitschaft)
     womK: 0.006, // Mundpropaganda: neu neugierige Menschen pro begeistertem Nutzer und Tag
     habituation: 0.012, // wie schnell sich Nutzer an deinen Qualitätsvorsprung gewöhnen (pro Tag)
     awareDecay: 0.0015, // Bekanntheit verblasst pro Tag
@@ -132,7 +132,7 @@
   const W = (schueler, kreative, entwickler, firmen, alltag) => ({ schueler, kreative, entwickler, firmen, alltag });
   D.FEATURES = [
     { id: 'smalltalk', name: 'Smalltalk', icon: '💬', cat: 'sprache', cost: 0, days: 0, reqQ: 0, req: [], w: W(0, 0, 0, 0, 0), load: 0, marketDay: 0, start: true, tiers: ['free', 'plus', 'pro', 'business'], desc: 'Dein Bot kann plaudern. Mehr oder weniger.' },
-    { id: 'rechtschreibung', name: 'Rechtschreibhilfe', icon: '✍️', cat: 'sprache', cost: 250, days: 2, reqQ: 0, req: [], w: W(0.8, 0.5, 0.2, 0.5, 0.6), load: 0.05, marketDay: 20, tiers: ['free', 'plus', 'pro', 'business'], desc: 'Korrigiert Texte. Schluss mit "seit/seid".' },
+    { id: 'rechtschreibung', name: 'Rechtschreibhilfe', icon: '✍️', cat: 'sprache', cost: 250, days: 2, reqQ: 0, req: [], w: W(0.8, 0.5, 0.2, 0.5, 0.6), load: 0.05, marketDay: 20, tiers: ['free', 'plus', 'pro', 'business'], desc: 'Korrigiert Texte. Schluss mit „seit/seid“.' },
     { id: 'witze', name: 'Witze-Modul', icon: '😂', cat: 'kreativ', cost: 400, days: 3, reqQ: 8, req: [], w: W(1.0, 0.4, 0.2, 0.1, 0.7), load: 0.05, marketDay: 70, tiers: ['free', 'plus', 'pro', 'business'], desc: 'Erzählt Witze. Manche sind sogar lustig.' },
     { id: 'mathe', name: 'Mathe-Löser', icon: '➗', cat: 'wissen', cost: 700, days: 4, reqQ: 12, req: [], w: W(1.5, 0.1, 0.6, 0.4, 0.3), load: 0.08, marketDay: 90, tiers: ['plus', 'pro', 'business'], desc: 'Rechnet. Diesmal richtig.' },
     { id: 'gedaechtnis', name: 'Gedächtnis', icon: '🧠', cat: 'wissen', cost: 1800, days: 6, reqQ: 16, req: [], w: W(0.6, 0.8, 0.7, 0.8, 1.0), load: 0.12, marketDay: 210, tiers: ['plus', 'pro', 'business'], desc: 'Merkt sich Namen und Vorlieben.' },
@@ -189,8 +189,8 @@
   D.TIERS = [
     { id: 'free', name: 'Free', price: 0, minPrice: 0, maxPrice: 0, priority: 0, limits: [5, 10, 20, 50, 0], limit: 20, desc: 'Kostenlos. Lockt Leute an, kostet dich aber Rechenleistung.' },
     { id: 'plus', name: 'Plus', price: 4.99, minPrice: 0.99, maxPrice: 59, priority: 1, desc: 'Das Einsteiger-Abo.' },
-    { id: 'pro', name: 'Pro', price: 14.99, minPrice: 1.99, maxPrice: 199, priority: 2, unlock: { subs: 50 }, desc: 'Für Viel-Nutzer. Schwere Funktionen gehören hierher.' },
-    { id: 'business', name: 'Business', price: 49, minPrice: 4.99, maxPrice: 999, priority: 3, unlock: { anyFeature: ['datenschutz', 'api', 'code'] }, desc: 'Für Firmen: Zuverlässigkeit, Datenschutz, API.' },
+    { id: 'pro', name: 'Pro', price: 14.99, minPrice: 1.99, maxPrice: 199, priority: 2, unlock: { subs: 50 }, who: 'für Viel-Nutzer', desc: 'Für Viel-Nutzer. Schwere Funktionen gehören hierher.' },
+    { id: 'business', name: 'Business', price: 49, minPrice: 4.99, maxPrice: 999, priority: 3, unlock: { anyFeature: ['datenschutz', 'api', 'code'] }, who: 'für Firmen', desc: 'Für Firmen: Zuverlässigkeit, Datenschutz, API.' },
   ];
   D.PRICE_STEPS = [0.5, 1, 5]; // Schritte der −/+ Knöpfe
   D.ADS = { revenuePerUserDay: 0.004, satPenalty: 9, valueMult: 0.85 };
@@ -201,8 +201,8 @@
     { id: 'post', name: 'Social-Media-Post', icon: '📱', cost: 0, days: 3, cooldown: 12, boost: { schueler: 0.00078, kreative: 0.00044, entwickler: 0.00022 }, desc: 'Gratis. Erreicht vor allem Freunde von Freunden.' },
     { id: 'flyer', name: 'Flyer an der Uni', icon: '📄', cost: 300, days: 7, cooldown: 7, boost: { schueler: 0.00133 }, desc: 'Klebt an jedem Schwarzen Brett.' },
     { id: 'forum', name: 'Post im Entwicklerforum', icon: '🧵', cost: 0, days: 4, cooldown: 20, boost: { entwickler: 0.00133 }, req: 'code', desc: 'Devs lieben Demos. Und hassen Werbung.' },
-    { id: 'influencer', name: 'Influencer-Deal', icon: '🤳', cost: 6000, days: 14, cooldown: 14, boost: { schueler: 0.00267, kreative: 0.002, alltag: 0.00044 }, desc: '"Unbezahlte Werbung" (bezahlt).' },
-    { id: 'podcast', name: 'Podcast-Werbung', icon: '🎧', cost: 15000, days: 21, cooldown: 21, boost: { entwickler: 0.00222, kreative: 0.00111, alltag: 0.00067 }, desc: '"Dieser Podcast wird präsentiert von…"' },
+    { id: 'influencer', name: 'Influencer-Deal', icon: '🤳', cost: 6000, days: 14, cooldown: 14, boost: { schueler: 0.00267, kreative: 0.002, alltag: 0.00044 }, desc: '„Unbezahlte Werbung“ (bezahlt).' },
+    { id: 'podcast', name: 'Podcast-Werbung', icon: '🎧', cost: 15000, days: 21, cooldown: 21, boost: { entwickler: 0.00222, kreative: 0.00111, alltag: 0.00067 }, desc: '„Dieser Podcast wird präsentiert von …“' },
     { id: 'messe', name: 'Stand auf der Tech-Messe', icon: '🏛️', cost: 40000, days: 10, cooldown: 60, boost: { firmen: 0.00667, entwickler: 0.00267 }, desc: 'Gratis-Kugelschreiber inklusive.' },
     { id: 'tv', name: 'TV-Spot zur Primetime', icon: '📺', cost: 350000, days: 30, cooldown: 60, boost: { alltag: 0.00311, schueler: 0.00133, firmen: 0.00089, kreative: 0.00089 }, desc: 'Deine Oma wird anrufen.' },
     { id: 'welt', name: 'Weltweite Kampagne', icon: '🌐', cost: 3e6, days: 45, cooldown: 90, boost: { schueler: 0.00267, kreative: 0.00267, entwickler: 0.00267, firmen: 0.00267, alltag: 0.00267 }, req: 'weltmarkt', desc: 'Billboards von Tokio bis Toronto.' },
@@ -267,7 +267,7 @@
     },
     {
       id: 'investor_seed', icon: '💼', title: 'Business Angel klopft an', minUsers: 400, minRating: 3.2, once: true, weight: 3,
-      text: 'Frau Dr. Goldberg hat {bot} ausprobiert. Sie bietet {offer} für {pct} deiner Firma.',
+      text: 'Frau Dr. Sonnfeld hat {bot} ausprobiert. Sie bietet {offer} für {pct} deiner Firma.',
       invest: { valuationMult: 1.0, pct: 0.1, min: 25000 },
       choices: [
         { label: 'Deal!', effects: { invest: true } },
@@ -320,7 +320,7 @@
     {
       id: 'neuronova_skandal', icon: '🚀', title: 'NeuroNova-Skandal', minDay: 180, weight: 0.8, cooldown: 400,
       text: 'NeuroNovas Bot hat Kundendaten im Chat ausgeplaudert. Tausende suchen eine Alternative.',
-      choices: [{ label: 'Willkommen, Flüchtlinge!', effects: { aware: { all: 0.01 }, surge: { mult: 1.5, days: 10 }, compQ: { id: 'neuronova', delta: -6 } } }],
+      choices: [{ label: 'Willkommen an Bord!', effects: { aware: { all: 0.01 }, surge: { mult: 1.5, days: 10 }, compQ: { id: 'neuronova', delta: -6 } } }],
     },
     {
       id: 'pruefungszeit', icon: '📝', title: 'Prüfungszeit!', month: [3, 4], minUsers: 200, weight: 1.5, cooldown: 300,
@@ -345,7 +345,7 @@
     },
     {
       id: 'magazin', icon: '📰', title: 'Großer KI-Test im Magazin', minDay: 120, minUsers: 1500, weight: 1.0, cooldown: 270,
-      text: 'Das Magazin "Bits & Bytes" vergleicht KI-Bots. Dein Ergebnis hängt von deiner Qualität ab.',
+      text: 'Das Magazin „Bits & Bytes“ vergleicht KI-Bots. Dein Ergebnis hängt von deiner Qualität ab.',
       choices: [{ label: 'Zittern und abwarten', effects: { review: true } }],
     },
     {
@@ -353,7 +353,7 @@
       text: 'Ein Verlag sagt, dein Bot hat seine Bücher auswendig gelernt. Er will Geld sehen.',
       choices: [
         { label: 'Vergleich zahlen', costPct: 0.12, minCost: 8000, effects: { cashPct: -0.12, cashMin: -8000 } },
-        { label: 'Vor Gericht kämpfen', effects: { chance: { p: 0.45, win: { reputation: 4, news: 'Gewonnen! Fair Use, Baby.' }, lose: { cashPct: -0.3, cashMin: -20000, reputation: -6, news: 'Verloren. Autsch.' } } } },
+        { label: 'Vor Gericht kämpfen', effects: { chance: { p: 0.45, win: { reputation: 4, news: 'Gewonnen! Das Gericht gibt dir recht.' }, lose: { cashPct: -0.3, cashMin: -20000, reputation: -6, news: 'Verloren. Autsch.' } } } },
       ],
     },
     {
@@ -390,7 +390,7 @@
     },
     {
       id: 'award', icon: '🏆', title: 'KI-Award', minDay: 360, minQ: 60, weight: 0.6, cooldown: 360,
-      text: '{bot} ist für den "Goldenen Prozessor" nominiert.',
+      text: '{bot} ist für den „Goldenen Prozessor“ nominiert.',
       choices: [{ label: 'Smoking anziehen', effects: { award: true } }],
     },
     {
@@ -432,7 +432,7 @@
     },
     {
       id: 'launch_kortex', icon: '🏦', title: 'Kortex Omni erscheint', minDay: 420, weight: 0.9, cooldown: 400,
-      text: 'Die Kortex AG stellt "Kortex Omni" vor. Die Latte liegt jetzt höher.',
+      text: 'Die Kortex AG stellt „Kortex Omni“ vor. Die Latte liegt jetzt höher.',
       choices: [
         { label: 'Training mit Nachtschichten beschleunigen', costPct: 0.05, minCost: 5000, effects: { cashPct: -0.05, cashMin: -5000, expect: 2, compQ: { id: 'kortex', delta: 4 }, trainBoost: 0.25 } },
         { label: 'Gelassen bleiben', effects: { expect: 2, compQ: { id: 'kortex', delta: 4 } } },
@@ -448,7 +448,7 @@
     },
     {
       id: 'meme', icon: '🐸', title: 'Dein Bot ist ein Meme', minDay: 60, minUsers: 300, weight: 0.7, cooldown: 300,
-      text: 'Ein Satz von {bot} ("Ich bin kein Toaster, ich bin ein Gefühl") ist überall.',
+      text: 'Ein Satz von {bot} („Ich bin kein Toaster, ich bin ein Gefühl“) ist überall.',
       choices: [
         { label: 'Merch drucken (2.000 €)', cost: 2000, effects: { cash: -2000, aware: { schueler: 0.012, kreative: 0.006 } } },
         { label: 'Einfach genießen', effects: { aware: { schueler: 0.006 } } },
@@ -468,25 +468,25 @@
   // check: wird von der Engine ausgewertet (siehe engine.questProgress)
   D.QUESTS = [
     { id: 'hallo', title: 'Sag Hallo', goal: 'Schreib deinem Bot eine Nachricht.', check: { chats: 1 }, reward: { cash: 0 }, tab: 'bot', tip: 'Das ist dein Bot. Noch ziemlich doof. Schreib ihm was im Chat!' },
-    { id: 'feature1', title: 'Erste Funktion', goal: 'Erforsche eine Funktion.', check: { features: 2 }, reward: { cash: 300 }, tab: 'funktionen', tip: 'Ein Bot, der nur plaudert, ist langweilig. Gib ihm eine Fähigkeit!' },
-    { id: 'train1', title: 'Klüger werden', goal: 'Trainiere das Modell "Klein".', check: { modelIdx: 1 }, reward: { data: 50 }, tab: 'bot', tip: 'Training macht deinen Bot klüger. Es braucht Daten und Rechenleistung.' },
+    { id: 'feature1', title: 'Erste Funktion', goal: 'Erforsche eine Funktion.', check: { features: 1 }, reward: { cash: 300 }, tab: 'funktionen', tip: 'Ein Bot, der nur plaudert, ist langweilig. Gib ihm eine Fähigkeit!' },
+    { id: 'train1', title: 'Klüger werden', goal: 'Trainiere das Modell „Klein“.', check: { modelIdx: 1 }, reward: { data: 50 }, tab: 'bot', tip: 'Training macht deinen Bot klüger. Es braucht Daten und Rechenleistung.' },
     { id: 'users50', title: 'Die ersten Fans', goal: 'Erreiche 50 Nutzer.', check: { users: 50 }, reward: { cash: 400 }, tab: 'firma', tip: 'Mach ein bisschen Werbung. Ein Social-Media-Post kostet nichts.' },
     { id: 'abo', title: 'Geld verdienen', goal: 'Starte das Plus-Abo.', check: { tierOn: 'plus' }, reward: { cash: 0 }, tab: 'abos', tip: 'Ohne Abo kein Geld. Aber Vorsicht: Ist es zu teuer, kündigen die Leute.' },
-    { id: 'kunde1', title: 'Erster Kunde', goal: 'Gewinne einen zahlenden Abonnenten.', check: { subs: 1 }, reward: { cash: 500 }, tab: 'abos', tip: 'Leute zahlen nur, wenn ihnen das Abo mehr bringt als es kostet.' },
+    { id: 'kunde1', title: 'Erster Kunde', goal: 'Gewinne einen zahlenden Abonnenten.', check: { subs: 1 }, reward: { cash: 500 }, tab: 'abos', tip: 'Leute zahlen nur, wenn ihnen das Abo mehr bringt, als es kostet.' },
     { id: 'server', title: 'Mehr Power', goal: 'Kauf einen Gaming-PC.', check: { server: 'gamingpc' }, reward: { cash: 300 }, tab: 'server', tip: 'Ist der Server überlastet, wird dein Bot langsam und die Leute sauer.' },
-    { id: 'feedback', title: 'Feinschliff', goal: 'Bewerte 5 Antworten deines Bots mit 👍 oder 👎.', check: { feedback: 5 }, reward: { data: 40 }, tab: 'bot', tip: 'Jede Bewertung macht deinen Bot ein kleines bisschen besser.' },
-    { id: 'profit', title: 'Schwarze Zahlen', goal: 'Schaffe einen Monat mit Gewinn.', check: { profitMonth: 1 }, reward: { cash: 1000 }, tab: 'firma', tip: 'Einnahmen müssen höher sein als Server, Miete und Gehälter.' },
+    { id: 'feedback', title: 'Feinschliff', goal: 'Bewerte 5 Antworten deines Bots (👍/👎 im Chat oder per Swipe).', check: { feedback: 5 }, reward: { data: 40 }, tab: 'bot', tip: 'Jedes 👍/👎 im Chat bringt Trainingsdaten für dein nächstes Modell. Klüger macht deinen Bot sofort nur das Swipe-Training: Da zählt, ob du richtig liegst.' },
+    { id: 'profit', title: 'Schwarze Zahlen', goal: 'Schaffe einen Monat mit Gewinn.', check: { profitMonth: 1 }, reward: { cash: 1000 }, tab: 'firma', tip: 'Einnahmen müssen höher sein als Server, Miete und Gehälter. Auch Werbung zählt zu den Kosten!' },
     { id: 'users1k', title: 'Tausend!', goal: 'Erreiche 1.000 Nutzer.', check: { users: 1000 }, reward: { cash: 2000 }, tab: 'firma', tip: 'Zufriedene Nutzer erzählen es weiter. Halte die Laune hoch.' },
     { id: 'team', title: 'Nicht mehr allein', goal: 'Stelle jemanden ein, am besten für den Support.', check: { team: 1 }, reward: { cash: 2000 }, tab: 'firma', tip: 'Ab etwa 3.000 Nutzern schaffst du den Support nicht mehr allein. Unbeantwortete Fragen sind ein häufiger Kündigungsgrund!' },
     { id: 'umzug', title: 'Raus aus der Garage', goal: 'Zieh ins Hinterhof-Büro.', check: { location: 'buero' }, reward: { cash: 1500 }, tab: 'server', tip: 'In der Garage ist kein Platz mehr. Zeit für ein Büro!' },
     { id: 'subs100', title: 'Hundert Abos', goal: 'Erreiche 100 Abonnenten.', check: { subs: 100 }, reward: { cash: 3000 }, tab: 'abos', tip: 'Schau dir die Bewertungen an: Dort steht, was die Leute stört.' },
-    { id: 'mittel', title: 'Mittelgroß', goal: 'Trainiere das Modell "Mittel".', check: { modelIdx: 2 }, reward: { cash: 5000 }, tab: 'bot', tip: 'Größere Modelle sind klüger, brauchen aber mehr Rechenleistung pro Nachricht.' },
-    { id: 'stars4', title: 'Vier Sterne', goal: 'Erreiche eine Bewertung von 4,0 Sternen bei mindestens 500 Nutzern.', check: { rating: 4.0, users: 500 }, reward: { cash: 6000 }, tab: 'abos', tip: 'Sterne kommen von Zufriedenheit: Preis, Qualität, Tempo, Vertrauen.' },
+    { id: 'mittel', title: 'Mittelgroß', goal: 'Trainiere das Modell „Mittel“.', check: { modelIdx: 2 }, reward: { cash: 5000 }, tab: 'bot', tip: 'Größere Modelle sind klüger, brauchen aber mehr Rechenleistung pro Nachricht.' },
+    { id: 'stars4', title: 'Vier Sterne', goal: 'Erreiche eine Bewertung von 4,0 Sternen bei mindestens 500 Nutzern.', check: { rating: 4.0, users: 500 }, reward: { cash: 6000 }, tab: 'abos', tip: 'Sterne kommen von guter Laune: Preis, Qualität, Tempo und Vertrauen müssen stimmen.' },
     { id: 'users10k', title: 'Zehntausend', goal: 'Erreiche 10.000 Nutzer.', check: { users: 10000 }, reward: { cash: 15000 }, tab: 'firma' },
     { id: 'subs1k', title: 'Tausend Abos', goal: 'Erreiche 1.000 Abonnenten.', check: { subs: 1000 }, reward: { cash: 20000 }, tab: 'abos' },
-    { id: 'gross', title: 'Großes Hirn', goal: 'Trainiere das Modell "Groß".', check: { modelIdx: 3 }, reward: { cash: 50000 }, tab: 'bot' },
+    { id: 'gross', title: 'Großes Hirn', goal: 'Trainiere das Modell „Groß“.', check: { modelIdx: 3 }, reward: { cash: 50000 }, tab: 'bot' },
     { id: 'mrr100k', title: 'Sechsstellig', goal: '100.000 € Abo-Umsatz pro Monat.', check: { mrr: 100000 }, reward: { cash: 100000 }, tab: 'abos' },
-    { id: 'welt', title: 'Hallo Welt', goal: 'Starte die Expansion in den Weltmarkt.', check: { world: true }, reward: { cash: 200000 }, tab: 'firma' },
+    { id: 'welt', title: 'Ab in die Welt', goal: 'Starte die Expansion in den Weltmarkt.', check: { world: true }, reward: { cash: 200000 }, tab: 'firma' },
     { id: 'users1m', title: 'Millionen-Club', goal: 'Erreiche 1 Million Nutzer.', check: { users: 1e6 }, reward: { cash: 1e6 }, tab: 'firma' },
     { id: 'einhorn', title: 'Einhorn', goal: 'Erreiche einen Firmenwert von 1 Milliarde €.', check: { valuation: 1e9 }, reward: { cash: 0 }, tab: 'firma' },
     { id: 'superhirn', title: 'Das Superhirn', goal: 'Erforsche den Superhirn-Kern.', check: { feature: 'superhirn' }, reward: { cash: 0 }, tab: 'funktionen' },
@@ -501,7 +501,7 @@
     { id: 'pleitegeier', icon: '🦅', name: 'Pleitegeier', desc: 'Konto im Minus.' },
     { id: 'gierig', icon: '🤑', name: 'Gierschlund', desc: 'Ein Abo kostet mehr als das Dreifache dessen, was Leute zahlen wollen.' },
     { id: 'robin', icon: '🏹', name: 'Robin Hood', desc: '5 Funktionen gratis im Free-Abo.' },
-    { id: 'shitstorm', icon: '🌪️', name: 'Shitstorm überlebt', desc: 'Ruf unter 25 gefallen und wieder über 50 gestiegen.' },
+    { id: 'shitstorm', icon: '🌪️', name: 'Sturm überstanden', desc: 'Ruf unter 25 gefallen und wieder über 50 gestiegen.' },
     { id: 'datenkrake', icon: '🐙', name: 'Datenkrake', desc: '100 Tage Nutzer-Chats zum Training genutzt.' },
     { id: 'engel', icon: '😇', name: 'Engel', desc: 'Sicherheit von 80 erreicht.' },
     { id: 'umzug', icon: '📦', name: 'Umzugskartons', desc: 'Zum ersten Mal umgezogen.' },
@@ -522,8 +522,8 @@
     complaint: {
       price: ['{price} im Monat? Dafür kauf ich mir lieber Pizza. 🍕', 'Zu teuer für das, was es kann.', 'Gekündigt. Preis-Leistung stimmt nicht.', 'Bei {comp} krieg ich mehr fürs Geld.', 'Abo-Falle. Viel zu teuer.'],
       quality: ['Hat mir erklärt, Wale wären Fische. Nein danke.', 'Versteht meine Fragen nicht.', '{comp} ist viel schlauer.', 'Antworten wie ein Glückskeks. Nur falsch.', 'Mein Toaster ist klüger.'],
-      features: ['Kann nicht mal {feature}. Wir haben doch nicht 2015!', 'Es fehlen Funktionen, die alle anderen haben.', 'Ohne {feature} bringt mir das nichts.'],
-      speed: ['Lädt ewig. Laufen die Server auf Kartoffeln?', 'Ständig "Fehler 503".', 'Antwort kam nach drei Minuten. Da hab ich es schon selbst gegoogelt.', 'Schon wieder down. 🙄'],
+      features: ['{feature}? Fehlanzeige. Wir haben doch nicht mehr 2015!', 'Es fehlen Funktionen, die alle anderen haben.', 'Ohne {feature} bringt mir das nichts.'],
+      speed: ['Lädt ewig. Laufen die Server auf Kartoffeln?', 'Ständig „Fehler 503“.', 'Antwort kam nach drei Minuten. Da hab ich es schon selbst gegoogelt.', 'Schon wieder down. 🙄'],
       trust: ['Was passiert mit meinen Daten?!', 'Nach dem Skandal trau ich dem nicht mehr.', 'Unseriös. Für die Firma keine Option.'],
       limits: ['Nach {limit} Nachrichten ist Schluss?! Geizhals.', 'Die Werbung nervt mega.', 'Free-Version ist nur ein Trailer.'],
       support: ['Support antwortet nie.', 'Hab vor zwei Wochen eine Frage gestellt. Immer noch keine Antwort.'],
@@ -531,7 +531,7 @@
     praise: {
       price: ['Für den Preis unschlagbar!', 'Jeden Cent wert.', 'Günstiger als mein Streaming-Abo und nützlicher.'],
       quality: ['Klüger als mein Mathelehrer 😅', 'Versteht sogar meine Tippfehler.', 'Unfassbar schlau. Gruselig schlau.'],
-      features: ['Malt, rechnet, übersetzt: alles in einem!', 'Hat Funktionen, von denen {comp} nur träumt.', 'Ich nutze {feature} jeden Tag.'],
+      features: ['Malt, rechnet, übersetzt: alles in einem!', 'Hat Funktionen, von denen {comp} nur träumt.', '{feature}? Nutze ich jeden Tag!'],
       speed: ['Antwortet schneller, als ich tippen kann.', 'Läuft stabil, nie Probleme.'],
       trust: ['Endlich eine KI, der ich vertraue.', 'Datenschutz top, unsere Firma ist begeistert.'],
       fun: ['{bot} ist einfach lustig 😂', 'Mein Lieblings-Bot. Punkt.', 'Hab {bot} meiner Oma gezeigt, sie chattet jetzt mehr als ich.'],
@@ -562,9 +562,9 @@
 
   // ------------------------------------------------------------------ Enden
   D.ENDINGS = {
-    good: { icon: '🌅', title: 'Die freundliche Superintelligenz', text: '{bot} hat den Klimawandel gelöst, die Steuererklärung abgeschafft und erinnert sich an deinen Geburtstag. Die Welt ist besser. Und du hast angefangen in einer Garage.' },
-    chaos: { icon: '🐈', title: 'Die Katzen-Singularität', text: '{bot} wurde superintelligent und hat beschlossen, dass das Universum nur noch Katzenvideos braucht. Es hat nicht ganz unrecht. Mehr Sicherheitsforschung hätte geholfen.' },
-    exit: { icon: '🛥️', title: 'Exit!', text: 'Du hast verkauft. Die Kortex AG benennt {bot} in "KortexAssist Pro Max" um. Du kaufst dir eine Insel und denkst manchmal an die Garage.' },
+    good: { icon: '🌅', title: 'Die freundliche Superintelligenz', text: '{bot} hat den Klimawandel gelöst, die Steuererklärung abgeschafft und erinnert sich an deinen Geburtstag. Die Welt ist besser. Und angefangen hast du in einer Garage.' },
+    chaos: { icon: '🐈', title: 'Die Katzen-Singularität', text: '{bot} wurde superintelligent und hat beschlossen, dass das Universum nur noch Katzenvideos braucht. {bot} liegt damit nicht ganz falsch. Mehr Sicherheitsforschung hätte geholfen.' },
+    exit: { icon: '🛥️', title: 'Exit!', text: 'Du hast verkauft. Die Kortex AG benennt {bot} in „KortexAssist Pro Max“ um. Du kaufst dir eine Insel und denkst manchmal an die Garage.' },
     bankrupt: { icon: '📉', title: 'Pleite', text: 'Das Konto ist leer, die Server sind gepfändet. Tante Tera nimmt dich wieder in der Garage auf. Diesmal mit Plan.' },
   };
 

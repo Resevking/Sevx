@@ -61,6 +61,7 @@
           P.userId = null;
         }
       }
+      if (P.cloud.available() && P.cloud.status === 'aus') P.cloud.status = 'bereit';
       cloudReadyResolve(P.cloud.available());
       emit('cloud');
     });
@@ -109,10 +110,24 @@
   // ---------------------------------------------------------------- Cloud-Speicher (claude.ai db)
   // Ein Dokument pro Spieler unter data/users/<id>/save (privat, auch vor dem Besitzer).
   // Schreibregel der Plattform: immer nur ein Schreibvorgang gleichzeitig, nur bei Änderungen.
+  // Das Dokument: {v, savedAt, summary, data, instance}. `instance` ist die Kennung der
+  // Spiel-Kopie (Fenster/Gerät), die zuletzt geschrieben hat.
   let cloudDisabled = false;
   let cloudInFlight = null;
   let cloudNext = null;
   const CLOUD_MAX = 240 * 1024;
+
+  function cloudDoc(snap) {
+    if (!snap || !snap.exists) return null;
+    const d = snap.data();
+    if (!d || typeof d.data !== 'string') return null;
+    return {
+      savedAt: +d.savedAt || 0,
+      summary: d.summary && typeof d.summary === 'object' ? d.summary : null,
+      data: d.data,
+      instance: typeof d.instance === 'string' ? d.instance : null,
+    };
+  }
 
   P.cloud = {
     available() {
@@ -123,56 +138,78 @@
     ref() {
       return P.caps.db.doc('data/users/' + P.userId + '/save');
     },
-    /** Liest den Cloud-Spielstand: {savedAt, summary, data} oder null. */
-    async load() {
-      if (!P.cloud.available()) return null;
+    /** Liest das Dokument einmal: {ok:true, doc} (doc = {savedAt, summary, data, instance} oder null,
+        wenn es keins gibt) bzw. {ok:false, code} bei einem Lesefehler. Wirft nie. */
+    async read() {
+      if (!P.cloud.available()) return { ok: false, code: 'unavailable' };
       try {
-        const snap = await P.cloud.ref().get();
-        if (!snap.exists) return null;
-        const d = snap.data();
-        if (!d || typeof d.data !== 'string') return null;
-        return { savedAt: +d.savedAt || 0, summary: d.summary || null, data: d.data };
+        const doc = cloudDoc(await P.cloud.ref().get());
+        if (P.cloud.status === 'fehler') {
+          P.cloud.status = P.cloud.lastSavedAt ? 'gespeichert' : 'bereit'; // erreichbar: alter Fehler ist vorbei
+          emit('cloud');
+        }
+        return { ok: true, doc };
       } catch (e) {
         handleCloudError(e);
-        return null;
+        return { ok: false, code: (e && e.code) || 'unavailable' };
       }
     },
-    /** Speichert (zusammengefasst, max. ein Schreibvorgang gleichzeitig). */
-    save(payload) {
+    /** Liest den Cloud-Spielstand: {savedAt, summary, data, instance} oder null (auch bei Fehlern). */
+    async load() {
+      const r = await P.cloud.read();
+      return r.ok ? r.doc : null;
+    },
+    /**
+     * Speichert (zusammengefasst, max. ein Schreibvorgang gleichzeitig).
+     * payload: {savedAt, summary, data, instance}
+     * opts.check(remote): wird direkt vor dem Schreiben mit dem frisch gelesenen Dokument
+     *   (oder null) aufgerufen – genau ein Lesevorgang pro Schreibvorgang. Gibt sie false
+     *   zurück, wird nicht geschrieben.
+     * Ergebnis: true (geschrieben) · false (Fehler) · 'conflict' (check sagte nein)
+     */
+    save(payload, opts) {
       if (!P.cloud.available()) return Promise.resolve(false);
       if (!payload || typeof payload.data !== 'string' || payload.data.length > CLOUD_MAX) return Promise.resolve(false);
+      const job = { p: payload, check: opts && typeof opts.check === 'function' ? opts.check : null };
       if (cloudInFlight) {
-        cloudNext = payload;
+        cloudNext = job;
         return cloudInFlight;
       }
-      const run = (p) => {
+      const run = (j) => {
+        const p = j.p;
+        const ref = P.cloud.ref();
         P.cloud.status = 'speichert';
         emit('cloud');
-        return P.cloud
-          .ref()
-          .set({ v: 1, savedAt: p.savedAt, summary: p.summary || {}, data: p.data })
-          .then(() => {
-            P.cloud.status = 'gespeichert';
-            P.cloud.lastSavedAt = p.savedAt;
-            return true;
+        const before = j.check ? ref.get().then((snap) => (j.check(cloudDoc(snap)) ? true : 'conflict')) : Promise.resolve(true);
+        return before
+          .then((go) => {
+            if (go !== true) return go;
+            const body = { v: 1, savedAt: p.savedAt, summary: p.summary || {}, data: p.data };
+            if (p.instance) body.instance = String(p.instance);
+            return ref.set(body).then(() => {
+              P.cloud.lastSavedAt = p.savedAt;
+              return true;
+            });
           })
           .catch((e) => {
             handleCloudError(e);
             return false;
           })
-          .then((ok) => {
+          .then((res) => {
+            if (res === true) P.cloud.status = 'gespeichert';
+            else if (res === 'conflict' && P.cloud.status === 'speichert') P.cloud.status = P.cloud.lastSavedAt ? 'gespeichert' : 'bereit';
             emit('cloud');
             const n = cloudNext;
             cloudNext = null; // nie einen veralteten Stand später nachschreiben
             if (n && P.cloud.available()) {
               cloudInFlight = run(n);
-              return cloudInFlight.then(() => ok);
+              return cloudInFlight.then(() => res);
             }
             cloudInFlight = null;
-            return ok;
+            return res;
           });
       };
-      cloudInFlight = run(payload);
+      cloudInFlight = run(job);
       return cloudInFlight;
     },
   };
@@ -384,16 +421,35 @@
     },
     /**
      * turns: [{role:'user'|'assistant', content}] beginnend und endend mit 'user'.
+     * opts.onText(text): bekommt beim Streamen immer die GANZE Antwort bis jetzt (String).
+     *   Die Laufzeit liefert {text, delta}; ältere Varianten lieferten Strings (ganz oder Stück).
      * Gibt {ok:true,text} oder {ok:false,code,text} zurück. Wirft nie.
      */
     async chat(turns, opts) {
       opts = opts || {};
       if (!P.ai.available()) return { ok: false, code: 'unavailable' };
+      let whole = '';
+      const onText =
+        typeof opts.onText === 'function'
+          ? (u) => {
+              let t = null;
+              if (u && typeof u === 'object' && typeof u.text === 'string') t = u.text;
+              else if (u && typeof u === 'object' && typeof u.delta === 'string') t = whole + u.delta;
+              else if (typeof u === 'string') t = u.indexOf(whole) === 0 ? u : whole + u;
+              if (t == null || t === whole) return;
+              whole = t;
+              try {
+                opts.onText(whole);
+              } catch (e) {
+                console.error(e);
+              }
+            }
+          : undefined;
       try {
         const r = await P.caps.sample(turns, {
           cache: false,
           modelTier: 'quick',
-          onText: opts.onText,
+          onText,
           signal: opts.signal,
         });
         return { ok: true, text: r.text, truncated: !!r.truncated };

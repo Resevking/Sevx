@@ -8,6 +8,13 @@
    - macht Screenshots (390×844, hell + dunkel) von Titel, Start, jedem Tab und Unterbereich,
      Preis-Vorschau, Erklär-Sheets, Ereignis- und End-Sheet
    - prüft: 0 Konsolenfehler/Seitenfehler, kein waagrechtes Scrollen (auch bei 360 px)
+   - prüft Speichern & Sicherheit: zwei Fenster mit demselben Speicher (das ältere hält an und
+     überschreibt nichts, „Hier weiterspielen“ übernimmt), ein präparierter Spielstand-Code
+     (kein Skript, kein eingeschleustes HTML), „Neues Spiel“ vom Titelbild behält Neues Spiel+
+   - prüft Handy-Bedienung: Meldungen liegen nur auf dem Ziel-Chip (verdecken keine Knöpfe), „Quatsch“/„Passt“
+     bleiben beim Swipen an ihrem Platz und das Ergebnis zitiert die bewertete Karte, kein 0-€-Knopf nach
+     dem Mieten von Rechenzeit, gesperrte Tabs nennen ihre echte Bedingung, Abos ohne Abonnenten sagen es
+     nur einmal, deutsche Anführungszeichen („…“) überall
    - spielt eine Sitzung bei 4× (Standard 180 s): forschen, Server kaufen, Plus starten,
      Preis ändern, Ereignisse beantworten, chatten, swipen
    Exit-Code 1, wenn etwas schiefgeht. */
@@ -203,10 +210,29 @@ async function shot(page, theme, name) {
   await page.screenshot({ path: file });
   shots.push(file);
   await overflow(page, theme + '/' + name);
+  await quotes(page, theme + '/' + name);
+}
+/** Deutsche Anführungszeichen: jedes „ wird mit “ geschlossen (nicht mit "). Code, Eingabefelder und Bot-Texte zählen nicht. */
+async function quotes(page, label) {
+  const bad = await page.evaluate(() => {
+    const out = [];
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) {
+      const p = n.parentElement;
+      // Chat-Blasen und Swipe-Karten kommen aus bot.js (eigener Test: test-bot.js)
+      if (!p || p.closest('pre, code, textarea, script, style, [hidden], .bubble, .scard')) continue;
+      const t = n.textContent;
+      if (/„[^“]*"/.test(t) || (t.match(/„/g) || []).length !== (t.match(/“/g) || []).length) out.push(t.trim().slice(0, 70));
+    }
+    return out.slice(0, 3);
+  });
+  if (bad.length) problems.push('[' + label + '] Anführungszeichen: ' + JSON.stringify(bad));
 }
 async function dismissToasts(page) {
+  // Eine Meldung liegt auf dem Ziel-Chip; antippen lässt sie sich nur dort (.toast-hit).
   for (let i = 0; i < 6; i++) {
-    const t = page.locator('.toast:not(.out)').first();
+    const t = page.locator('.toast:not(.out) .toast-hit').first();
     if (!(await t.count())) break;
     await t.click({ timeout: 500 }).catch(() => {});
     await page.waitForTimeout(220);
@@ -387,6 +413,228 @@ async function narrow(browser, url) {
   await ctx.close();
 }
 
+// ------------------------------------------------------------------ Zwei Fenster (gleicher Speicher): das ältere darf nichts überschreiben
+async function twoWindows(browser, url) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light' });
+  const B = await ctx.newPage();
+  watch(B, 'zwei-Fenster/B');
+  await B.goto(url);
+  await B.evaluate(() => localStorage.clear());
+  await B.reload();
+  await B.click('#btn-new');
+  await B.click('#setup-go');
+  await B.click('#intro-go');
+  await B.click('#speed-4');
+  await B.waitForTimeout(1200);
+  const stored = () => B.evaluate((k) => ({ day: (JSON.parse(localStorage.getItem(k) || 'null') || {}).day, meta: JSON.parse(localStorage.getItem(k + '.meta') || 'null') }), D.CONFIG.saveKey);
+  const A = await ctx.newPage();
+  watch(A, 'zwei-Fenster/A');
+  await A.goto(url);
+  await A.click('#btn-continue');
+  await A.waitForSelector('#shell:not([hidden])');
+  await A.click('#speed-4');
+  // B merkt sofort (storage-Ereignis), dass A übernommen hat, und hält an
+  if (!(await B.waitForSelector('#btn-takeover', { timeout: 3000 }).catch(() => null))) {
+    problems.push('[zwei Fenster] B zeigt keinen Hinweis „Spiel läuft in einem anderen Fenster weiter“');
+    await ctx.close();
+    return;
+  }
+  const dayB0 = await B.evaluate(() => KIT.ui.state().day);
+  await A.waitForTimeout(1500);
+  if ((await B.evaluate(() => KIT.ui.state().day)) !== dayB0) problems.push('[zwei Fenster] B spielt trotz Sperre weiter');
+  const metaA = (await stored()).meta;
+  await B.evaluate(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pagehide'));
+    window.dispatchEvent(new Event('blur'));
+  });
+  await B.waitForTimeout(200);
+  const after = await stored();
+  if (!metaA || !after.meta || after.meta.instance !== metaA.instance) problems.push('[zwei Fenster] das gesperrte Fenster B hat gespeichert: ' + JSON.stringify({ metaA, after }));
+  await A.evaluate(() => window.dispatchEvent(new Event('blur'))); // A sichert beim Fokuswechsel
+  const dayStored = (await stored()).day;
+  // B übernimmt: lädt den neuesten Stand, A wird gesperrt
+  await B.click('#btn-takeover');
+  await B.waitForTimeout(400);
+  const dayB1 = await B.evaluate(() => KIT.ui.state().day);
+  if (dayB1 < dayStored) problems.push('[zwei Fenster] „Hier weiterspielen“ lädt nicht den neuesten Stand (' + dayB1 + ' < ' + dayStored + ')');
+  if (!(await A.waitForSelector('#btn-takeover', { timeout: 3000 }).catch(() => null))) problems.push('[zwei Fenster] A wird nach der Übernahme durch B nicht gesperrt');
+  if (await B.locator('#btn-takeover').count()) problems.push('[zwei Fenster] B bleibt nach „Hier weiterspielen“ gesperrt');
+  await B.screenshot({ path: path.join(OUT, 'zwei-fenster-B.png') });
+  await A.screenshot({ path: path.join(OUT, 'zwei-fenster-A-gesperrt.png') });
+  shots.push(path.join(OUT, 'zwei-fenster-B.png'), path.join(OUT, 'zwei-fenster-A-gesperrt.png'));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ Präparierter Spielstand-Code: kein Skript, kein kaputtes HTML
+async function craftedCode(browser, url) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light' });
+  const page = await ctx.newPage();
+  watch(page, 'Code-Import');
+  const X = (n) => '<img src=x onerror="window.__xss' + n + '=1">';
+  const raw = JSON.parse(E.serialize(MID));
+  raw.flags = Object.assign({}, raw.flags, { tabs: { bot: true, funktionen: true, server: true, abos: true, firma: true } });
+  raw.achievements = Object.assign({}, raw.achievements, { hallo_welt: X(1) });
+  raw.reviews = [{ day: X(2), seg: 'schueler', tier: 'free', stars: '5">' + X(3), text: 'ok', name: 'A', kind: 'good', key: 'x' }].concat(raw.reviews || []);
+  raw.zeugnisse = [{ year: X(4), grades: { technik: X(5), beliebtheit: 2, fairness: 3, finanzen: 4, sicherheit: 5 }, avg: 2, remark: 'r', day: 360 }];
+  raw.prestige = { runs: X(6), points: X(7), perks: { kapital: X(8) } };
+  raw.news = [{ day: X(9), icon: '•', text: 'Hallo' }].concat(raw.news || []);
+  raw.pending = [];
+  const code = 'KIG1.' + Buffer.from(JSON.stringify(raw), 'utf8').toString('base64');
+  await loadSave(page, url, MID);
+  await pause(page);
+  await page.evaluate(() => document.querySelectorAll('.sheet-x').forEach((b) => b.click()));
+  await page.evaluate(() => {
+    KIT.ui.state().flags.tabs = { bot: true, funktionen: true, server: true, abos: true, firma: true };
+    KIT.ui.refresh();
+  });
+  await tab(page, 'firma');
+  await page.click('#firmasub-einstellungen');
+  await page.fill('#import-code', code);
+  await page.click('[data-act="importSave"]');
+  await page.click('[data-act="importSave"]');
+  await page.waitForTimeout(400);
+  await pause(page);
+  await page.evaluate(() => document.querySelectorAll('.sheet-x, .sheet [data-act="closeSheet"]').forEach((b) => b.click()));
+  // Zweite Schicht: auch wenn die Engine beim Laden schon säubert, muss die Oberfläche
+  // Werte aus dem Spielstand selbst escapen. Darum den laufenden Stand direkt vergiften.
+  await page.evaluate(() => {
+    const s = KIT.ui.state();
+    const Y = (n) => '<img src=x onerror="window.__xss' + n + '=1">';
+    s.achievements.hallo_welt = Y(11);
+    s.reviews.unshift({ day: Y(12), seg: '__proto__', tier: 'free', stars: '4">' + Y(13), text: 't', name: 'n', kind: 'good', key: 'k' });
+    s.zeugnisse.push({ year: Y(14), grades: { technik: Y(15) }, avg: 2, remark: 'r', day: s.day });
+    s.news.unshift({ day: Y(16), icon: '•', text: 'x' });
+    s.flags.tabs = { bot: true, funktionen: true, server: true, abos: true, firma: true };
+  });
+  for (const sub of ['erfolge', 'berichte', 'uebersicht']) {
+    await tab(page, 'firma');
+    await page.click('#firmasub-' + sub);
+  }
+  await tab(page, 'abos');
+  await page.evaluate(() => {
+    const b = document.getElementById('hud-stars');
+    if (b && !b.hidden) b.click();
+  });
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => ({ fired: Object.keys(window).filter((k) => /^__xss\d+$/.test(k)), imgs: document.querySelectorAll('img').length, day: KIT.ui.state().day }));
+  if (r.fired.length || r.imgs) problems.push('[Code-Import] präparierter Code führt HTML/Skript aus: ' + JSON.stringify(r));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ „Neues Spiel“ vom Titelbild behält Neues-Spiel+-Fortschritt
+async function titleNewGame(browser, url) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light' });
+  const page = await ctx.newPage();
+  watch(page, 'Titel-Neustart');
+  const s = JSON.parse(E.serialize(MID));
+  s.prestige = { runs: 2, points: 3, perks: { kapital: 1 } };
+  await page.goto(url);
+  await page.evaluate(([k, v]) => {
+    localStorage.setItem(k, v);
+    localStorage.removeItem(k + '.meta');
+  }, [D.CONFIG.saveKey, JSON.stringify(s)]);
+  await page.reload();
+  await page.click('#btn-new');
+  await page.click('#btn-new'); // Bestätigung
+  await page.click('#setup-go');
+  await page.waitForSelector('#intro-go');
+  const pre = await page.evaluate(() => KIT.ui.state().prestige);
+  if (!pre || pre.runs !== 2 || pre.points !== 3 || !pre.perks || pre.perks.kapital !== 1) problems.push('[Titel-Neustart] Neues-Spiel+-Fortschritt verloren: ' + JSON.stringify(pre));
+  await ctx.close();
+}
+
+// ------------------------------------------------------------------ Handy-Bedienung (360 × 740)
+async function mobileUx(browser, url) {
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, colorScheme: 'light', hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  watch(page, 'Handy');
+  const fail = (m) => problems.push('[Handy] ' + m);
+  await page.goto(url);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.click('#btn-new');
+  await page.click('#setup-go');
+  await page.click('#intro-go');
+  await pause(page);
+  // Gesperrter Tab nennt die echte Bedingung (Abos öffnet nach „Die ersten Fans“)
+  await page.evaluate(() => document.getElementById('nav-abos').click());
+  await page.waitForTimeout(250);
+  const lockTxt = await page.evaluate(() => Array.from(document.querySelectorAll('.toast:not(.out)')).map((t) => t.innerText).join(' '));
+  if (!/Die ersten Fans/.test(lockTxt)) fail('gesperrter Abos-Tab nennt nicht die echte Bedingung: ' + JSON.stringify(lockTxt));
+  // Meldungen liegen auf dem Ziel-Chip: höchstens eine, und Tipps unterhalb des Chips gehen durch
+  await page.evaluate(() => {
+    KIT.ui.toast({ icon: '📅', title: 'Monatsbericht', text: 'Umsatz 312 € · Kosten 401 € · Verlust 89 € · 3 Kündigungen (vor allem: zu teuer, zu dumm)', kind: 'info', ms: 20000 });
+    KIT.ui.toast({ title: 'Noch eine', kind: 'good', ms: 20000 });
+  });
+  await page.waitForTimeout(350);
+  const tg = await page.evaluate(() => {
+    const live = Array.from(document.querySelectorAll('.toast:not(.out)'));
+    const q = document.getElementById('quest').getBoundingClientRect();
+    const t = live[0] && live[0].getBoundingClientRect();
+    const below = t && document.elementFromPoint(t.left + 40, Math.min(t.bottom - 3, q.bottom + 8));
+    return { n: live.length, dTop: t ? Math.round(t.top - q.top) : null, passes: !!below && !below.closest('.toast') };
+  });
+  if (tg.n !== 1 || tg.dTop !== 0) fail('Meldungen: ' + tg.n + ' sichtbar, Abstand zum Ziel-Chip ' + tg.dTop + ' (erwartet: 1 und 0)');
+  if (!tg.passes) fail('Meldung fängt Tipps unterhalb des Ziel-Chips ab');
+  await dismissToasts(page);
+  await dismissToasts(page);
+  // Swipe-Training: Knöpfe bleiben an ihrem Platz, das Ergebnis zitiert die bewertete Karte
+  await page.click('#botsub-training');
+  await page.waitForTimeout(300);
+  const yOf = () => page.evaluate(() => Math.round(document.getElementById('judge-yes').getBoundingClientRect().top));
+  const y0 = await yOf();
+  for (let i = 0; i < 3; i++) {
+    const q = await page.evaluate(() => document.querySelector('.scard-q').textContent);
+    await page.click(i % 2 ? '#judge-no' : '#judge-yes');
+    await page.waitForTimeout(450);
+    const y1 = await yOf();
+    const res = await page.evaluate(() => document.getElementById('swipe-res').textContent);
+    const qq = q.replace(/„/g, '‚').replace(/“/g, '‘');
+    if (Math.abs(y1 - y0) > 1) fail('„Passt“ springt nach dem Bewerten: y ' + y0 + ' → ' + y1);
+    if (res.indexOf(qq) < 0) fail('Swipe-Ergebnis zitiert nicht die bewertete Karte: ' + JSON.stringify({ q, res }));
+    const main = await page.evaluate(() => Math.round(document.getElementById('main').getBoundingClientRect().bottom));
+    if (y1 + 52 > main) fail('„Passt“ liegt unter dem sichtbaren Bereich (' + (y1 + 52) + ' > ' + main + ')');
+  }
+  // Training: nach dem Mieten kein 0-€-Knopf, dafür „Rechenleistung fertig ✓ – Feinschliff noch …“
+  await page.evaluate(() => {
+    const st = KIT.ui.state();
+    st.cash = 50000;
+    KIT.engine.act.buyDataset(st, 'wiki');
+    KIT.ui.refresh();
+  });
+  await page.click('#botsub-modell');
+  await page.click('#open-train');
+  if (!(await page.waitForSelector('.sheet .share-chip', { timeout: 5000 }).catch(() => null))) {
+    fail('Trainings-Sheet ohne Anteils-Chips mit Auslastung');
+    await ctx.close();
+    return;
+  }
+  const sheetTxt = await page.evaluate(() => document.querySelector('.sheet-body').innerText);
+  if (!/Mindestdauer/.test(sheetTxt)) fail('Trainings-Sheet nennt die Mindestdauer nicht');
+  await page.click('.sheet .share-chip[data-v="1"]');
+  await page.waitForTimeout(200);
+  if (!/offline/.test(await page.evaluate(() => document.querySelector('.sheet-body').innerText))) fail('100 % Training: keine Warnung, dass der Bot offline ist');
+  await page.click('.sheet .share-chip[data-v="0.5"]');
+  await page.click('.sheet [data-act="trainStart"]');
+  await page.waitForTimeout(400);
+  await page.click('[data-act="trainBuy"]');
+  await page.waitForTimeout(400);
+  const tb = await page.evaluate(() => ({ buyHidden: document.querySelector('[data-act="trainBuy"]').hidden, note: document.querySelector('.train-note').textContent }));
+  if (!tb.buyHidden || !/Rechenleistung fertig/.test(tb.note)) fail('nach dem Mieten: ' + JSON.stringify(tb));
+  // Abos ohne Abonnenten: „Noch keine Abonnenten.“ genau einmal, Legende unsichtbar
+  await page.evaluate(() => {
+    KIT.ui.state().flags.tabs = { bot: true, funktionen: true, server: true, abos: true, firma: true };
+    KIT.ui.refresh();
+  });
+  await page.evaluate(() => document.getElementById('nav-abos').click());
+  await page.waitForTimeout(300);
+  const ab = await page.evaluate(() => ({ n: (document.getElementById('tab-abos').innerText.match(/Noch keine Abonnenten/g) || []).length, legend: getComputedStyle(document.querySelector('#tab-abos .legend')).visibility }));
+  if (ab.n !== 1 || ab.legend !== 'hidden') fail('Abos leer: ' + JSON.stringify(ab));
+  await overflow(page, '360/Handy-Prüfungen');
+  await ctx.close();
+}
+
 // ------------------------------------------------------------------ Sitzung bei 4×
 async function session(browser, url, seconds) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light' });
@@ -560,6 +808,12 @@ async function session(browser, url, seconds) {
     }
     console.log('Schmal (360 px) …');
     await narrow(browser, srv.url);
+    console.log('Zwei Fenster, präparierter Code, Neustart vom Titel …');
+    await twoWindows(browser, srv.url);
+    await craftedCode(browser, srv.url);
+    await titleNewGame(browser, srv.url);
+    console.log('Handy-Bedienung (360 px) …');
+    await mobileUx(browser, srv.url);
     if (SESSION_S > 0) {
       console.log('Sitzung bei 4× (' + SESSION_S + ' s) …');
       const r = await session(browser, srv.url, SESSION_S);

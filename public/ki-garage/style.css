@@ -11,7 +11,7 @@
   --surface-2: #EDF0F6;
   --ink: #141826;
   --ink-2: #4A5266;
-  --ink-3: #7B8398;
+  --ink-3: #5E6578; /* ≥ 4,5:1 auch auf --surface-2 (kleine graue Beschriftungen) */
   --line: #141826;
   --line-soft: #D7DCE6;
   --brand: #2F54FF;
@@ -35,9 +35,10 @@
   --warn-ink: #A35200;
   --bad-ink: #C21F37;
   --ai-ink: #6A2FE0;
-  --good-btn: #0E8A44;
+  --good-btn: #0D8340;
   --bad-btn: #CF2740;
   --sat-ok: #86CF9F;
+  --sat-meh: #EBC233; /* Laune „geht so“ (50–69 %) */
   --c1: #2F54FF;
   --c2: #C77800;
   --grid: #E4E8F0;
@@ -66,7 +67,7 @@
     --surface-2: #1E2434;
     --ink: #E9EDF6;
     --ink-2: #A4ACC0;
-    --ink-3: #727B91;
+    --ink-3: #9098AD;
     --line: #39425A;
     --line-soft: #262D3D;
     --brand: #6D88FF;
@@ -92,6 +93,7 @@
     --good-btn: #36D07B;
     --bad-btn: #FF5E74;
     --sat-ok: #2C8A55;
+    --sat-meh: #D2AE2A;
     --c1: #6D88FF;
     --c2: #C98A12;
     --grid: #262D3D;
@@ -106,7 +108,7 @@
   --surface-2: #1E2434;
   --ink: #E9EDF6;
   --ink-2: #A4ACC0;
-  --ink-3: #727B91;
+  --ink-3: #9098AD;
   --line: #39425A;
   --line-soft: #262D3D;
   --brand: #6D88FF;
@@ -132,6 +134,7 @@
   --good-btn: #36D07B;
   --bad-btn: #FF5E74;
   --sat-ok: #2C8A55;
+  --sat-meh: #D2AE2A;
   --c1: #6D88FF;
   --c2: #C98A12;
   --grid: #262D3D;
@@ -269,7 +272,7 @@ body,
   gap: 6px;
 }
 .hstat {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -277,7 +280,7 @@ body,
   justify-content: center;
   gap: 1px;
   min-height: 46px;
-  padding: 4px 7px;
+  padding: 4px 6px;
   background: var(--surface-2);
   border: 1.5px solid transparent;
   border-radius: var(--r);
@@ -289,8 +292,10 @@ body,
 .hstat:active {
   transform: translateY(1px);
 }
-.hs-cash {
-  flex-grow: 1.3;
+/* Laune und Sterne sind kurz und behalten immer ihre Breite; Geld und Nutzer teilen sich den Rest */
+.hs-sat,
+.hs-stars {
+  flex: none;
 }
 .hstat-val {
   max-width: 100%;
@@ -314,7 +319,7 @@ body,
   display: flex;
   align-items: center;
   gap: 3px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--ink-3);
   white-space: nowrap;
@@ -355,6 +360,9 @@ body,
 }
 .hs-sat[data-state="ok"] .hstat-ico {
   color: var(--sat-ok);
+}
+.hs-sat[data-state="meh"] .hstat-ico {
+  color: var(--sat-meh);
 }
 .hs-sat[data-state="warn"] .hstat-ico {
   color: var(--warn);
@@ -426,8 +434,8 @@ body,
   overflow: hidden;
 }
 .speed-btn {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -643,8 +651,8 @@ body,
   padding: 1px 5px;
   border: 2px solid var(--surface);
   border-radius: 9px;
-  background: var(--bad);
-  color: #fff;
+  background: var(--bad-btn);
+  color: var(--on-color);
   font-size: 9.5px;
   font-weight: 800;
   line-height: 1.3;
@@ -654,7 +662,9 @@ body,
   animation: bounce 0.7s ease 2;
 }
 
-/* Toasts */
+/* Toasts: immer nur eine, genau auf dem Ziel-Chip (ui.js setzt top und --qh = Höhe des Chips).
+   Nur der Teil über dem Chip nimmt Tipps an (schließt die Meldung) – ragt eine lange Meldung darüber
+   hinaus, gehen Tipps dort an den Inhalt darunter. Ist ein Sheet offen: oben über dem Rand (.over-sheet). */
 .toasts {
   position: absolute;
   top: 132px;
@@ -666,12 +676,17 @@ body,
   gap: 8px;
   pointer-events: none;
 }
+.toasts.over-sheet {
+  z-index: 55;
+}
 .toast {
-  pointer-events: auto;
+  position: relative;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 10px 9px 12px;
+  min-height: var(--qh, 50px);
+  padding: 6px 10px 6px 12px;
   background: var(--surface);
   border: 2px solid var(--line);
   border-left-width: 6px;
@@ -679,6 +694,17 @@ body,
   box-shadow: 3px 3px 0 var(--shadow);
   cursor: pointer;
   animation: toast-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+.toast-hit {
+  position: absolute;
+  top: -2px;
+  left: -6px;
+  right: -2px;
+  height: var(--qh, 50px);
+  pointer-events: auto;
+}
+.toasts.over-sheet .toast {
+  pointer-events: auto;
 }
 .toast.out {
   animation: toast-out 0.17s ease forwards;
@@ -724,14 +750,18 @@ body,
 }
 .toast-body span {
   font-size: 13px;
+  line-height: 1.35;
   color: var(--ink-2);
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 .toast-act {
+  position: relative;
+  z-index: 1;
   flex: none;
+  pointer-events: auto;
 }
 
 /* ------------------------------------------------------------------ Bausteine */
@@ -848,6 +878,7 @@ body,
   border: none;
   background: none;
   color: var(--brand);
+  color: color-mix(in srgb, var(--brand) 88%, var(--ink));
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -864,7 +895,6 @@ ul.dots li[data-state="good"] {
 ul.dots li[data-state="bad"] {
   color: var(--bad-ink);
 }
-.empty-note,
 .chart-empty {
   padding: 18px 8px;
   text-align: center;
@@ -935,7 +965,7 @@ ul.dots li[data-state="bad"] {
   font-size: 14px;
 }
 .btn-xs {
-  min-height: 30px;
+  min-height: 32px;
   padding: 3px 8px;
   font-size: 12.5px;
   box-shadow: 0 2px 0 var(--shadow);
@@ -978,6 +1008,13 @@ ul.dots li[data-state="bad"] {
   padding: 6px 12px;
   font-weight: 800;
   animation: armed 0.9s ease infinite;
+}
+/* Ein Symbol-Knopf (−) zeigt beim Scharfmachen Text („Entlassen?“): dann darf er breiter werden. */
+.btn-icon.armed {
+  width: auto;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: 14px;
 }
 .btn-row {
   display: flex;
@@ -1038,7 +1075,7 @@ ul.dots li[data-state="bad"] {
 }
 button.chip {
   flex: none;
-  min-height: 38px;
+  min-height: 40px;
   padding: 6px 13px;
   border: 2px solid var(--line-soft);
   background: var(--surface);
@@ -1076,7 +1113,7 @@ button.chip[aria-disabled="true"] {
 .seg-btn {
   flex: 1 1 0;
   min-width: 0;
-  min-height: 42px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1288,6 +1325,12 @@ button.chip[aria-disabled="true"] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.tile small.lines {
+  white-space: pre-line;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
 }
 .tile b {
   font-family: var(--font-display);
@@ -1659,13 +1702,27 @@ b[data-state="ok"].tile-sat {
   height: auto;
   overflow: visible;
 }
-.avatar .av-bob {
+/* Das Wippen läuft auf der HTML-Hülle um das SVG: eine reine transform-Animation, die der
+   Browser ohne Stil- und Layout-Arbeit abspielt. Blinzeln: ui.js setzt alle paar Sekunden
+   kurz .blink. Ist das Spiel pausiert (.av-still am #shell), die Seite versteckt oder der
+   Avatar nicht im Bild (.av-off am Behälter), stehen alle Avatar-Animationen still. */
+.av-wrap {
+  display: block;
   animation: av-bob 3.2s ease-in-out infinite;
+  will-change: transform;
 }
 .avatar .av-eyes {
   transform-box: fill-box;
   transform-origin: center;
-  animation: av-blink 5.4s infinite;
+}
+.av-wrap.blink .av-eyes {
+  animation: av-blink 0.3s ease-in-out;
+}
+.av-still .av-wrap,
+.av-still .av-wrap *,
+.av-off .av-wrap,
+.av-off .av-wrap * {
+  animation-play-state: paused !important;
 }
 .avatar .av-sweat {
   animation: av-drip 1.5s ease-in infinite;
@@ -1924,7 +1981,7 @@ b[data-state="ok"].tile-sat {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 5px 12px;
   border: 2px dashed var(--ai);
   border-radius: 999px;
@@ -1960,11 +2017,13 @@ b[data-state="ok"].tile-sat {
 }
 .rate {
   display: flex;
-  gap: 2px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .rate-btn {
-  width: 40px;
-  height: 34px;
+  width: 44px;
+  height: 40px;
   display: grid;
   place-items: center;
   padding: 0;
@@ -1985,6 +2044,16 @@ b[data-state="ok"].tile-sat {
 }
 .rate-btn[disabled]:not([aria-pressed="true"]) {
   opacity: 0.2;
+}
+/* kleine Rückmeldung nach 👍/👎 direkt neben den Daumen (statt einer Meldung oben) */
+.rate-note {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--good-ink);
+  animation: fade-in 0.25s ease;
+}
+.rate-note.muted {
+  color: var(--ink-2);
 }
 .msg.typing .bubble {
   padding: 12px 14px;
@@ -2011,7 +2080,10 @@ b[data-state="ok"].tile-sat {
   bottom: 0;
   z-index: 2;
   margin-top: auto;
-  padding: 16px 0 10px;
+  /* über die ganze Breite (auch die Ränder von #main): sonst schauen Blasen-Schatten seitlich vorbei */
+  margin-left: calc(-1 * var(--gl));
+  margin-right: calc(-1 * var(--gr));
+  padding: 16px var(--gr) 10px var(--gl);
   background: linear-gradient(to bottom, transparent, var(--bg) 14px);
 }
 .chat-tools {
@@ -2025,7 +2097,7 @@ b[data-state="ok"].tile-sat {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
+  min-height: 40px;
   padding: 4px 12px;
   border: 2px solid var(--line-soft);
   border-radius: 999px;
@@ -2120,6 +2192,7 @@ b[data-state="ok"].tile-sat {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
+  padding: 0 2px;
   font-size: 13.5px;
   color: var(--ink-2);
 }
@@ -2160,7 +2233,8 @@ b[data-state="ok"].tile-sat {
 }
 .scard.top {
   position: relative;
-  min-height: 250px;
+  /* so hoch, dass fast jede Karte hineinpasst: dann bleiben „Quatsch“/„Passt“ von Karte zu Karte an derselben Stelle */
+  min-height: 268px;
   touch-action: pan-y;
   cursor: grab;
   user-select: none;
@@ -2172,7 +2246,7 @@ b[data-state="ok"].tile-sat {
 }
 .scard.empty {
   position: relative;
-  min-height: 200px;
+  min-height: 268px;
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -2223,6 +2297,38 @@ b[data-state="ok"].tile-sat {
   align-self: flex-start;
   box-shadow: none;
 }
+/* lange Karte: kleiner setzen statt höher werden (ui.js fitCard), damit die Knöpfe darunter stehen bleiben */
+.scard.top.tight {
+  gap: 6px;
+  padding: 14px;
+}
+.scard.top.tight .scard-q {
+  font-size: 17px;
+}
+.scard.top.tight .scard-a {
+  font-size: 14px;
+}
+.scard.top.tight .scard-a.pixel {
+  font-size: 18px;
+}
+.scard.top.tight .scard-a.mono {
+  font-size: 12.5px;
+}
+.scard.top.tighter .scard-q {
+  font-size: 15.5px;
+}
+.scard.top.tighter .scard-a {
+  font-size: 13px;
+}
+.scard.top.tighter .scard-a.pixel {
+  font-size: 16px;
+}
+.scard.top.tighter .scard-a.mono {
+  font-size: 12px;
+}
+.scard.top.tighter .scard-hint {
+  display: none;
+}
 .scard-hint {
   margin-top: auto;
   padding-top: 6px;
@@ -2234,11 +2340,20 @@ b[data-state="ok"].tile-sat {
 .swipe-res {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  justify-content: center;
+  gap: 3px;
+  min-height: 88px;
   padding: 10px 12px;
   border: 2px solid var(--line);
   border-radius: var(--r);
   font-size: 14px;
+}
+.swipe-res.idle {
+  border: 2px dashed var(--line-soft);
+  text-align: center;
+}
+.swipe-res b span {
+  font-weight: 600;
 }
 .swipe-res.good {
   background: var(--good-soft);
@@ -2250,6 +2365,7 @@ b[data-state="ok"].tile-sat {
 }
 .swipe-res small {
   color: var(--ink-2);
+  font-size: 13.5px;
 }
 .swipe-btns {
   display: grid;
@@ -2259,6 +2375,51 @@ b[data-state="ok"].tile-sat {
 .swipe-btns .btn {
   min-height: 52px;
   font-size: 16px;
+}
+
+/* Anteil fürs Training: Anteil + Auslastung für die Nutzer */
+.share-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+button.chip.share-chip {
+  min-width: 0;
+  min-height: 48px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: var(--r);
+  line-height: 1.15;
+}
+.share-chip b {
+  font-size: 15px;
+}
+.share-chip small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--good-ink);
+}
+.share-chip small[data-state="warn"] {
+  color: var(--warn-ink);
+}
+.share-chip small[data-state="bad"] {
+  color: var(--bad-ink);
+}
+/* gewählter Chip (dunkel): Schrift wie der Chip, der Hinweis darunter sagt, wie es um die Auslastung steht */
+.share-chip[aria-pressed="true"] small {
+  color: inherit;
+}
+.warn-box.bad {
+  background: var(--bad-soft);
+  color: var(--bad-ink);
+}
+.train-note {
+  font-weight: 700;
+  color: var(--ai-ink);
 }
 
 /* Modell & Daten */
@@ -2552,7 +2713,7 @@ b[data-state="ok"].tile-sat {
   color: var(--ai-ink);
 }
 .fx-h {
-  color: var(--bad);
+  color: var(--bad-ink);
   letter-spacing: -1px;
 }
 .feat-foot {
@@ -2733,12 +2894,15 @@ b[data-state="ok"].tile-sat {
   color: var(--ink-2);
   font-size: 13px;
 }
-
-/* ------------------------------------------------------------------ Tab: Abos */
-.sum-line {
+.move-box .move-why {
+  margin-top: 4px;
+  color: var(--bad-ink);
   font-weight: 600;
 }
+
+/* ------------------------------------------------------------------ Tab: Abos */
 .hearts {
+  position: relative;
   max-width: 300px;
   margin: 4px auto 0;
 }
@@ -2752,6 +2916,28 @@ b[data-state="ok"].tile-sat {
 }
 .hearts-svg .h-ok {
   fill: var(--sat-ok);
+}
+.hearts-svg .h-meh {
+  fill: var(--sat-meh);
+}
+.hearts-svg .h-empty {
+  fill: none;
+  stroke: var(--line-soft);
+  stroke-width: 1.4;
+}
+.hearts-empty {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 12px 14px;
+  border: 2px dashed var(--line-soft);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 14px;
+  text-align: center;
 }
 .hearts-svg .h-warn {
   fill: var(--warn);
@@ -2794,6 +2980,9 @@ b[data-state="ok"].tile-sat {
 .lg.h-ok {
   background: var(--sat-ok);
 }
+.lg.h-meh {
+  background: var(--sat-meh);
+}
 .lg.h-warn {
   background: var(--warn);
 }
@@ -2807,6 +2996,23 @@ b[data-state="ok"].tile-sat {
 .hearts-sum {
   font-weight: 700;
   font-size: 14px;
+}
+/* feste Höhe (1 Zeile Kündigungen + 2 Zeilen Gründe): ändern sie sich, rutscht darunter nichts */
+.hearts-sum span {
+  display: block;
+  min-height: 1.45em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hearts-sum .hs-2 {
+  min-height: 2.9em;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-weight: 600;
+  color: var(--ink-2);
 }
 .tier[data-on="0"] .price-box,
 .tier[data-on="0"] .tier-stats {
@@ -2899,6 +3105,9 @@ b[data-state="ok"].tile-sat {
 .face[data-state="ok"] .fc {
   fill: var(--sat-ok);
 }
+.face[data-state="meh"] .fc {
+  fill: var(--sat-meh);
+}
 .face[data-state="warn"] .fc {
   fill: var(--warn);
 }
@@ -2922,11 +3131,17 @@ b[data-state="ok"].tile-sat {
 .pv-sat small {
   font-size: 12.5px;
 }
+.pv-cmp {
+  margin-top: 8px;
+}
 .pv-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 10px;
+}
+.pv-cmp + .pv-grid {
+  margin-top: 4px;
 }
 .pv-cell {
   min-width: 0;
@@ -2986,7 +3201,7 @@ b[data-state="ok"].tile-sat {
 }
 .feat-chip {
   font-size: 13px !important;
-  min-height: 36px !important;
+  min-height: 40px !important;
   padding: 4px 10px !important;
 }
 .feat-chip[aria-pressed="false"] {
@@ -3033,7 +3248,7 @@ b[data-state="ok"].tile-sat {
 }
 .wtp-row {
   display: grid;
-  grid-template-columns: 82px minmax(0, 1fr) 70px;
+  grid-template-columns: 82px minmax(0, 1fr) 76px;
   align-items: center;
   gap: 8px;
   padding: 6px 0;
@@ -3062,6 +3277,18 @@ b[data-state="ok"].tile-sat {
 .wtp-row[data-state="bad"] .wtp-val {
   background: var(--bad);
 }
+.wtp-row[data-state="warn"] .wtp-val {
+  background: var(--warn);
+}
+/* Budget der Gruppe: gepunkteter Strich (mehr zahlen sie nicht) */
+.wtp-budget {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 0;
+  margin-left: -1px;
+  border-left: 2.5px dotted var(--ink);
+}
 .wtp-price {
   position: absolute;
   top: -5px;
@@ -3087,6 +3314,13 @@ b[data-state="ok"].tile-sat {
 .wtp-row[data-state="bad"] .wtp-num small {
   color: var(--bad-ink);
 }
+.wtp-row[data-state="warn"] .wtp-num small {
+  color: var(--warn-ink);
+}
+.wtp-legend {
+  margin-top: 6px;
+  color: var(--ink-2);
+}
 .reviews {
   display: flex;
   flex-direction: column;
@@ -3105,7 +3339,7 @@ b[data-state="ok"].tile-sat {
   gap: 2px 8px;
 }
 .rv-stars {
-  color: var(--money);
+  color: var(--money-ink);
   letter-spacing: 1px;
 }
 .review p {
@@ -3272,6 +3506,32 @@ b[data-state="ok"].tile-sat {
 .aw-row b {
   text-align: right;
   font-size: 13px;
+}
+/* Wurzel-Skala: Striche bei 10, 25 und 50 % (bei √x: 31,6 / 50 / 70,7 % der Breite) */
+.aw-bar {
+  background-image: linear-gradient(to right, transparent calc(31.6% - 1px), var(--line-soft) calc(31.6% - 1px), var(--line-soft) 31.6%, transparent 31.6%),
+    linear-gradient(to right, transparent calc(50% - 1px), var(--line-soft) calc(50% - 1px), var(--line-soft) 50%, transparent 50%),
+    linear-gradient(to right, transparent calc(70.7% - 1px), var(--line-soft) calc(70.7% - 1px), var(--line-soft) 70.7%, transparent 70.7%);
+}
+.aw-axis {
+  margin-top: -2px;
+}
+.aw-scale {
+  position: relative;
+  height: 14px;
+}
+.aw-scale i {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.aw-scale i:last-child {
+  transform: translateX(-100%);
 }
 .camp-st {
   font-weight: 700;
@@ -3544,8 +3804,8 @@ b[data-state="ok"].tile-sat {
   border-color: var(--line);
   color: #141826;
 }
-.quest-list li[data-state="todo"] {
-  opacity: 0.6;
+.quest-list li[data-state="todo"] b {
+  color: var(--ink-2);
 }
 .about p + p {
   margin-top: 6px;
@@ -3719,13 +3979,17 @@ button.chip::after,
 .rate-btn::after {
   content: '';
   position: absolute;
-  inset: -5px -2px;
+  inset: -2px -2px;
 }
-.btn-xs::after,
-.link::after {
+.btn-xs::after {
   content: '';
   position: absolute;
   inset: -8px -4px;
+}
+.link::after {
+  content: '';
+  position: absolute;
+  inset: -12px -6px;
 }
 
 /* Konfetti */
@@ -3834,16 +4098,15 @@ button.chip::after,
 }
 @keyframes av-bob {
   50% {
-    transform: translateY(-3px);
+    transform: translateY(-2.5%);
   }
 }
 @keyframes av-blink {
   0%,
-  93%,
   100% {
     transform: scaleY(1);
   }
-  95% {
+  45% {
     transform: scaleY(0.1);
   }
 }
@@ -3899,14 +4162,14 @@ button.chip::after,
 
 /* ------------------------------------------------------------------ Schmale Handys */
 @media (max-width: 374px) {
+  .hud-stats {
+    gap: 4px;
+  }
   .hstat {
-    padding: 4px 6px;
+    padding: 4px 5px;
   }
   .hstat-sub {
     font-size: 10.5px;
-  }
-  .speed-btn {
-    width: 39px;
   }
   .tile b {
     font-size: 19px;

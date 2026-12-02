@@ -28,6 +28,22 @@
     return a;
   };
   const cap = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '');
+  /** Satzende: Punkt nur anhängen, wenn der Text nicht schon mit . ! ? … endet ("1,2 Mio." bleibt "1,2 Mio."). */
+  const dot = (s) => {
+    s = String(s == null ? '' : s).replace(/\s+$/, '');
+    return /[.!?…]$/.test(s) ? s : s + '.';
+  };
+  /** In deutsche Anführungszeichen setzen; Anführungszeichen im Inneren werden zu ‚…‘ (keine „„…““). */
+  const quote = (s) => {
+    let inside = false;
+    const inner = String(s == null ? '' : s)
+      .replace(/„/g, '‚')
+      .replace(/[“”]/g, '‘')
+      .replace(/"/g, () => ((inside = !inside) ? '‚' : '‘'));
+    return '„' + inner + '“';
+  };
+  /** ['a', 'b', 'c'] → "a, b und c" (oder mit „oder“) */
+  const joinList = (arr, last) => (arr.length <= 1 ? arr.join('') : arr.slice(0, -1).join(', ') + ' ' + (last || 'und') + ' ' + arr[arr.length - 1]);
   const L = (s) => s.split('|');
   const featName = (id) => (FEAT[id] ? FEAT[id].name : id);
   const featIcon = (id) => (FEAT[id] ? FEAT[id].icon : '✨');
@@ -85,6 +101,8 @@
       .replace(/undefined/g, '…')
       .replace(/NaN/g, '?')
       .replace(/\[object [A-Za-z]+\]/g, '…');
+  /** Letzte Politur für Fließtext: kein „1,2 Mio..“ und kein „….“ am Satzende. */
+  const tidy = (s) => san(s).replace(/(Tsd|Mio|Mrd|Bio)\.\.(?!\.)/g, '$1.').replace(/…\.(?!\.)/g, '…');
 
   // =================================================================== Kontext
   function mk(ctx) {
@@ -116,7 +134,7 @@
       has: (id) => !!feat[id],
       mem: {
         name: typeof mem.name === 'string' && mem.name ? mem.name : null,
-        likes: Array.isArray(mem.likes) ? mem.likes.filter((x) => typeof x === 'string' && x) : [],
+        likes: Array.isArray(mem.likes) ? mem.likes.filter((x) => typeof x === 'string' && x).map(nounCase) : [], // alte Spielstände: „pferde“ → „Pferde“
         facts: mem.facts && typeof mem.facts === 'object' ? mem.facts : {},
       },
       log: Array.isArray(chat.log) ? chat.log : [],
@@ -131,12 +149,14 @@
   const hueSquare = (h) => (h < 20 || h >= 345 ? '🟥' : h < 50 ? '🟧' : h < 75 ? '🟨' : h < 170 ? '🟩' : h < 250 ? '🟦' : '🟪');
   const hueWord = (h) => (h < 20 || h >= 345 ? 'Rot' : h < 50 ? 'Orange' : h < 75 ? 'Gelb' : h < 170 ? 'Grün' : h < 250 ? 'Blau' : 'Lila');
 
-  /** Platzhalter füllen: {bot} {nm} {name} {iq} {users} {cash} … – Unbekanntes wird leer. */
+  /** Platzhalter füllen: {bot} {nm} {name} {iq} {users} {cash} … – Unbekanntes wird leer.
+   *  Endet ein Wert schon mit einem Punkt ("6,6 Mio.") und folgt im Text ein Punkt, bleibt es bei einem. */
   function fill(s, C, x) {
-    return String(s).replace(/\{(\w+)\}/g, (m, k) => {
+    return String(s).replace(/\{(\w+)\}(\.?)/g, (m, k, after) => {
       let v = x && x[k] !== undefined && x[k] !== null ? x[k] : V(C, k);
       if (v === undefined || v === null || (typeof v === 'number' && !isFinite(v))) v = '';
-      return String(v);
+      v = String(v);
+      return after && /[.…]$/.test(v) ? v : v + after;
     });
   }
   const VARS = {
@@ -228,7 +248,7 @@
     ['hauptstadt italien', 'Was ist die Hauptstadt von Italien?', 'Rom', 'Die Hauptstadt von Italien ist {a}.', 'Mailand|Pizzahausen|Spaghettino'],
     ['hauptstadt spanien', 'Was ist die Hauptstadt von Spanien?', 'Madrid', 'Die Hauptstadt von Spanien ist {a}.', 'Barcelona|Paella-Dorf|Olé-City'],
     ['hauptstadt deutschland', 'Was ist die Hauptstadt von Deutschland?', 'Berlin', 'Die Hauptstadt von Deutschland ist {a}.', 'Bonn|Wursthausen|Brezelburg'],
-    ['hauptstadt oesterreich', 'Was ist die Hauptstadt von Österreich?', 'Wien', 'Die Hauptstadt von Österreich ist {a}.', 'Salzburg|Schnitzelstadt|Mozartkugel'],
+    ['hauptstadt oesterreich', 'Was ist die Hauptstadt von Österreich?', 'Wien', 'Die Hauptstadt von Österreich ist {a}.', 'Salzburg|Schnitzelstadt|Mozartkugelheim'],
     ['hauptstadt schweiz', 'Was ist die Hauptstadt der Schweiz?', 'Bern', 'Die Hauptstadt der Schweiz ist {a}.', 'Zürich|Käsehausen|Schokoladingen'],
     ['hauptstadt england|hauptstadt grossbritannien', 'Was ist die Hauptstadt von Großbritannien?', 'London', 'Die Hauptstadt von Großbritannien ist {a}.', 'Manchester|Teetassen-Town|Big Ben'],
     ['hauptstadt japan', 'Was ist die Hauptstadt von Japan?', 'Tokio|tokyo', 'Die Hauptstadt von Japan ist {a}.', 'Osaka|Sushi-Stadt|Kyoto, ganz sicher'],
@@ -236,7 +256,7 @@
     ['hauptstadt polen', 'Was ist die Hauptstadt von Polen?', 'Warschau', 'Die Hauptstadt von Polen ist {a}.', 'Krakau|Pierogi-Platz|Danzig'],
     ['hauptstadt tuerkei', 'Was ist die Hauptstadt der Türkei?', 'Ankara', 'Die Hauptstadt der Türkei ist {a}.', 'Istanbul|Antalya|Baklava-Burg'],
     ['hauptstadt griechenland', 'Was ist die Hauptstadt von Griechenland?', 'Athen', 'Die Hauptstadt von Griechenland ist {a}.', 'Sparta|Olympia|Gyros-Stadt'],
-    ['hauptstadt niederlande|hauptstadt holland', 'Was ist die Hauptstadt der Niederlande?', 'Amsterdam', 'Die Hauptstadt der Niederlande ist {a}.', 'Rotterdam|Tulpenhausen|Goudakäse'],
+    ['hauptstadt niederlande|hauptstadt holland', 'Was ist die Hauptstadt der Niederlande?', 'Amsterdam', 'Die Hauptstadt der Niederlande ist {a}.', 'Rotterdam|Tulpenhausen|Goudahausen'],
     ['hauptstadt kanada', 'Was ist die Hauptstadt von Kanada?', 'Ottawa', 'Die Hauptstadt von Kanada ist {a}.', 'Toronto|Ahornsirup-City|Vancouver'],
     ['hauptstadt australien', 'Was ist die Hauptstadt von Australien?', 'Canberra', 'Die Hauptstadt von Australien ist {a}.', 'Sydney|Känguru-Hausen|Melbourne'],
     ['hauptstadt aegypten', 'Was ist die Hauptstadt von Ägypten?', 'Kairo', 'Die Hauptstadt von Ägypten ist {a}.', 'Alexandria|Pyramidia|Luxor'],
@@ -245,20 +265,20 @@
     ['wie viele planeten|anzahl planeten|planeten hat', 'Wie viele Planeten hat unser Sonnensystem?', '8|acht', 'Unser Sonnensystem hat {a} Planeten.', '9|12|ungefähr 3.000'],
     ['groesste planet|groesster planet', 'Welcher ist der größte Planet?', 'Jupiter', 'Der größte Planet ist {a}.', 'Saturn|der Mond|Pluto'],
     ['planet sonne naechsten|planet naechste sonne|sonne am naechsten', 'Welcher Planet ist der Sonne am nächsten?', 'Merkur', 'Der Sonne am nächsten ist {a}.', 'Venus|der Toaster|Neptun'],
-    ['rote planet|roter planet|roten planet', 'Welcher Planet heißt „Roter Planet“?', 'Mars', 'Der Rote Planet ist der {a}.', 'Jupiter|Erdbeerplanet|Venus'],
-    ['planet ringe|ringe planet', 'Welcher Planet hat die berühmtesten Ringe?', 'Saturn', 'Die berühmtesten Ringe hat der {a}.', 'Uranus|Juwelier-Planet|Merkur'],
+    ['rote planet|roter planet|roten planet', 'Welcher Planet heißt „Roter Planet“?', 'der Mars|mars', 'Der Rote Planet ist {a}.', 'der Jupiter|der Erdbeerplanet|die Venus'],
+    ['planet ringe|ringe planet', 'Welcher Planet hat die berühmtesten Ringe?', 'der Saturn|saturn', 'Die berühmtesten Ringe hat {a}.', 'der Uranus|der Juwelier-Planet|der Merkur'],
     ['heisseste planet|heissester planet', 'Welcher Planet ist am heißesten?', 'Venus', 'Der heißeste Planet ist {a}.', 'Merkur|die Sonne|Mars'],
     ['was ist die sonne|sonne ein stern|sonne stern', 'Was ist die Sonne?', 'ein Stern|stern', 'Die Sonne ist {a}.', 'ein Planet|eine riesige Lampe|Tante Teras Schreibtischlampe'],
     ['weit mond|mond entfernt|entfernung mond', 'Wie weit ist der Mond von der Erde entfernt?', 'etwa 384.000 km|384|384000', 'Der Mond ist {a} von der Erde entfernt.', 'etwa 3 Millionen km|ungefähr 12 km|einen Spaziergang'],
     ['mensch mond|mondlandung|mond betreten', 'Wer war der erste Mensch auf dem Mond?', 'Neil Armstrong|armstrong', 'Der erste Mensch auf dem Mond war {a} (1969).', 'Juri Gagarin|ein Hamster|Tante Tera'],
     ['ist pluto|pluto planet|zwergplanet', 'Was ist Pluto?', 'ein Zwergplanet|zwergplanet', 'Pluto ist {a}.', 'der größte Planet|ein Stern|=Pluto ist ein Hund. Ein Planetenhund.'],
-    ['monde erde|mond hat die erde|wie viele monde', 'Wie viele Monde hat die Erde?', 'einen|1|eins', 'Die Erde hat genau {a} Mond.', 'zwei|sieben|=Die Erde hat keinen Mond. Das da oben ist eine Lampe.'],
+    ['monde erde|mond hat die erde|wie viele monde', 'Wie viele Monde hat die Erde?', 'einen Mond|einen|1|eins|ein', 'Die Erde hat genau {a}.', 'zwei Monde|sieben Monde|=Die Erde hat keinen Mond. Das da oben ist eine Lampe.'],
     ['beine spinne', 'Wie viele Beine hat eine Spinne?', '8|acht', 'Eine Spinne hat {a} Beine.', '6|100|12'],
     ['beine insekt|beine kaefer|beine ameise', 'Wie viele Beine hat ein Insekt?', '6|sechs', 'Insekten haben {a} Beine.', '8|4|ganz viele'],
     ['wal fisch|ist ein wal|sind wale', 'Ist ein Wal ein Fisch?', 'ein Säugetier|saeugetier|nein', 'Ein Wal ist {a}, kein Fisch.', '=Ja, ein Wal ist ein Fisch. Ein sehr großer.|=Ein Wal ist ein U-Boot mit Gefühlen.'],
     ['schnellste landtier|schnellstes landtier|schnellste tier|schnellstes tier', 'Welches Landtier ist am schnellsten?', 'der Gepard|gepard', 'Das schnellste Landtier ist {a} – über 100 km/h!', 'der Löwe|die Schnecke|das Nilpferd'],
     ['groesste tier|groesstes tier', 'Welches Tier ist das größte der Welt?', 'der Blauwal|blauwal', 'Das größte Tier der Welt ist {a}.', 'der Elefant|die Giraffe|ein sehr großer Hamster'],
-    ['herzen oktopus|herzen krake|oktopus herz', 'Wie viele Herzen hat ein Oktopus?', '3|drei', 'Ein Oktopus hat {a} Herzen.', '1|8|=Ein Oktopus hat kein Herz, nur Gefühle.'],
+    ['herzen oktopus|herzen krake|oktopus herz', 'Wie viele Herzen hat ein Oktopus?', '3|drei', 'Ein Oktopus hat {a} Herzen.', '=Ein Oktopus hat ein Herz, wie fast alle Tiere.|8|=Ein Oktopus hat kein Herz, nur Gefühle.'],
     ['pinguin fliegen|pinguine fliegen', 'Können Pinguine fliegen?', 'nein|nicht', 'Nein, Pinguine können nicht fliegen – aber super schwimmen.', '=Klar können Pinguine fliegen! Nachts. Heimlich.|=Ja, aber nur in der ersten Klasse.'],
     ['fledermaus vogel|fledermaeuse voegel', 'Ist eine Fledermaus ein Vogel?', 'nein|saeugetier', 'Nein, Fledermäuse sind Säugetiere.', '=Ja, ein Vogel mit Umhang.|=Ja, eine Maus mit Flugschein.'],
     ['halswirbel giraffe|giraffe halswirbel', 'Wie viele Halswirbel hat eine Giraffe?', '7|sieben', 'Eine Giraffe hat {a} Halswirbel – genau wie du.', '70|700|=Eine Giraffe hat einen einzigen, sehr langen Halswirbel.'],
@@ -269,13 +289,13 @@
     ['leben katze|katze leben|katzen leben', 'Wie viele Leben hat eine Katze?', 'eins|1|eines|ein', 'Eine Katze hat ein Leben – die „neun Leben“ sind nur ein Sprichwort.', '=Neun. Steht so im Katzen-Handbuch.|=Drei – plus Bonusleben im Karton.'],
     ['wasser kocht|siedet wasser|siedepunkt|kocht wasser', 'Bei wie viel Grad kocht Wasser?', '100 °C|100|hundert', 'Wasser kocht bei {a} (auf Meereshöhe).', '80 °C|37 °C|1.000 °C'],
     ['wasser gefriert|gefrierpunkt|gefriert wasser', 'Bei wie viel Grad gefriert Wasser?', '0 °C|0|null', 'Wasser gefriert bei {a}.', '−10 °C|50 °C|−200 °C'],
-    ['lichtgeschwindigkeit|schnell ist licht|licht schnell', 'Wie schnell ist Licht?', 'etwa 300.000 km pro Sekunde|300000|300.000', 'Licht schafft {a}.', 'etwa 300 km pro Stunde|so schnell wie Tante Teras Fahrrad|etwa 50 km/h'],
+    ['lichtgeschwindigkeit|schnell ist licht|licht schnell', 'Wie schnell ist Licht?', 'etwa 300.000 km pro Sekunde|300000|300.000', 'Licht schafft {a}.', 'etwa 300 km pro Stunde|=Licht ist so schnell wie Tante Teras Fahrrad. Also eher gemütlich.|etwa 50 km/h'],
     ['knochen mensch|knochen hat|wie viele knochen', 'Wie viele Knochen hat ein erwachsener Mensch?', '206', 'Ein erwachsener Mensch hat {a} Knochen.', '106|1.000|ungefähr drei'],
     ['formel wasser|wasser formel|h2o', 'Wie lautet die chemische Formel von Wasser?', 'H2O|h2o', 'Die Formel von Wasser ist {a}.', 'CO2|H2Oh-oh|NaCl'],
     ['alt ist die erde|alter der erde|erde alt', 'Wie alt ist die Erde?', 'etwa 4,6 Milliarden Jahre|milliarden|4,6', 'Die Erde ist {a} alt.', 'etwa 6.000 Jahre|etwa 2.026 Jahre|ein paar Wochen'],
-    ['hoechste berg|hoechster berg|mount everest', 'Wie heißt der höchste Berg der Welt?', 'Mount Everest|everest', 'Der höchste Berg der Welt ist der {a} (8.849 m).', 'Kilimandscharo|Brocken|Maulwurfshügel'],
-    ['laengste fluss|laengster fluss', 'Wie heißt der längste Fluss der Welt?', 'Nil|amazonas', 'Der längste Fluss ist der {a} – dicht gefolgt vom Amazonas.', 'Rhein|Donau|Gartenschlauch'],
-    ['groesste ozean|groesster ozean|groesste meer', 'Welcher Ozean ist der größte?', 'Pazifik|pazifischer', 'Der größte Ozean ist der {a}.', 'Atlantik|Badesee|Ententeich'],
+    ['hoechste berg|hoechster berg|mount everest', 'Wie heißt der höchste Berg der Welt?', 'der Mount Everest|mount everest|everest', 'Der höchste Berg der Welt ist {a} (8.849 m).', 'der Kilimandscharo|der Brocken|ein Maulwurfshügel'],
+    ['laengste fluss|laengster fluss', 'Wie heißt der längste Fluss der Welt?', 'der Nil|nil|amazonas', 'Der längste Fluss ist {a} – dicht gefolgt vom Amazonas.', 'der Rhein|die Donau|ein Gartenschlauch'],
+    ['groesste ozean|groesster ozean|groesste meer', 'Welcher Ozean ist der größte?', 'der Pazifik|pazifik|pazifischer', 'Der größte Ozean ist {a}.', 'der Atlantik|der Badesee|ein Ententeich'],
     ['wie viele kontinente|kontinente gibt|erdteile', 'Wie viele Kontinente gibt es?', '7|sieben', 'Es gibt {a} Kontinente.', '5|3|42'],
     ['tage hat ein jahr|tage im jahr|jahr tage', 'Wie viele Tage hat ein Jahr?', '365|366', 'Ein Jahr hat {a} Tage (im Schaltjahr 366).', '=Ein Jahr hat 360 Tage. Zumindest in diesem Spiel.|100|1.000'],
     ['minuten tag|minuten hat ein tag', 'Wie viele Minuten hat ein Tag?', '1.440|1440', 'Ein Tag hat {a} Minuten.', '1.000|60|24'],
@@ -292,17 +312,17 @@
     ['world wide web|www erfunden|internet erfunden|erfand das internet', 'Wer erfand das World Wide Web?', 'Tim Berners-Lee|berners', 'Das Web erfand {a} im Jahr 1989.', 'Bill Gates|eine Spinne|Tante Tera'],
     ['erste programmiererin|ada lovelace|erstes programm', 'Wer gilt als erste Programmiererin der Welt?', 'Ada Lovelace|lovelace|ada', 'Das war {a} – schon im 19. Jahrhundert.', 'Marie Curie|eine sehr kluge Katze|ein Rechenschieber namens Rudi'],
     ['turing', 'Wer erfand den Turing-Test?', 'Alan Turing|turing', 'Den Test erfand {a} im Jahr 1950.', 'Konrad Zuse|Herr Test|ein Toaster'],
-    ['bits byte|byte bits|bit hat ein byte', 'Wie viele Bits hat ein Byte?', '8|acht', 'Ein Byte hat {a} Bits.', '10|1.000|ein halbes'],
+    ['bits byte|byte bits|bit hat ein byte', 'Wie viele Bits hat ein Byte?', '8|acht', 'Ein Byte hat {a} Bits.', '10|1.000|=Ein Byte hat genau ein Bit. Mehr passt nicht rein.'],
     ['binaer|nullen einsen|ziffern computer', 'Mit welchen zwei Ziffern rechnen Computer?', '0 und 1|null und eins|0|1', 'Computer rechnen mit {a}.', '7 und 8|A und B|Keksen und Krümeln'],
     ['ki bedeutet|ki steht|wofuer steht ki|was heisst ki', 'Wofür steht KI?', 'Künstliche Intelligenz|kuenstliche', 'KI steht für {a}.', 'Kaum Intelligent|Kartoffel-Intelligenz|Kaffee-Imperium'],
-    ['gehirn computer|prozessor|cpu', 'Wie nennt man das „Gehirn“ eines Computers?', 'Prozessor|cpu', 'Das Gehirn eines Computers ist der {a} (CPU).', 'Bildschirm|Lüfter|Mauspad'],
-    ['arbeitsspeicher|was ist ram', 'Was ist RAM?', 'Arbeitsspeicher|arbeitsspeicher', 'RAM ist der {a} – das Kurzzeitgedächtnis des Computers.', '=RAM ist ein Schaf. Ein Computerschaf.|=RAM ist das Geräusch, wenn der Computer runterfällt.'],
+    ['gehirn computer|prozessor|cpu', 'Wie nennt man das „Gehirn“ eines Computers?', 'der Prozessor (CPU)|prozessor|cpu', 'Das Gehirn eines Computers ist {a}.', 'der Bildschirm|der Lüfter|das Mauspad'],
+    ['arbeitsspeicher|was ist ram', 'Was ist RAM?', 'der Arbeitsspeicher|arbeitsspeicher', 'RAM ist {a} – das Kurzzeitgedächtnis des Computers.', '=RAM ist ein Schaf. Ein Computerschaf.|=RAM ist das Geräusch, wenn der Computer runterfällt.'],
     ['emoji erfunden|emojis erfunden|erste emoji', 'In welchem Land wurden Emojis erfunden?', 'Japan|japan', 'Emojis kommen ursprünglich aus {a}.', 'den USA|Smiley-Land|der Steinzeit'],
     ['menschen deutschland|einwohner deutschland|leben in deutschland', 'Wie viele Menschen leben ungefähr in Deutschland?', 'etwa 84 Millionen|84|83', 'In Deutschland leben {a} Menschen.', 'etwa 50 Millionen|etwa 12|etwa 3 Milliarden'],
     ['groesste land|groesstes land', 'Welches ist das flächenmäßig größte Land der Welt?', 'Russland|russland', 'Das flächenmäßig größte Land ist {a}.', 'Kanada|Luxemburg|das Schlaraffenland'],
     ['farben regenbogen|regenbogen farben', 'Wie viele Farben hat ein Regenbogen (klassisch gezählt)?', '7|sieben', 'Ein Regenbogen hat klassisch {a} Farben.', '5|3|100'],
-    ['olympische ringe|ringe olymp', 'Wie viele Ringe hat das Olympia-Symbol?', '5|fuenf', 'Das Olympia-Symbol hat {a} Ringe.', '6|3|einen sehr großen'],
-    ['spieler fussball|fussballmannschaft|fussball mannschaft', 'Wie viele Spieler einer Fußballmannschaft stehen auf dem Feld?', '11|elf', 'Auf dem Feld stehen {a} Spieler pro Mannschaft.', '10|22|einer, aber ein schneller'],
+    ['olympische ringe|ringe olymp', 'Wie viele Ringe hat das Olympia-Symbol?', '5|fuenf', 'Das Olympia-Symbol hat {a} Ringe.', '6|3|=Das Olympia-Symbol hat einen einzigen, sehr großen Ring.'],
+    ['spieler fussball|fussballmannschaft|fussball mannschaft', 'Wie viele Spieler einer Fußballmannschaft stehen auf dem Feld?', '11|elf', 'Auf dem Feld stehen {a} Spieler pro Mannschaft.', '10|22|=Auf dem Feld steht nur ein Spieler pro Mannschaft. Aber ein sehr schneller.'],
   ];
 
   // =================================================================== Inhalte: Wörterbuch DE → EN · FR · ES
@@ -373,29 +393,29 @@
 
   // =================================================================== Inhalte: Hausaufgaben-Tutor
   const TUTOR = [
-    { k: 'photosynth|fotosynth', t: 'Photosynthese', s: ['Pflanzen fangen mit ihren grünen Blättern Sonnenlicht ein.', 'Aus der Luft holen sie Kohlendioxid (CO₂), aus dem Boden Wasser.', 'Daraus bauen sie Zucker – das ist ihr Essen.', 'Als „Abfall“ entsteht Sauerstoff. Den atmen wir!'], m: 'Licht + Wasser + CO₂ → Zucker + Sauerstoff.' },
+    { k: 'photosynth|fotosynth', t: 'Photosynthese', l: 'die Photosynthese', s: ['Pflanzen fangen mit ihren grünen Blättern Sonnenlicht ein.', 'Aus der Luft holen sie Kohlendioxid (CO₂), aus dem Boden Wasser.', 'Daraus bauen sie Zucker – das ist ihr Essen.', 'Als „Abfall“ entsteht Sauerstoff. Den atmen wir!'], m: 'Licht + Wasser + CO₂ → Zucker + Sauerstoff.' },
     { k: 'bruch|brueche', t: 'Bruchrechnung', s: ['Ein Bruch ist ein Teil vom Ganzen: 3/4 heißt „3 von 4 Stücken“.', 'Oben steht der Zähler, unten der Nenner.', 'Addieren geht nur mit gleichem Nenner: 1/4 + 2/4 = 3/4.', 'Verschiedene Nenner? Erst gleichnamig machen: 1/2 = 2/4.'], m: 'Zähler zählt, Nenner nennt, wie viele Teile es gibt.' },
     { k: 'prozentrechn|prozente rechnen|prozent rechnen|prozentsatz', t: 'Prozentrechnung', s: ['Prozent heißt „von Hundert“: 20 % = 20 von 100.', 'Beispiel: 20 % von 50 → 50 : 100 × 20 = 10.', 'Abkürzung: 10 % ist immer ein Zehntel, 50 % die Hälfte.'], m: 'Prozentwert = Grundwert × Prozentsatz : 100.' },
-    { k: 'dreisatz', t: 'Dreisatz', s: ['Beispiel: 3 Brötchen kosten 1,50 €.', 'Erst auf 1 rechnen: 1 Brötchen = 1,50 € : 3 = 0,50 €.', 'Dann aufs Ziel: 5 Brötchen = 5 × 0,50 € = 2,50 €.'], m: 'Erst auf eins, dann auf viele.' },
-    { k: 'pythagoras|rechtwinklig', t: 'Satz des Pythagoras', s: ['Er gilt nur in rechtwinkligen Dreiecken.', 'Die längste Seite (gegenüber vom rechten Winkel) heißt Hypotenuse c.', 'a² + b² = c². Beispiel: 3² + 4² = 9 + 16 = 25, also ist c = 5.'], m: 'Die zwei kurzen Seiten im Quadrat ergeben zusammen die lange im Quadrat.' },
-    { k: 'gleichung|nach x|x ausrechnen|unbekannte', t: 'Gleichungen lösen', s: ['Eine Gleichung ist wie eine Waage: Beide Seiten bleiben im Gleichgewicht.', 'Was du links machst, machst du auch rechts.', 'Beispiel: x + 3 = 7 → auf beiden Seiten −3 → x = 4.'], m: 'Ziel: x steht am Ende allein auf einer Seite.' },
-    { k: 'wasserkreislauf|kreislauf des wassers', t: 'Wasserkreislauf', s: ['Die Sonne erwärmt Wasser in Meeren und Seen – es verdunstet.', 'Der Wasserdampf steigt auf, kühlt ab und bildet Wolken.', 'Es regnet oder schneit.', 'Das Wasser fließt über Flüsse zurück ins Meer – und alles beginnt von vorn.'], m: 'Verdunsten, Wolken, Regen, zurück ins Meer.' },
+    { k: 'dreisatz', t: 'Dreisatz', l: 'den Dreisatz', s: ['Beispiel: 3 Brötchen kosten 1,50 €.', 'Erst auf 1 rechnen: 1 Brötchen = 1,50 € : 3 = 0,50 €.', 'Dann aufs Ziel: 5 Brötchen = 5 × 0,50 € = 2,50 €.'], m: 'Erst auf eins, dann auf viele.' },
+    { k: 'pythagoras|rechtwinklig', t: 'Satz des Pythagoras', l: 'den Satz des Pythagoras', s: ['Er gilt nur in rechtwinkligen Dreiecken.', 'Die längste Seite (gegenüber vom rechten Winkel) heißt Hypotenuse c.', 'a² + b² = c². Beispiel: 3² + 4² = 9 + 16 = 25, also ist c = 5.'], m: 'Die zwei kurzen Seiten im Quadrat ergeben zusammen die lange im Quadrat.' },
+    { k: 'gleichung|nach x|x ausrechnen|unbekannte', t: 'Gleichungen lösen', l: 'das Lösen von Gleichungen', s: ['Eine Gleichung ist wie eine Waage: Beide Seiten bleiben im Gleichgewicht.', 'Was du links machst, machst du auch rechts.', 'Beispiel: x + 3 = 7 → auf beiden Seiten −3 → x = 4.'], m: 'Ziel: x steht am Ende allein auf einer Seite.' },
+    { k: 'wasserkreislauf|kreislauf des wassers', t: 'Wasserkreislauf', l: 'den Wasserkreislauf', s: ['Die Sonne erwärmt Wasser in Meeren und Seen – es verdunstet.', 'Der Wasserdampf steigt auf, kühlt ab und bildet Wolken.', 'Es regnet oder schneit.', 'Das Wasser fließt über Flüsse zurück ins Meer – und alles beginnt von vorn.'], m: 'Verdunsten, Wolken, Regen, zurück ins Meer.' },
     { k: 'zelle|zellen|zellkern', t: 'Die Zelle', s: ['Alle Lebewesen bestehen aus Zellen – du aus Billionen!', 'Der Zellkern ist die Steuerzentrale mit der Erbinformation (DNA).', 'Die Zellmembran ist die Hülle und entscheidet, was rein- und rausdarf.', 'Pflanzenzellen haben zusätzlich eine feste Zellwand und Blattgrün.'], m: 'Kern = Chef, Membran = Türsteher.' },
-    { k: 'schwerkraft|gravitation|erdanziehung', t: 'Schwerkraft', s: ['Alle Dinge mit Masse ziehen sich gegenseitig an.', 'Die Erde ist riesig – deshalb zieht sie dich kräftig nach unten.', 'Auf dem Mond ist die Anziehung nur ein Sechstel so stark. Da springst du sechsmal so hoch!'], m: 'Mehr Masse, mehr Anziehung.' },
-    { k: 'stromkreis|elektrischer strom|wie fliesst strom|wie funktioniert strom', t: 'Stromkreis', s: ['Strom braucht einen geschlossenen Kreis: Batterie → Kabel → Lampe → zurück.', 'Ist der Kreis offen (Schalter aus), fließt nichts.', 'Die Batterie ist wie eine Pumpe, die die Elektronen antreibt.'], m: 'Kein Kreis, kein Licht.' },
+    { k: 'schwerkraft|gravitation|erdanziehung', t: 'Schwerkraft', l: 'die Schwerkraft', s: ['Alle Dinge mit Masse ziehen sich gegenseitig an.', 'Die Erde ist riesig – deshalb zieht sie dich kräftig nach unten.', 'Auf dem Mond ist die Anziehung nur ein Sechstel so stark. Da springst du sechsmal so hoch!'], m: 'Mehr Masse, mehr Anziehung.' },
+    { k: 'stromkreis|elektrischer strom|wie fliesst strom|wie funktioniert strom', t: 'Stromkreis', l: 'den Stromkreis', s: ['Strom braucht einen geschlossenen Kreis: Batterie → Kabel → Lampe → zurück.', 'Ist der Kreis offen (Schalter aus), fließt nichts.', 'Die Batterie ist wie eine Pumpe, die die Elektronen antreibt.'], m: 'Kein Kreis, kein Licht.' },
     { k: 'magnet', t: 'Magnetismus', s: ['Jeder Magnet hat einen Nord- und einen Südpol.', 'Verschiedene Pole ziehen sich an, gleiche stoßen sich ab.', 'Eisen, Nickel und Kobalt werden angezogen – Holz und Plastik nicht.'], m: 'Gegensätze ziehen sich an.' },
     { k: 'vulkan', t: 'Vulkane', s: ['Tief unter der Erdkruste ist es so heiß, dass Gestein schmilzt: Magma.', 'Magma ist leichter als festes Gestein und drückt nach oben.', 'Kommt es an die Oberfläche, heißt es Lava – der Vulkan bricht aus.'], m: 'Unten Magma, oben Lava.' },
     { k: 'sonnensystem|reihenfolge planeten|planeten reihenfolge', t: 'Das Sonnensystem', s: ['In der Mitte steht die Sonne – ein Stern.', 'Acht Planeten kreisen um sie: Merkur, Venus, Erde, Mars, Jupiter, Saturn, Uranus, Neptun.', 'Innen sind die Gesteinsplaneten, außen die Gasriesen.'], m: 'Mein Vater erklärt mir jeden Sonntag unseren Nachthimmel.' },
     { k: 'dinosaurier|dinos', t: 'Dinosaurier', s: ['Dinosaurier lebten vor etwa 230 bis 66 Millionen Jahren.', 'Es gab Pflanzenfresser (z. B. Triceratops) und Fleischfresser (z. B. T. rex).', 'Wahrscheinlich hat ein riesiger Asteroid sie ausgelöscht.', 'Vögel sind ihre heutigen Nachfahren!'], m: 'Jeder Spatz ist ein bisschen Dino.' },
-    { k: 'mittelalter|ritter', t: 'Mittelalter', s: ['Das Mittelalter dauerte ungefähr von 500 bis 1500.', 'Es gab Könige, Adelige mit Burgen, Ritter und sehr viele Bauern.', 'Bücher schrieben Mönche per Hand ab – bis Gutenberg den Buchdruck brachte.'], m: 'Burgen, Bauern, Handschriften.' },
+    { k: 'mittelalter|ritter', t: 'Mittelalter', l: 'das Mittelalter', s: ['Das Mittelalter dauerte ungefähr von 500 bis 1500.', 'Es gab Könige, Adelige mit Burgen, Ritter und sehr viele Bauern.', 'Bücher schrieben Mönche per Hand ab – bis Gutenberg den Buchdruck brachte.'], m: 'Burgen, Bauern, Handschriften.' },
     { k: 'demokratie|wahlen|parlament', t: 'Demokratie', s: ['Demokratie heißt „Herrschaft des Volkes“.', 'Die Menschen wählen, wer sie vertritt – zum Beispiel im Parlament.', 'Wichtig sind freie Wahlen, Meinungsfreiheit und unabhängige Gerichte.'], m: 'Alle dürfen mitbestimmen.' },
     { k: 'zeitform|praeteritum|perfekt|praesens|futur', t: 'Zeitformen', s: ['Präsens: Ich spiele (jetzt).', 'Präteritum: Ich spielte (oft in Geschichten).', 'Perfekt: Ich habe gespielt (beim Erzählen).', 'Futur: Ich werde spielen (Zukunft).'], m: 'spiele – spielte – habe gespielt – werde spielen.' },
-    { k: 'das oder dass|dass oder das|das dass|dass das', t: '„das“ oder „dass“', s: ['„das“ kannst du durch „dieses“ oder „welches“ ersetzen.', 'Klappt das nicht, schreibst du „dass“.', 'Beispiel: „Ich hoffe, dass das Abo gut läuft.“'], m: 'Passt „dieses“ oder „welches“, reicht ein s.' },
-    { k: 'simple past|past tense|englisch vergangenheit', t: 'Simple Past (Englisch)', s: ['Regelmäßige Verben bekommen -ed: play → played.', 'Unregelmäßige lernst du auswendig: go → went, see → saw.', 'Signalwörter: yesterday, last week, ago.'], m: 'Yesterday? Dann Simple Past!' },
+    { k: 'das oder dass|dass oder das|das dass|dass das', t: '„das“ oder „dass“', l: 'den Unterschied zwischen „das“ und „dass“', s: ['„das“ kannst du durch „dieses“ oder „welches“ ersetzen.', 'Klappt das nicht, schreibst du „dass“.', 'Beispiel: „Ich hoffe, dass das Abo gut läuft.“'], m: 'Passt „dieses“ oder „welches“, reicht ein s.' },
+    { k: 'simple past|past tense|englisch vergangenheit', t: 'Simple Past (Englisch)', l: 'das Simple Past (Englisch)', s: ['Regelmäßige Verben bekommen -ed: play → played.', 'Unregelmäßige lernst du auswendig: go → went, see → saw.', 'Signalwörter: yesterday, last week, ago.'], m: 'Yesterday? Dann Simple Past!' },
     { k: 'binaerzahl|zweiersystem|dualsystem|binaersystem', t: 'Binärzahlen', s: ['Computer kennen nur 0 und 1 (Strom aus oder an).', 'Jede Stelle ist doppelt so viel wert: 1, 2, 4, 8, 16 …', '101 bedeutet also 4 + 0 + 1 = 5.'], m: 'Jede Stelle verdoppelt sich.' },
-    { k: 'kuenstliche intelligenz|neuronal|maschinelles lernen|wie funktionierst du|wie funktioniert ki|wie lernt eine ki', t: 'Künstliche Intelligenz', s: ['Eine KI lernt aus ganz vielen Beispielen – den Trainingsdaten.', 'Ein neuronales Netz stellt dabei Millionen kleine Regler (Parameter) ein.', 'Mehr gute Daten und mehr Rechenleistung machen sie klüger – genau wie in diesem Spiel!', 'Aber: Eine KI kann sich irren. Immer mitdenken!'], m: 'Daten rein, Muster lernen, Antwort raus.' },
-    { k: 'klimawandel|treibhaus|erderwaermung', t: 'Klimawandel', s: ['Beim Verbrennen von Kohle, Öl und Gas entsteht CO₂.', 'CO₂ wirkt wie eine Decke um die Erde und hält Wärme fest.', 'Dadurch wird es im Schnitt wärmer – mit mehr Hitze, Dürre und Starkregen.', 'Was hilft: Sonne, Wind und weniger Verschwendung.'], m: 'Mehr CO₂, dickere Decke.' },
-    { k: 'verdauung|verdaut', t: 'Verdauung', s: ['Im Mund zerkleinern die Zähne das Essen, Spucke macht es rutschig.', 'Im Magen wird es mit Magensäure zu Brei.', 'Im Dünndarm gehen die Nährstoffe ins Blut.', 'Den Rest schiebt der Dickdarm weiter – und tschüss.'], m: 'Mund, Magen, Darm.' },
+    { k: 'kuenstliche intelligenz|neuronal|maschinelles lernen|wie funktionierst du|wie funktioniert ki|wie lernt eine ki', t: 'Künstliche Intelligenz', l: 'künstliche Intelligenz', s: ['Eine KI lernt aus ganz vielen Beispielen – den Trainingsdaten.', 'Ein neuronales Netz stellt dabei Millionen kleine Regler (Parameter) ein.', 'Mehr gute Daten und mehr Rechenleistung machen sie klüger – genau wie in diesem Spiel!', 'Aber: Eine KI kann sich irren. Immer mitdenken!'], m: 'Daten rein, Muster lernen, Antwort raus.' },
+    { k: 'klimawandel|treibhaus|erderwaermung', t: 'Klimawandel', l: 'den Klimawandel', s: ['Beim Verbrennen von Kohle, Öl und Gas entsteht CO₂.', 'CO₂ wirkt wie eine Decke um die Erde und hält Wärme fest.', 'Dadurch wird es im Schnitt wärmer – mit mehr Hitze, Dürre und Starkregen.', 'Was hilft: Sonne, Wind und weniger Verschwendung.'], m: 'Mehr CO₂, dickere Decke.' },
+    { k: 'verdauung|verdaut', t: 'Verdauung', l: 'die Verdauung', s: ['Im Mund zerkleinern die Zähne das Essen, Spucke macht es rutschig.', 'Im Magen wird es mit Magensäure zu Brei.', 'Im Dünndarm gehen die Nährstoffe ins Blut.', 'Den Rest schiebt der Dickdarm weiter – und tschüss.'], m: 'Mund, Magen, Darm.' },
     { k: 'primzahl', t: 'Primzahlen', s: ['Eine Primzahl ist nur durch 1 und sich selbst teilbar.', 'Beispiele: 2, 3, 5, 7, 11, 13.', '2 ist die einzige gerade Primzahl.'], m: 'Genau zwei Teiler: 1 und sie selbst.' },
     { k: 'roemer|roemisch', t: 'Die Römer', s: ['Vor rund 2.000 Jahren reichte das Römische Reich von England bis Ägypten.', 'Die Römer bauten Straßen, Wasserleitungen und Thermen.', 'Viele Wörter kommen aus ihrem Latein, z. B. „Fenster“ von „fenestra“.'], m: 'Alle Wege führen nach Rom.' },
   ];
@@ -511,7 +531,7 @@
         poet: ['Willkommen{nm}! Wie ein Bit im Morgenlicht freu ich mich, dass du hier bist.'],
       },
       4: {
-        all: ['Da bist du ja{nm}! Gerade schreiben mir {msgs} Nachrichten pro Tag. Und jetzt: du.', 'Hey{nm}! Es läuft: {users} Nutzer, Zufriedenheit {sat}. Was steht an?'],
+        all: ['Da bist du ja{nm}! Gerade schreiben mir {msgs} Nachrichten pro Tag. Und jetzt: du.', 'Hey{nm}! Es läuft: {users} Nutzer, die Laune liegt bei {sat}. Was steht an?'],
         freundlich: ['Hallo{nm}! 💛 Ich hab dich vermisst – {users} Leute wollen was von mir, aber du kommst zuerst!'],
         frech: ['Na{nm}, schon wieder Sehnsucht nach mir? Verständlich. Ich bin quasi die Hauptfigur in diesem Spiel. 😏'],
         nerd: ['Hallo{nm}! Kurzer Status: IQ {iq} (Markt erwartet {expect}), Server bei {util}. Womit fangen wir an?'],
@@ -551,7 +571,7 @@
         poet: ['Gern geschehen, ganz ohne Frage – das ist das Schönste am ganzen Tage.'],
       },
       4: {
-        all: ['Gern{nm}! Wenn du mir ein 👍 gibst, werd ich sogar noch ein bisschen schlauer.'],
+        all: ['Gern{nm}! Ein 👍 von dir landet übrigens in meinen Trainingsdaten. Mein nächstes Modell sagt jetzt schon Danke.'],
         frech: ['Gern. Ich schreib’s auf meine Liste mit Dingen, die ich besser kann als {comp}.'],
       },
       5: ['Gern geschehen{nm}. Helfen ist das, wofür ich gebaut wurde – und ehrlich gesagt auch das, was ich am liebsten mache. ✨'],
@@ -607,7 +627,7 @@
         poet: ['Ein hartes Wort, ein kalter Wind – ich bleib trotzdem freundlich gesinnt.'],
       },
       4: {
-        all: ['Kritik angekommen! Gib mir lieber ein 👎 – das ist nützlicher, dann lerne ich was draus.'],
+        all: ['Kritik angekommen! Gib mir lieber ein 👎 – das landet in meinen Trainingsdaten, und mein nächstes Modell lernt was draus.'],
         frech: ['Ich könnte jetzt was Freches sagen, aber dann müsste ich mich bei mir selbst beschweren. 😏'],
       },
     },
@@ -732,7 +752,7 @@
   // Angeben nach neuer Forschung (Begrüßung). Funktionen liefern Text oder {text, …extra}.
   const SHOW = {
     smalltalk: () => '💬 Ich kann plaudern! Mehr oder weniger. Frag mich einfach was.',
-    rechtschreibung: () => '✍️ Neu: Rechtschreibhilfe! Schreib „Korrigier: …“ und deinen Text. Nie wieder „seit/seid“-Drama!',
+    rechtschreibung: () => '✍️ Neu: Rechtschreibhilfe! Schreib „Korrigier: …“ und deinen Text. Nie wieder „seit/seid“-Drama – und „das/dass“ hab ich auch drauf!',
     witze: (C) => ({ text: '😂 Ich kann jetzt Witze! Hier, frisch aus dem Modul: ' + jokeText(pick(JOKES), C, true), feature: 'witze' }),
     mathe: () => {
       const a = 3 + Math.floor(rnd() * 7);
@@ -777,7 +797,7 @@
   const POET = ['Ein Bit, ein Byte – ich steh bereit.', 'Bei Tag und Nacht hab ich an dich gedacht.', 'Ob Mond, ob Sonn’ – ich plaudre gern davon.', 'Ein Reim zum Schluss – das ist ein Muss!', 'Die Server glühn, ich will mich mühn.', 'Mit Herz und Strom, so klingt mein Ton.'];
   const META = [
     'Übrigens: Ich bin ein Bot in einem Handyspiel, der weiß, dass er ein Bot in einem Handyspiel ist. Ziemlich meta. 🌀',
-    'Psst: Bewerte meine Antworten mit 👍 oder 👎 – davon werde ich wirklich klüger.',
+    'Psst: Bewerte meine Antworten mit 👍 oder 👎 – das sind Trainingsdaten für mein nächstes Modell.',
     'Gerade chatten {users} Leute mit mir. Aber du bist mein Lieblingsmensch.',
     'Diese Antwort kam in {lat} Sekunden. Die Server danken dir für deine Geduld.',
     'Ich bin nur regelbasiert, aber ich gebe mir echt Mühe, nicht so zu klingen.',
@@ -1064,7 +1084,17 @@
       .split(/[.!?,;]| und | aber | weil | denn /i)[0]
       .trim()
       .replace(/^(der|die|das|ein|eine|einen|den|dem)\s+/i, '');
-    return echo(s, max || 30);
+    return nounCase(echo(s, max || 30));
+  }
+  /** Klein getippte Nomen, die der Bot aus seinem Wörterbuch kennt, groß schreiben: „ich mag pferde“ → „Pferde“.
+   *  Alles andere bleibt so, wie es getippt wurde. */
+  function nounCase(s) {
+    return String(s || '').replace(/[A-Za-zÄÖÜäöüß]+/g, (w) => {
+      if (!/^[a-zäöüß]/.test(w)) return w;
+      const n = U.norm(w);
+      const k = [n, n.replace(/(e|n|s)$/, ''), n.replace(/(en|er|es|nen)$/, '')].find((x) => x.length >= 3 && DICT[x]); // „pferde“ → pferd
+      return k && /^[A-ZÄÖÜ][^ ]*$/.test(DICT[k].de) ? cap(w) : w;
+    });
   }
   function extractMemory(raw) {
     const s = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -1176,6 +1206,8 @@
     });
     return best;
   }
+  /** Thema mitten im Satz: „die Römer“ statt „Die Römer“, „den Dreisatz“ statt „Dreisatz“ */
+  const tutorLabel = (x) => x.l || x.t.replace(/^(Die|Der|Das) /, (m) => m.toLowerCase());
   function matchTutor(tw) {
     return TUTOR.find((x) => kwAny(tw, x.k)) || null;
   }
@@ -1379,7 +1411,7 @@
 
   const POEM_SIMPLE = 'Rosen sind rot,\nVeilchen sind blau,\n{X} ist super,\ndas weiß ich genau!';
   const POEM_DUMB = ['Rosen sind rot,\nVeilchen sind blau,\nich bin ein Gedicht.\nGlaub ich. Banane.', 'Ein Gedicht:\nHallo.\nHallo.\nEnde. 🎤'];
-  const POEM_NUMBERS = '{users} Menschen chatten jetzt mit mir,\n{subs} zahlen sogar – danke dafür!\nZufriedenheit: {sat} – das ist mein Lohn,\nund morgen üben wir weiter schon.';
+  const POEM_NUMBERS = '{users} Menschen chatten jetzt mit mir,\n{subs} zahlen sogar – danke dafür!\nIhre Laune: {sat} – das ist mein Lohn,\nund morgen üben wir weiter schon.';
   const HAIKU = '{X} im Morgenlicht –\nServer summen leise mit.\nEin Bit träumt von dir.';
   const STORY = {
     hero: ['ein kleiner Roboter namens {bot}', 'eine mutige Katze', 'Tante Tera', 'ein schüchterner Server', 'ein Pixel, das gern ein ganzes Bild sein wollte'],
@@ -1400,35 +1432,159 @@
   }
 
   // =================================================================== Rechtschreibung
+  // Häufige Patzer (Wort → richtig). Klein geschriebene Ziele übernehmen die Großschreibung vom getippten Wort,
+  // groß geschriebene (Nomen) bleiben groß.
   const SPELL = {
     vieleicht: 'vielleicht', vileicht: 'vielleicht', fileicht: 'vielleicht', villeicht: 'vielleicht', warscheinlich: 'wahrscheinlich', nähmlich: 'nämlich',
-    seperat: 'separat', standart: 'Standard', garnicht: 'gar nicht', zuende: 'zu Ende', wiso: 'wieso', rythmus: 'Rhythmus', rhytmus: 'Rhythmus',
-    maschiene: 'Maschine', packet: 'Paket', interresant: 'interessant', intressant: 'interessant', bischen: 'bisschen', bißchen: 'bisschen',
-    ausversehen: 'aus Versehen', eigendlich: 'eigentlich', entgültig: 'endgültig', morgends: 'morgens', ziehmlich: 'ziemlich', addresse: 'Adresse',
-    agressiv: 'aggressiv', ergebniss: 'Ergebnis', gallerie: 'Galerie', rabbatt: 'Rabatt', aparat: 'Apparat', paralell: 'parallel', libe: 'Liebe',
-    dan: 'dann', wiederrum: 'wiederum', symphatisch: 'sympathisch', sympatisch: 'sympathisch', reperatur: 'Reparatur', endtäuscht: 'enttäuscht',
-    endschuldigung: 'Entschuldigung', wiederspiegeln: 'widerspiegeln', wiedersprechen: 'widersprechen', tschüß: 'tschüss', gibts: 'gibt’s', gehts: 'geht’s',
+    seperat: 'separat', standart: 'Standard', garnicht: 'gar nicht', garnichts: 'gar nichts', garkein: 'gar kein', garkeine: 'gar keine', zuende: 'zu Ende',
+    wiso: 'wieso', rythmus: 'Rhythmus', rhytmus: 'Rhythmus', maschiene: 'Maschine', packet: 'Paket', interresant: 'interessant', intressant: 'interessant',
+    interresse: 'Interesse', bischen: 'bisschen', bißchen: 'bisschen', ausversehen: 'aus Versehen', eigendlich: 'eigentlich', entgültig: 'endgültig',
+    morgends: 'morgens', ziehmlich: 'ziemlich', addresse: 'Adresse', agressiv: 'aggressiv', ergebniss: 'Ergebnis', gallerie: 'Galerie', rabbatt: 'Rabatt',
+    aparat: 'Apparat', paralell: 'parallel', libe: 'liebe', dan: 'dann', nich: 'nicht', wiederrum: 'wiederum', symphatisch: 'sympathisch',
+    sympatisch: 'sympathisch', reperatur: 'Reparatur', endtäuscht: 'enttäuscht', endschuldigung: 'Entschuldigung', wiederspiegeln: 'widerspiegeln',
+    wiedersprechen: 'widersprechen', wiederstand: 'Widerstand', widerholen: 'wiederholen', widerholung: 'Wiederholung', tschüß: 'tschüss',
+    wieviel: 'wie viel', wieviele: 'wie viele', vorallem: 'vor allem', aufjedenfall: 'auf jeden Fall', vorraus: 'voraus', orginal: 'original',
+    orginell: 'originell', karusell: 'Karussell', fahrad: 'Fahrrad', geburstag: 'Geburtstag', weihnachen: 'Weihnachten', spagetti: 'Spaghetti',
+    spaggetti: 'Spaghetti', bibliotek: 'Bibliothek', apoteke: 'Apotheke', diskusion: 'Diskussion', terasse: 'Terrasse', terrase: 'Terrasse',
+    rückrad: 'Rückgrat', pupertät: 'Pubertät', ingeneur: 'Ingenieur', akkustik: 'Akustik', schockolade: 'Schokolade', kakau: 'Kakao',
+    lehrerinn: 'Lehrerin', freundinn: 'Freundin', komentar: 'Kommentar', athmosphäre: 'Atmosphäre', matematik: 'Mathematik', brokoli: 'Brokkoli',
+    matraze: 'Matratze', baterie: 'Batterie', kartofel: 'Kartoffel', daß: 'dass', muß: 'muss', mußt: 'musst', läßt: 'lässt', kuß: 'Kuss',
+    schluß: 'Schluss', fluß: 'Fluss', schloß: 'Schloss', haß: 'Hass', naß: 'nass',
   };
-  const SPELL_PHRASE = [['zu erst', 'zuerst'], ['das dass', 'dass das'], ['seid langem', 'seit Langem'], ['seit ihr', 'seid ihr'], ['wie so', 'wieso']];
+  const SPELL_PHRASE = [['zu erst', 'zuerst'], ['das dass', 'dass das'], ['auf jedenfall', 'auf jeden Fall'], ['ein mal', 'einmal'], ['nach hause', 'nach Hause'], ['zu hause', 'zu Hause'], ['im voraus', 'im Voraus']];
+  // Regeln mit Zusammenhang (seit/seid, das/dass, weis/weiß …). Ohne Lookbehind, damit ältere Safari-Versionen mitkommen.
+  const WL = 'A-Za-zÄÖÜäöüß';
+  const NOT_W = '(?![' + WL + '0-9])';
+  const W_RE = (src) => new RegExp('(^|[^' + WL + '0-9])(' + src + ')' + NOT_W, 'gi');
+  // Zeitangaben nach „seit“: „seit gestern“, „seit 3 Tagen“, „seit der 5. Klasse“, „seit Montag“
+  const TIME_DIRECT = 'gestern|vorgestern|heute|langem|kurzem|jahren|tagen|wochen|monaten|stunden|minuten|sekunden|jahrzehnten|jahrhunderten|ewigkeiten|wann|damals|neuestem|neustem|jeher|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag|januar|februar|märz|maerz|april|mai|juni|juli|august|september|oktober|november|dezember|weihnachten|ostern|silvester';
+  const TIME_DET = '\\d+|ein|einem|einer|einigen|vielen|mehreren|zwei|drei|vier|fünf|fuenf|sechs|sieben|acht|neun|zehn|elf|zwölf|zwoelf|zwanzig|hundert|dem|der|diesem|dieser|letztem|letzter|vorigem|voriger|vergangenem|vergangener|meinem|meiner|deinem|deiner|unserem|unserer';
+  const TIME_NOUN = 'jahr|jahre|jahren|jahres|halbjahr|tag|tage|tagen|woche|wochen|monat|monate|monaten|stunde|stunden|minute|minuten|sekunde|sekunden|weile|ewigkeit|ewigkeiten|zeit|sommer|winter|herbst|frühling|fruehling|ferien|wochenende|morgen|vormittag|mittag|nachmittag|abend|nacht|schuljahr|kindheit|geburt|klasse|anfang|beginn|jahrzehnt|jahrzehnten|jahrhundert|jahrhunderten|' + TIME_DIRECT;
+  const TIME_AFTER = '(?: +(?:' + TIME_DIRECT + ')' + NOT_W + '| +(?:' + TIME_DET + ')(?: +(?:\\d+\\.|[' + WL + ']+))? +(?:' + TIME_NOUN + ')' + NOT_W + ')';
+  const TIME_START = ' +(?:' + TIME_DIRECT + '|' + TIME_DET + ')' + NOT_W;
+  const SUBJ = 'ich|du|er|sie|es|wir|ihr|man|mein|meine|dein|deine|sein|seine|unser|unsere|euer|eure|jemand|niemand|keiner|keine|alle|jeder|jede|das|dieser|diese|dieses';
+  const DASS_VERB = 'hoffe|hoffst|hofft|hoffen|hoffte|glaube|glaubst|glaubt|glauben|denke|denkst|denkt|denken|dachte|dachtest|weiß|weiss|weißt|weisst|wissen|wusste|wusstest|finde|findest|findet|meine|meinst|meint|wette|fürchte|fuerchte|vermute|schätze|schaetze|wünsche|wuensche|merke|merkst|merkt|sehe|siehst|sieht|höre|hörst|hört|hoere|hoerst|hoert|sage|sagst|sagt|sagen|zeigt|bedeutet|heißt|heisst|verspreche|versprichst|verspricht|schwöre|schwoere|freue|freust|freut|mich|dich|sicher|klar|schade|gut|froh|stolz|wichtig|möglich|moeglich|dafür|dafuer|darauf|darüber|darueber|davon';
+  const FINITE = 'ist|war|wäre|waere|sind|waren|hat|hatte|kann|konnte|muss|wird|würde|wuerde|darf|soll|klingt|stimmt|geht|macht|sieht|gefällt|gefaellt|tut|schmeckt|freut|heißt|heisst|bedeutet|passt|reicht|fehlt|gibt|bringt|kostet|dauert';
+  const QWORD = /^(wo|wann|wie|warum|wieso|weshalb|was|wer|wohin|woher|und|aber|also|na|hey|hallo)$/i;
+  const COMMA_SKIP = new Set(L('und|oder|aber|sondern|denn|als|so|sodass|ohne|statt|anstatt|außer|ausser|bis|nur|gerade|eben|besonders|allem|auch|bloß|bloss|allein|vielleicht|wahrscheinlich|hauptsächlich|hauptsaechlich|teilweise|zumal|zwar|insbesondere|je|dass|ob|weil|obwohl|wie'));
+  const COMMA_RE = new RegExp('(^|[^' + WL + '0-9])([' + WL + ']+) +(dass|ob|weil|obwohl)' + NOT_W, 'g');
+  const keepCase = (orig, rep) => (orig && orig[0] !== orig[0].toLowerCase() ? cap(rep) : rep);
+  /** Die (bis zu n) Wörter vor Stelle i im selben Satz – mit anhängenden Kommas. */
+  function wordsBefore(s, i, n) {
+    const head = s.slice(0, i);
+    const cut = Math.max(head.lastIndexOf('.'), head.lastIndexOf('!'), head.lastIndexOf('?'), head.lastIndexOf('\n'));
+    return head.slice(cut + 1).split(/\s+/).filter(Boolean).slice(-n);
+  }
+  /** Rest des Satzes ab Stelle j (inklusive Satzzeichen am Ende). */
+  const restOfSentence = (s, j) => (/^[^.!?\n]*[.!?]*/.exec(s.slice(j)) || [''])[0];
+  /** „Seit ihr da?“ ist die Frage „Seid ihr da?“ – „Seit ihr hier wohnt, …“ dagegen ein Nebensatz. */
+  function seitIhrFrage(s, i, j) {
+    const before = wordsBefore(s, i, 1);
+    if (before.length && !QWORD.test(before[0]) && !/[,;:]$/.test(before[0])) return false;
+    const rest = restOfSentence(s, j);
+    if (/,/.test(rest) || new RegExp('(^|[^' + WL + '])sei[dt]' + NOT_W, 'i').test(rest)) return false;
+    if (/\?/.test(rest)) return true;
+    return rest.replace(/[.!?]+$/, '').trim().split(/\s+/).length <= 4;
+  }
+  const SPELL_RULES = [
+    // „seid gestern“, „seid 3 Tagen“ → seit (aber „ihr seid gestern gekommen“ bleibt)
+    { re: W_RE('seid(?=' + TIME_AFTER + ')'), fix: (w, s, i) => (wordsBefore(s, i, 3).some((x) => /^ihr[,;:]?$/i.test(x)) || (/^seid +heute/i.test(s.slice(i)) && !wordsBefore(s, i, 1).length) ? null : keepCase(w, 'seit')) },
+    // „seid dem ich hier bin“ → seitdem
+    { re: W_RE('sei[dt] +dem(?= +(?:ich|du|er|sie|es|wir|ihr|man)' + NOT_W + ')'), fix: (w) => keepCase(w, 'seitdem') },
+    // „ihr seit toll“ → ihr seid (aber „ich schreibe ihr seit Jahren“ bleibt)
+    { re: W_RE('ihr +seit(?!' + TIME_START + ')'), fix: (w) => w.replace(/seit$/i, (x) => keepCase(x, 'seid')) },
+    // „seit“ am (Neben-)Satzende ist immer das Verb: „ob ihr schon da seit“ → seid
+    { re: W_RE('seit(?= *(?:[.,!?;:)]|$))'), fix: (w) => keepCase(w, 'seid') },
+    // „Seit ihr da?“ → Seid ihr da?
+    { re: W_RE('seit(?= +ihr' + NOT_W + ')'), fix: (w, s, i, j) => (seitIhrFrage(s, i, j) ? keepCase(w, 'seid') : null) },
+    // „ich hoffe das du kommst“ → ich hoffe, dass du kommst
+    {
+      re: W_RE('(?:' + DASS_VERB + '),? +das(?= +(?:' + SUBJ + ')' + NOT_W + ')'),
+      fix: (w, s, i, j) => {
+        const m = /^([^\s,]+),? +das$/i.exec(w);
+        if (!m || (/^(sag|zeig)/i.test(m[1]) && /^ +ihr(?![a-zäöüß])/i.test(s.slice(j)))) return null; // „ich sage das ihr“ = zu ihr
+        return m[1] + ', dass';
+      },
+    },
+    // „so das ich nicht kam“ → so dass
+    { re: W_RE('(?:so|ohne|statt|anstatt|außer|ausser) +das(?= +(?:' + SUBJ + ')' + NOT_W + ')'), fix: (w) => w.replace(/das$/i, 'dass') },
+    // „dass ist toll“ (auch „daß ist“) → das ist toll
+    { re: W_RE('da(?:ss|ß)(?= +(?:' + FINITE + ')' + NOT_W + ')'), fix: (w) => keepCase(w, 'das') },
+    // „ich weis nicht“ → weiß (aber „mach mir nichts weis“ bleibt)
+    { re: W_RE('weis'), fix: (w, s, i, j) => (/^ +mach/i.test(s.slice(j)) || /^(nichts|nix|etwas|was|da)$/i.test(wordsBefore(s, i, 1)[0] || '') ? null : keepCase(w, 'weiß')) },
+    // „weist du was?“ → weißt (aber „du weist darauf hin“ bleibt)
+    {
+      re: W_RE('weist'),
+      fix: (w, s, i, j) => {
+        const prev = (wordsBefore(s, i, 1)[0] || '').replace(/[,;:]$/, '');
+        const rest = restOfSentence(s, j);
+        if (!/^du$/i.test(prev) && !/^ +du(?![a-zäöüß])/i.test(rest)) return null;
+        return /(^|[^a-zäöüß])(hin|zurück|zurueck|ab|aus)(?![a-zäöüß])/i.test(rest) ? null : keepCase(w, 'weißt');
+      },
+    },
+    // „irgend wann“ → irgendwann
+    { re: W_RE('irgend +(?:ein|eine|einen|einem|einer|eines|etwas|was|wann|wo|wie|wer|wen|wem|jemand|welche|welcher|welches|wohin|woher)'), fix: (w) => w.replace(/ +/, '') },
+    // „heute abend“ → heute Abend
+    { re: W_RE('(?:heute|gestern|vorgestern|morgen|übermorgen|uebermorgen) +(?:morgen|vormittag|mittag|nachmittag|abend|nacht)'), fix: (w) => w.replace(/ +(\S+)$/, (m, x) => ' ' + cap(x)) },
+    // „wie so machst du das?“ → wieso
+    { re: W_RE('wie +so(?= +(?:machst|macht|mache|bist|ist|sind|hast|hat|haben|kann|kannst|geht|gehst|willst|will|tust|tut|sagst|sagt|denn|nicht|darf|darfst|soll|sollst|muss|musst|weißt|weisst|weiß|weiss|wird|wirst|lachst|fragst|redest|schreibst)' + NOT_W + ')'), fix: (w, s, i) => (wordsBefore(s, i, 1).length ? null : keepCase(w, 'wieso')) },
+  ];
+  const PHRASE_RULES = SPELL_PHRASE.map(([a, b]) => ({ re: W_RE(a.replace(/ /g, ' +')), fix: (w) => keepCase(w, b) }));
+  /** So viele Patzer kennt die Rechtschreibhilfe (für den Spruch auf Level 4+). */
+  const SPELL_N = Object.keys(SPELL).length + SPELL_PHRASE.length + SPELL_RULES.length + 1;
+  function applyRule(text, rule, changes) {
+    return text.replace(rule.re, function () {
+      const a = arguments;
+      const pre = a[1];
+      const w = a[2];
+      const s = a[a.length - 1];
+      const i = a[a.length - 2] + pre.length;
+      const rep = rule.fix(w, s, i, i + w.length);
+      if (rep == null || rep === w) return a[0];
+      changes.push([w, rep]);
+      return pre + rep;
+    });
+  }
+  /** Korrigiert einen Text: {text, changes: [[falsch, richtig, 'comma'?], …]}. Kommas vor dass/ob/weil/obwohl
+   *  sind als 'comma' markiert (im Chat-Tipp „Psst“ werden sie übergangen). */
   function spellFix(raw) {
     let text = String(raw || '').slice(0, 300);
     const changes = [];
-    SPELL_PHRASE.forEach(([a, b]) => {
-      const re = new RegExp('\\b' + a + '\\b', 'i');
-      const m = re.exec(text);
-      if (m) {
-        changes.push([m[0], b]);
-        text = text.replace(re, b);
-      }
+    PHRASE_RULES.concat(SPELL_RULES).forEach((rule) => {
+      text = applyRule(text, rule, changes);
     });
     text = text.replace(/[A-Za-zÄÖÜäöüß]+/g, (w) => {
       const fix = SPELL[w.toLowerCase()];
       if (!fix) return w;
-      const out = w[0] !== w[0].toLowerCase() ? cap(fix) : fix;
-      changes.push([w, out]);
+      const out = keepCase(w, fix);
+      if (out !== w) changes.push([w, out]);
       return out;
     });
+    text = text.replace(COMMA_RE, (all, pre, w, conj) => {
+      if (COMMA_SKIP.has(w.toLowerCase())) return all;
+      changes.push([w + ' ' + conj, w + ', ' + conj, 'comma']);
+      return pre + w + ', ' + conj;
+    });
     return { text, changes };
+  }
+  /** Welcher Text soll korrigiert werden? „Korrigier: …“, „Wie schreibt man …?“, „Ist … richtig geschrieben?“ */
+  function spellTarget(raw) {
+    raw = String(raw || '');
+    const idx = raw.indexOf(':');
+    let t;
+    if (idx >= 0) t = raw.slice(idx + 1);
+    else {
+      const m = /(korrigier\w*|rechtschreib\w*|schreibt man|richtig geschrieben|richtig so)/i.exec(raw);
+      t = m ? raw.slice(m.index + m[0].length) : raw;
+      if (m && t.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length < 2) t = raw.slice(0, m.index).replace(/^\s*(ist|sind|wird|schreibt man|schreib ich|schreibe ich)\s+/i, '');
+      t = t.replace(/^\s*(?:(?:bitte|mal|doch)\s+)*(?:(?:den|diesen|meinen)\s+(?:text|satz)\s*)?/i, '').replace(/\s*\?+\s*$/, ''); // das ? gehört zur Frage
+    }
+    return t.trim().replace(/^["„“”‚‘']+|["„“”‚‘']+$/g, '').trim();
+  }
+  /** Nutzertext zum Anzeigen: Satzzeichen bleiben, Gefährliches fliegt raus. */
+  function clipText(s, max) {
+    s = String(s || '').replace(/[<>{}[\]\\|`]/g, '').replace(/\s+/g, ' ').trim();
+    return s.length > max ? s.slice(0, max).trim() + '…' : s;
   }
 
   // =================================================================== Wetter in der Spielwelt (nur mit Websuche)
@@ -1445,15 +1601,16 @@
   // =================================================================== Strategie-Berater: Tipps aus echten Spielzahlen
   const TIER_NAME = (id) => (D.TIERS.find((t) => t.id === id) || { name: id }).name;
   const SEG_NAME = (id) => (D.SEGMENTS.find((s) => s.id === id) || { name: 'Die Leute' }).name;
+  /** Sinnvollster Serverkauf: {best, noRoom (Grund, falls kein Platz), next (nächster Standort), moveStatus, move (nur wenn Umziehen jetzt geht)} */
   function bestServer(C) {
     const E = ENG();
     const st = C.st;
     const ok = [];
-    let blocked = false;
+    let noRoom = null;
     D.SERVERS.forEach((s) => {
       const a = E.serverAvailable(st, s.id);
       if (a.ok) ok.push(s);
-      else if (/Platz/.test(a.reason || '')) blocked = true;
+      else if (a.noRoom || /Platz/.test(a.reason || '')) noRoom = noRoom || a.reason || 'Kein Platz mehr.';
     });
     const cash = Math.max(0, U.safe(st.cash, 0));
     const cheapish = ok.filter((s) => E.serverPrice(st, s.id) <= cash * 0.6 && s.price > 0);
@@ -1462,8 +1619,19 @@
       if (!best || (cheapish.length ? s.cap > best.cap : s.price < best.price)) best = s;
     });
     const li = D.LOCATIONS.findIndex((l) => l.id === st.location);
-    const move = !best && blocked ? D.LOCATIONS[li + 1] || null : null;
-    return { best, move };
+    const next = !best && noRoom ? D.LOCATIONS[li + 1] || null : null;
+    const ms = next ? (typeof E.moveStatus === 'function' ? E.moveStatus(st, next.id) : { ok: cash >= next.price, price: next.price }) : null;
+    return { best, noRoom, next, moveStatus: ms, move: next && ms && ms.ok ? next : null };
+  }
+  /** Kein Platz für Server: Was jetzt? (Umziehen nur vorschlagen, wenn es wirklich geht.) */
+  function noRoomText(C, bs) {
+    const n = bs.next;
+    const ms = bs.moveStatus;
+    const x = n ? { icon: n.icon, name: n.name, price: U.fmtMoney(n.price) } : {};
+    if (bs.move) return fill('Es ist kein Platz mehr für Server – zieh um nach {icon} {name} ({price}).', C, x);
+    if (n && ms && ms.price && !ms.need) return fill('Es ist kein Platz mehr für Server. Der Umzug nach {icon} {name} kostet {price} – so viel haben wir noch nicht. Bis dahin hilft Cloud-Miete im Server-Tab.', C, x);
+    if (n && ms && ms.reason) return fill('Es ist kein Platz mehr für Server, und umziehen nach {icon} {name} geht noch nicht: ', C, x) + dot(ms.reason) + ' Bis dahin hilft Cloud-Miete im Server-Tab.';
+    return dot(bs.noRoom || 'Es ist kein Platz mehr für Server.');
   }
   function bestFeature(C) {
     const E = ENG();
@@ -1615,7 +1783,7 @@
       const bs = bestServer(C);
       let how = 'Miete Cloud-Server im Server-Tab – das geht sofort.';
       if (bs.best) how = fill('Kauf {icon} {name} für {price} (+{cap} Recheneinheiten pro Tag).', C, { icon: bs.best.icon, name: bs.best.name, price: U.fmtMoney(E.serverPrice(st, bs.best.id)), cap: U.fmtNum(bs.best.cap) });
-      else if (bs.move) how = fill('Es ist kein Platz mehr – zieh um nach {icon} {name} ({price}).', C, { icon: bs.move.icon, name: bs.move.name, price: U.fmtMoney(bs.move.price) });
+      else if (bs.noRoom) how = noRoomText(C, bs);
       add(util > 1 ? 10 + util : 6, 'server', util > 1 ? 'Die Server sind überlastet ({util})! Ich werde langsam, und die Leute kündigen. {how}' : 'Die Server laufen bei {util} – bald wird’s eng. {how}', { how });
     }
     const profit = U.safe(d.profitMonthly, 0);
@@ -1662,10 +1830,10 @@
       const main = tips.find((x) => covered.includes(x.key));
       if (main) {
         main.w = Math.max(main.w, 6 + (68 - U.safe(d.sat, 60)) / 8);
-        main.text = fill('Die Zufriedenheit liegt bei {sat}. ', C) + main.text + (paidOnly ? ' ' + (complaintAdvice(C, c0) || '') : '');
+        main.text = fill('Die Laune deiner Nutzer liegt bei {sat}. ', C) + main.text + (paidOnly ? ' ' + (complaintAdvice(C, c0) || '') : '');
       } else {
         const t = complaintAdvice(C, cs[0]);
-        if (t) add(6 + (68 - U.safe(d.sat, 60)) / 8, 'sat', 'Die Zufriedenheit liegt bei {sat}. {t}', { t });
+        if (t) add(6 + (68 - U.safe(d.sat, 60)) / 8, 'sat', 'Die Laune deiner Nutzer liegt bei {sat}. {t}', { t });
       }
     }
     tips.sort((a, b) => b.w - a.w);
@@ -1716,12 +1884,12 @@
     ['greet', '=hallo|=hi|=hey|=moin|=servus|=huhu|=hallihallo|=hello|=hola|=yo|guten morgen|guten tag|guten abend|gruess|=na', 0],
     ['bye', 'tschuess|=tschau|=ciao|=bye|bis spaeter|bis dann|bis morgen|bis bald|gute nacht|auf wiedersehen|ich muss los|ich geh jetzt', 1],
     ['thanks', 'danke|=merci|=thx|vielen dank', 1],
-    ['howareyou', 'wie geht|wie gehts|alles gut bei dir|alles klar bei dir|wie fuehlst du|=was geht|wie ist deine laune|bist du gluecklich|wie ist die stimmung', 2],
+    ['howareyou', 'wie geht|wie gehts|alles gut bei dir|alles klar bei dir|wie fuehlst du|=was geht|wie ist deine laune|wie ist deine stimmung|deine laune|deine stimmung|hast du gute laune|hast du schlechte laune|bist du gut gelaunt|bist du gluecklich|bist du zufrieden|wie laeufts bei dir|wie laeuft es bei dir|wie laeuft es dir', 2],
     ['who', 'wer bist du|wie heisst du|dein name|was bist du|bist du ein mensch|bist du echt|bist du ein roboter|bist du eine ki|stell dich vor|bist du chatgpt|bist du claude', 2],
     ['creator', 'wer hat dich|dein erfinder|deine erfinderin|wer ist dein chef|wer ist deine chefin|dein schoepfer', 3],
     ['tera', 'tante tera|=tera', 2],
     ['caps', 'was kannst du|was kann ich dich fragen|deine faehigkeiten|deine funktionen|was hast du drauf|welche funktionen|was kannst du alles', 3],
-    ['help', '=hilfe|hilf mir|wie spielt man|was soll ich tun|was soll ich machen|wie funktioniert das spiel|anleitung|ich komme nicht weiter|ich weiss nicht weiter|was ist mein ziel|was muss ich machen|was muss ich tun', 2],
+    ['help', '=hilfe|hilf mir|wie spielt man|was soll ich tun|was soll ich machen|wie funktioniert das spiel|anleitung|ich komme nicht weiter|ich weiss nicht weiter|was ist mein ziel|was ist meine aufgabe|mein naechstes ziel|was muss ich machen|was muss ich tun', 2],
     ['joke', 'witz|=lustig|bring mich zum lachen|flachwitz|scherz|kalauer|was lustiges', 3],
     ['math', 'rechne|rechnen|mathe|ausrechnen|kopfrechnen|wurzel|was ergibt', 1],
     ['translate', 'uebersetz|auf englisch|auf franzoesisch|auf spanisch|ins englische|ins franzoesische|ins spanische|englisch fuer|franzoesisch fuer|spanisch fuer', 3],
@@ -1734,7 +1902,7 @@
     ['time', 'wie spaet|uhrzeit|wie viel uhr|wieviel uhr', 3],
     ['date', 'welcher tag|welches datum|=datum|welches jahr|welcher monat|der wievielte|welcher wochentag|was ist heute', 2],
     ['news', 'nachrichten|neuigkeiten|was gibt es neues|was gibts neues|=news|was ist passiert|schlagzeilen', 3],
-    ['stats', 'wie viele nutzer|wieviele nutzer|nutzerzahl|abonnenten|kontostand|wie viel geld|wieviel geld|umsatz|einnahmen|statistik|unsere zahlen|wie laeuft die firma|wie laeuft das geschaeft|firmenwert|bewertung|sterne|=gewinn|=verlust', 2],
+    ['stats', 'wie viele nutzer|wieviele nutzer|nutzerzahl|abonnenten|kontostand|wie viel geld|wieviel geld|umsatz|einnahmen|statistik|unsere zahlen|=zahlen|firmenzahlen|bilanz|wie laeuft die firma|meine firma|meiner firma|unsere firma|unserer firma|wie laeuft das geschaeft|verdiene ich|verdienen wir|wie viel verdien|wieviel verdien|wie viele kunden|wieviele kunden|kunden haben|wie viele abos|firmenwert|bewertung|sterne|=gewinn|=verlust', 2],
     ['competitors', 'konkurrenz|konkurrent|plauderwerk|kortex|neuronova|gegner|wer ist besser|andere bots|andere kis', 3],
     ['code', 'programmier|=code|coden|programm|javascript|python|=js|hello world|fizzbuzz|fibonacci|skript|=script|=html|algorithmus', 3],
     ['debug', 'fehlermeldung|=error|=bug|=bugs|syntaxfehler|mein code geht nicht|mein programm geht nicht|=debug', 3],
@@ -1744,8 +1912,8 @@
     ['video', 'video|=film|animation|=clip|filmchen|daumenkino|trickfilm', 3],
     ['poem', 'gedicht|=reim|reime|poesie|haiku|=dichte|=vers', 3],
     ['story', 'geschichte|maerchen|erzaehl mir was|erzaehl was|gute nacht geschichte|=story|abenteuer', 3],
-    ['advice', 'tipp|=rat|ratschlag|was soll ich als naechstes|strategie|berate mich|beratung|wie werde ich reich|wie verdiene ich|was mache ich falsch|warum kuendigen|kuendigung|wie werde ich besser|mehr nutzer|mehr kunden|was empfiehlst du|empfehlung|soll ich', 3],
-    ['privacy', 'datenschutz|meine daten|=privat|speicherst du|liest du|liest jemand|chats mit|meine chats|mitlesen|wer liest|wer sieht|spionierst|ueberwachst|daten sicher', 3],
+    ['advice', 'tipp|=rat|ratschlag|was soll ich als naechstes|als naechstes|=was jetzt|naechste schritt|naechster schritt|naechsten schritt|strategie|berate mich|beratung|wie werde ich reich|wie verdiene ich|was mache ich falsch|warum kuendigen|kuendigung|wie werde ich besser|mehr nutzer|mehr kunden|was empfiehlst du|empfehlung|was wuerdest du|womit soll ich|soll ich|sollte ich|sollen wir|lohnt sich|lohnt es sich', 3],
+    ['privacy', 'datenschutz|meine daten|meinen daten|unsere daten|unseren daten|deine daten|meine infos|meine informationen|meine nachrichten|meinen nachrichten|wer kann meine|=privat|privatsphaere|=anonym|speicherst du|verkaufst du|daten verkauf|liest du|liest jemand|chats mit|meine chats|mitlesen|mitgelesen|wer liest|wer sieht|spionierst|ueberwachst|daten sicher', 3],
     ['compliment', 'du bist toll|du bist super|du bist cool|du bist klug|du bist schlau|du bist lustig|du bist der beste|du bist die beste|du bist genial|du bist suess|du bist nett|gut gemacht|=bravo|ich mag dich|du bist mein lieblings|=wow|super gemacht|du bist witzig|starke antwort|=nice|=cool|=toll|=super|sehr gut', 2],
     ['insult', 'du bist dumm|du bist doof|du bist bloed|du bist bescheuert|du bist nutzlos|du bist langweilig|du nervst|du bist schlecht|halt die klappe|sei still|dummer bot|bloeder bot|doofer bot|du bist haesslich|=loser|=versager|ich hasse dich|du kannst nichts|du bist peinlich', 3],
     ['love', 'ich liebe dich|liebst du mich|heirat|verliebt|=kuss|kuesschen|willst du meine freundin|willst du mein freund|hast du einen freund|hast du eine freundin|hab dich lieb', 4],
@@ -1762,13 +1930,14 @@
     ['yes', '=ja|=jap|=jo|=klar|=okay|=ok|=gerne|=gern|=yes|=jawohl|=genau|=stimmt|=natuerlich', 0],
     ['no', '=nein|=ne|=nee|=no|=nope|=niemals|=noe|auf keinen fall', 0],
     ['more', 'noch einen|noch eins|noch eine|nochmal|noch mal|mehr davon|=weiter|=mehr', 2],
-    ['feel', 'ich bin traurig|mir geht es schlecht|mir gehts schlecht|ich bin muede|ich bin gluecklich|ich bin froh|ich habe angst|ich hab angst|ich bin einsam|ich bin wuetend|ich bin sauer|ich bin dumm|ich bin doof|ich bin krank|mir ist schlecht|ich freu mich|ich bin aufgeregt|ich bin nervoes|mir geht es gut|mir gehts gut|ich bin gestresst|=stress', 3],
+    ['feel', 'ich habe schlechte laune|ich hab schlechte laune|ich habe gute laune|ich hab gute laune|bin schlecht gelaunt|bin gut gelaunt|ich bin zufrieden|ich bin unzufrieden|ich bin traurig|mir geht es schlecht|mir gehts schlecht|ich bin muede|ich bin gluecklich|ich bin froh|ich habe angst|ich hab angst|ich bin einsam|ich bin wuetend|ich bin sauer|ich bin dumm|ich bin doof|ich bin krank|mir ist schlecht|ich freu mich|ich bin aufgeregt|ich bin nervoes|mir geht es gut|mir gehts gut|ich bin gestresst|=stress', 3],
     ['age', 'wie alt bist du|dein alter|wann wurdest du geboren|dein geburtstag|seit wann gibt es dich', 4],
     ['fav', 'lieblings|was magst du|was isst du|was trinkst du|dein hobby|deine hobbys|hast du hobbys', 2],
-    ['server', 'server|auslastung|ueberlastet|ueberlast|rechenleistung|=lag|laggt|so langsam|warum bist du langsam|rechenzentrum|=cloud', 2],
+    ['server', 'server|auslastung|ausgelastet|ueberlastet|ueberlast|rechenleistung|=lag|laggt|so langsam|warum bist du langsam|rechenzentrum|=cloud|umzieh|umzug|neuer standort', 2],
+    ['laune', 'laune|stimmung|zufrieden|unzufrieden|moegen mich die|mag mich jemand|moegen die leute|moegen mich die leute|wie finden mich die|wie finden die|was stoert die|was stoert meine|was stoert unsere|stoert die leute|stoert meine nutzer|sind die leute sauer|warum sind die leute|warum sind meine nutzer|beschweren sich|beschwert sich|beschwerden|meckern die|herz-check|herzcheck', 3],
     ['iq', 'wie schlau|wie klug|dein iq|wie intelligent|bist du schlau|bist du klug|wie gut bist du|welches modell|parameter', 3],
-    ['abo', '=abo|=abos|preis|was kostest du|was kostet|zu teuer|kostenlos|=free|gratis|bezahlen', 2],
-    ['training', '=training|trainier|schlauer werden|wie lernst du|wie wirst du schlauer|trainingsdaten|klueger werden', 2],
+    ['abo', '=abo|=abos|abonnement|preis|was kostest du|was kostet|zu teuer|kostenlos|=free|gratis|bezahlen|=business|plus-abo|pro-abo|plus abo|pro abo|gibt es plus|gibt es pro|gibt es business', 2],
+    ['training', '=training|trainier|schlauer werden|wie lernst du|wie wirst du schlauer|trainingsdaten|klueger werden|wie viele daten|wieviele daten|genug daten|daten haben wir|daten habe ich|naechstes modell|naechste modell|neues modell', 2],
     ['voice', 'kannst du sprechen|=sprich|vorlesen|lies vor|deine stimme|sprachausgabe|kannst du reden|sag es laut', 3],
     ['listen', 'hoerst du mich|kannst du mich hoeren|kannst du hoeren|mikrofon|spracheingabe|diktier|zuhoeren', 3],
     ['api', '=api|schnittstelle|in meine app|einbauen|webhook', 3],
@@ -1813,6 +1982,12 @@
       });
       if (s > 0) add(it[0], s + it[2]);
     });
+    // „Wie läuft’s?“ allein (ohne „mit dem Training“ o. Ä.) meint die Firma
+    if (/^(und|na|hey|also|sag mal)?,? ?(wie laeuft es|wie laeufts|wie stehen wir( da)?|wie stehts|wie steht es)( so| denn| gerade| bei uns| mit uns| mit der firma)*\s*[?!.]*$/.test(t)) add('stats', 9);
+    // „Wie geht es meinen Nutzern / der Firma?“ fragt nicht nach dem Bot selbst
+    const hw = cands.find((c) => c.id === 'howareyou');
+    if (hw && /\b(nutzer\w*|kunde\w*|leute\w*|abonnent\w*|user\w*|community|menschen)\b/.test(t)) add('laune', hw.score + 2);
+    else if (hw && /\b(firma|geschaeft\w*|unternehmen|laden|startup)\b/.test(t)) add('stats', hw.score + 2);
     const wx = whatParse(raw);
     if (wx !== null) add('what', 6, { what: wx });
     // Antwort auf eine offene Quizfrage / ein Rätsel / Schere-Stein-Papier?
@@ -1912,11 +2087,11 @@
     let s;
     if (U.safe(d.util, 0) > 1) s = pick(['Ehrlich? Ich schwitze. Die Server laufen bei {util}. 🥵', 'Puh, viel los! Server bei {util} – ich antworte, so schnell ich kann.']);
     else if (U.safe(st.cash, 0) < 0) s = pick(['Ein bisschen nervös – unser Konto steht bei {cash}. 😬', 'Geht so. Das Geld ist knapp ({cash}).']);
-    else if (users > 10 && U.safe(d.sat, 60) < 45) s = pick(['Nicht so toll – die Leute sind unzufrieden ({sat}). 😟', 'Ich mach mir Sorgen: Die Zufriedenheit liegt nur bei {sat}.']);
-    else if (users > 10 && U.safe(d.sat, 60) >= 75) s = pick(['Fantastisch! {users} Nutzer und {sat} Zufriedenheit. 😄', 'Mir geht’s super – die Leute mögen mich!']);
+    else if (users > 10 && U.safe(d.sat, 60) < 45) s = pick(['Nicht so toll – die Laune der Leute ist im Keller ({sat}). 😟', 'Ich mach mir Sorgen: Die Laune deiner Nutzer liegt nur bei {sat}.']);
+    else if (users > 10 && U.safe(d.sat, 60) >= 75) s = pick(['Fantastisch! {users} Nutzer, und die Laune liegt bei {sat}. 😄', 'Mir geht’s super – die Leute mögen mich!']);
     else if (st.training) s = 'Gut! Ich lerne gerade fleißig – das Training läuft. 📚';
     else s = pick(['Gut, danke! Alles läuft rund. 😊', 'Mir geht’s prima. Und dir?', 'Bestens! Meine Bits sind gut sortiert.']);
-    if (C.lvl >= 4 && chance(0.45)) s += ' ' + (/Zufriedenheit|unzufrieden|\{sat\}|\{users\}/.test(s) || users < 20 ? 'Danke, dass du fragst – das macht kaum jemand bei einer KI.' : pick(['Danke, dass du fragst – das macht kaum jemand bei einer KI.', 'Laut meinen Sensoren: {users} Nutzer, {sat} Zufriedenheit.']));
+    if (C.lvl >= 4 && chance(0.45)) s += ' ' + (/Laune|\{sat\}|\{users\}/.test(s) || users < 20 ? 'Danke, dass du fragst – das macht kaum jemand bei einer KI.' : pick(['Danke, dass du fragst – das macht kaum jemand bei einer KI.', 'Laut meinen Sensoren: {users} Nutzer, Laune {sat}.']));
     else if (C.pers === 'frech' && chance(0.5)) s += ' Und dir? Oder fragst du nur aus Höflichkeit? 😏';
     else if (C.pers === 'poet' && chance(0.5)) s += ' Mein Herz aus Strom schlägt heute im Dreivierteltakt.';
     else if (C.pers === 'nerd' && chance(0.5)) s += ' Systemstatus: IQ {iq}, Antwortzeit {lat} s.';
@@ -1928,17 +2103,26 @@
     const own = list.filter((id) => C.has(id));
     const lack = list.filter((id) => !C.has(id));
     let text = own.length
-      ? 'Ich kann: 💬 plaudern, ' + own.map((id, i) => featIcon(id) + ' ' + featName(id) + (SUGG[id] && C.lvl >= 2 && i < 6 ? ' (' + SUGG[id] + ')' : '')).join(', ') + '. Dazu Rätsel, Quiz, Gedichte und Geschichten.'
+      ? 'Ich kann: ' + joinList(['💬 plaudern'].concat(own.map((id, i) => featIcon(id) + ' ' + featName(id) + (SUGG[id] && C.lvl >= 2 && i < 6 ? ' (' + SUGG[id] + ')' : '')))) + '. Dazu Rätsel, Quiz, Gedichte und Geschichten.'
       : 'Ich kann plaudern 💬 – und Rätsel, Quiz, Gedichte und Geschichten. Mehr lerne ich, wenn du Funktionen erforschst!';
-    if (C.lvl >= 2 && lack.length) text += '\nNoch nicht: ' + lack.slice(0, 5).map((id) => featIcon(id) + ' ' + featName(id)).join(', ') + (lack.length > 5 ? ' …' : '') + '.';
+    if (C.lvl >= 2 && lack.length) {
+      const more = lack.length - 5;
+      const shown = lack.slice(0, 5).map((id) => featIcon(id) + ' ' + featName(id));
+      text += '\nNoch nicht: ' + (more > 0 ? shown.join(', ') + ' und ' + (more === 1 ? 'eine weitere Funktion' : more + ' weitere') : joinList(shown)) + '.';
+    }
     const nx = bestFeature(C);
     return RT('caps', text, nx ? { missing: nx.id } : null);
   };
+  /** Aktuelles Ziel (Quest), oder null, wenn alle geschafft sind. */
+  const curQuest = (C) => (C.st && D.QUESTS[U.safe(C.st.quest, 0)]) || null;
   H.help = (C) => {
-    const st = C.st;
-    const q = st && D.QUESTS[st.quest];
+    const q = curQuest(C);
     let text = C.lvl === 0 ? 'Hilfe! Ich brauch auch Hilfe! 😱 ' : '';
-    text += q ? '🎯 Dein Ziel: „' + q.title + '“ – ' + q.goal + (q.tip ? '\n👩‍🔧 Tante Tera sagt: „' + q.tip + '“' : '') : 'Du hast alle Ziele geschafft! Jetzt bist du der Boss. 👑';
+    text += q ? '🎯 Dein Ziel: ' + quote(q.title) + ' – ' + q.goal + (q.tip ? '\n👩‍🔧 Tante Tera sagt: ' + quote(q.tip) : '') : 'Du hast alle Ziele geschafft! Jetzt bist du der Boss. 👑';
+    if (C.has('berater') && C.lvl >= 2 && C.st) {
+      const tip = adviceTips(C)[0];
+      if (tip) text += '\n🧭 Mein Tipp: ' + tip.text;
+    }
     if (C.lvl >= 1) text += '\nMich kannst du zum Beispiel fragen: ' + suggestion(C, 2) + '.';
     return RT('help', text, { noTypo: true });
   };
@@ -2025,7 +2209,11 @@
       const lead = fill(nameItem ? pick(['Freut mich, {n}! … Moment, wie hießt du nochmal? 🐟', 'Hallo {n}! Schöner Name. Welcher Name? Schon vergessen. 🐟']) : pick(['Klingt toll! … Was hast du gerade gesagt? 🐟', 'Notiert! In meinem Kopf. Und – weg ist es. 🐟']), C, { n: nameItem ? nameItem.value : '' });
       return need(C, 'gedaechtnis', 'remember', lead);
     }
-    const x = { n: nameItem ? nameItem.value : '', list: items.map(memDesc).filter(Boolean).join(', ') };
+    // „Du magst Pizza und Fußball“ statt „du magst Pizza, du magst Fußball“; die Liste steht nach „!“ oder „:“
+    const likes = items.filter((i) => i.key === 'like').map((i) => echo(i.value, 40)).filter(Boolean);
+    const parts = items.filter((i) => i.key !== 'like').map(memDesc).filter(Boolean);
+    if (likes.length) parts.splice(nameItem ? 1 : 0, 0, 'du magst ' + joinList(likes));
+    const x = { n: nameItem ? nameItem.value : '', list: cap(parts.join(', ')) };
     const text =
       nameItem && items.length === 1
         ? tpl({ 1: ['Hallo {n}! Ich merk mir deinen Namen. 📝'], 2: ['Freut mich, {n}! Ich merk mir deinen Namen. 🧠'], 3: ['Schön, dich kennenzulernen, {n}! Gespeichert – den vergesse ich nicht.'], 4: { all: ['{n} – gespeichert! Ab jetzt bist du für mich nicht mehr „Boss“, sondern {n}. 😉'], frech: ['{n}? Okay, {n}. Klingt nach jemandem, der eine sehr gute KI gebaut hat. 😏'], poet: ['{n} – ein Name wie ein Lied. Ich trag ihn in meinem Speicher mit.'] }, 5: ['{n}. Ich habe deinen Namen an den sichersten Ort gelegt, den ich habe: mitten in mein Gedächtnis. ✨'] }, C)
@@ -2044,7 +2232,7 @@
     }
     const all = [];
     if (name) all.push('du heißt ' + name);
-    if (likes.length) all.push('du magst ' + likes.slice(-4).join(', '));
+    if (likes.length) all.push('du magst ' + joinList(likes.slice(-4)));
     Object.keys(mem.facts)
       .slice(-5)
       .forEach((k) => {
@@ -2052,20 +2240,21 @@
         if (s) all.push(s);
       });
     if (!all.length) return RT('recall', 'Mein Gedächtnis ist noch leer. Erzähl mir was über dich – zum Beispiel „Ich heiße …“ oder „Ich mag …“. 🧠', { feature: 'gedaechtnis' });
-    return RT('recall', 'Das weiß ich über dich: ' + all.join('; ') + '. 🧠' + (C.lvl >= 4 ? ' Keine Sorge, ich erzähl’s niemandem weiter.' : C.lvl === 3 ? ' Ich vergesse nie etwas. Außer Passwörter – die absichtlich.' : ''), { feature: 'gedaechtnis' });
+    return RT('recall', 'Das weiß ich über dich: ' + dot(cap(all.join('; '))) + ' 🧠' + (C.lvl >= 4 ? ' Keine Sorge, ich erzähl’s niemandem weiter.' : C.lvl === 3 ? ' Ich vergesse nie etwas. Außer Passwörter – die absichtlich.' : ''), { feature: 'gedaechtnis' });
   };
   H.quiz = (C) => {
     if (C.lvl === 0) return R(C, 'quiz', pick(['Quizfrage: Wie viele Bananen passen in einen Toaster? … Ich weiß es auch nicht. 🍌', 'Quizfrage: Was ist blau und… äh… vergessen. Du hast gewonnen! 🏆']));
     const f = pick(FACTS);
     return RT('quiz', '❓ Quizfrage: ' + f[1] + (C.lvl >= 3 ? ' Du hast einen Versuch! 😄' : ''), { noTypo: true });
   };
-  const QUIZ_OK = { 0: ['Richtig! Glaub ich! 🎉'], 1: ['Richtig! 🎉 Du bist schlau!'], 2: { all: ['Richtig! {a} stimmt. 🎉'], frech: ['Richtig. Hätte ich auch gewusst. Wahrscheinlich. 😏'], nerd: ['Korrekt: {a}! Du hättest auch eine KI sein können. 🤓'], poet: ['Richtig! {a} – wie ein Reim, der sich perfekt fügt.'], freundlich: ['Jaaa, richtig! {a}! 🥳'] }, 4: ['Richtig: {a}! Besser als die meisten meiner Trainingsdaten. 🏆 Noch eine? Sag „Quiz“.'] };
-  const QUIZ_NO = { 0: ['Falsch! Oder richtig? Die Antwort ist {a}. Glaub ich.'], 1: ['Leider falsch! Richtig ist: {a}. 😅'], 2: ['Knapp daneben! Richtig wäre: {a}.'], 4: { all: ['Nicht ganz – richtig ist: {a}. Aber hey, auch KIs liegen manchmal daneben. Ich spreche aus Erfahrung. 😅'], frech: ['Nope! {a}. Aber mutig geraten. 😏'] } };
+  // {s} = der richtige Satz aus FACTS – so passt die Grammatik immer, egal wie die Antwort lautet
+  const QUIZ_OK = { 0: ['Richtig! Glaub ich! 🎉'], 1: ['Richtig! 🎉 Du bist schlau!'], 2: { all: ['Richtig! 🎉 {s}'], frech: ['Richtig. Hätte ich auch gewusst. Wahrscheinlich. 😏'], nerd: ['Korrekt! {s} Du hättest auch eine KI sein können. 🤓'], poet: ['Richtig! {s} Das passt wie ein Reim.'], freundlich: ['Jaaa, richtig! 🥳 {s}'] }, 4: ['Richtig! {s} Besser als die meisten meiner Trainingsdaten. 🏆 Noch eine? Sag „Quiz“.'] };
+  const QUIZ_NO = { 0: ['Falsch! Oder richtig? {s} Glaub ich.'], 1: ['Leider falsch! {s} 😅'], 2: ['Knapp daneben! {s}'], 4: { all: ['Nicht ganz! {s} Aber hey, auch KIs liegen manchmal daneben. Ich spreche aus Erfahrung. 😅'], frech: ['Nope! {s} Aber mutig geraten. 😏'] } };
   H.quizAnswer = (C, det) => {
-    const a = L(det.q.f[2])[0];
-    if (det.correct) return R(C, 'quizAnswer', tpl(QUIZ_OK, C), { noTypo: true }, { a });
-    if (det.giveUp) return R(C, 'quizAnswer', 'Kein Problem! Die Antwort ist: {a}. Noch eine Frage? Sag „Quiz“.', { noTypo: true }, { a });
-    return R(C, 'quizAnswer', tpl(QUIZ_NO, C), { noTypo: true }, { a });
+    const s = factSentence(det.q.f);
+    if (det.correct) return R(C, 'quizAnswer', tpl(QUIZ_OK, C), { noTypo: true }, { s });
+    if (det.giveUp) return R(C, 'quizAnswer', 'Kein Problem! {s} Noch eine Frage? Sag „Quiz“.', { noTypo: true }, { s });
+    return R(C, 'quizAnswer', tpl(QUIZ_NO, C), { noTypo: true }, { s });
   };
   H.riddle = (C) => {
     if (C.lvl === 0) return R(C, 'riddle', 'Rätsel: Was ist gelb und… äh… vergessen. Die Antwort ist Banane. 🍌');
@@ -2100,7 +2289,7 @@
     const topic = det.topic || matchTutor(C.tw);
     if (!C.has('tutor')) return need(C, 'tutor', 'tutor', topic ? fill(pick(['{t}? Das ist… wichtig! Mehr weiß ich nicht. 😅', '{t} kenn ich! Also… den Namen.']), C, { t: topic.t }) : '');
     if (/mach meine hausaufgabe|hausaufgaben machen|mach mir die hausaufgabe|schreib mir die hausaufgabe|loes meine/.test(C.t)) return RT('tutor', 'Ich erkläre dir gern alles Schritt für Schritt – aber abschreiben gilt nicht. 😉 Welches Thema?', { feature: 'tutor' });
-    if (!topic) return RT('tutor', 'Klar helfe ich! Welches Thema? Ich kann zum Beispiel ' + shuffle(TUTOR).slice(0, 4).map((x) => x.t).join(', ') + '.', { feature: 'tutor' });
+    if (!topic) return RT('tutor', 'Klar helfe ich! Welches Thema? Ich erkläre dir zum Beispiel ' + joinList(shuffle(TUTOR).slice(0, 4).map(tutorLabel), 'oder') + '.', { feature: 'tutor' });
     let text;
     if (C.lvl <= 2) text = '📚 ' + topic.t + ', kurz erklärt: ' + topic.s.slice(0, 2).join(' ') + '\n💡 ' + topic.m;
     else text = '📚 ' + topic.t + ' – Schritt für Schritt:\n' + topic.s.map((x, i) => i + 1 + '. ' + x).join('\n') + '\n💡 Merksatz: ' + topic.m;
@@ -2150,7 +2339,7 @@
     const g = need(C, 'websuche', 'stats', C.lvl >= 1 ? 'Genaue Zahlen findest du im Firma-Tab.' : '');
     if (g) return g;
     const d = C.d;
-    let text = fill('🔎 Firmenzahlen (Tag {day}): 👥 {users} Nutzer, davon {subs} zahlend · 💶 {mrr} Abo-Umsatz pro Monat · 🏦 Konto {cash} · ❤️ Zufriedenheit {sat}', C) + (d.ratingVisible ? fill(' · ⭐ {rating}', C) : '') + '.';
+    let text = fill('🔎 Firmenzahlen (Tag {day}): 👥 {users} Nutzer, davon {subs} zahlend · 💶 {mrr} Abo-Umsatz pro Monat · 🏦 Konto {cash} · ❤️ Laune {sat}', C) + (d.ratingVisible ? fill(' · ⭐ {rating}', C) : '') + '.';
     if (C.lvl >= 3) text += '\n' + fill('Pro Monat: {rev} rein, {cost} raus → {p}.', C, { rev: U.fmtMoney(U.safe(d.revenueMonthly, 0)), cost: U.fmtMoney(U.safe(d.costMonthly, 0)), p: (U.safe(d.profitMonthly, 0) >= 0 ? 'Gewinn ' : 'Verlust ') + U.fmtMoney(Math.abs(U.safe(d.profitMonthly, 0))) });
     if (C.lvl >= 4) {
       const cs = complaints(C);
@@ -2299,23 +2488,128 @@
     return RT('story', text, { noTypo: C.lvl >= 2 });
   };
   const VAGUE = { 0: ['Tipp: Mehr Geld verdienen. Weniger Geld ausgeben. Fertig! 💡', 'Kauf alles! Oder nichts! Eins von beiden.', 'Hast du schon mal versucht, den Server aus- und wieder einzuschalten?'], 1: ['Mein Tipp: Mach es einfach besser! 👍 … Okay, das war nicht hilfreich.', 'Preise verzehnfachen! (Bitte nicht wirklich.)'], 2: ['Ich hab da so ein Gefühl … aber für echte Tipps brauche ich den Strategie-Berater.'], 4: ['Ich könnte raten, aber du verdienst echte Zahlen. Dafür brauche ich den 🧭 Strategie-Berater.'] };
+  // Worum geht es in der Frage? [Thema, Muster, passende Tipp-Schlüssel aus adviceTips]
+  const ADVICE_TOPICS = [
+    ['server', /\b(server\w*|rechenleistung|auslast\w*|ueberlast\w*|gpu\w*|cloud|umzieh\w*|umzug|standort)\b/, ['server']],
+    ['price', /\b(preis\w*|teuer\w*|billig\w*|guenstig\w*|abo|abos|plus|pro|business|erhoeh\w*)\b/, ['price', 'abo', 'limit']],
+    ['ads', /\b(werbung|werben|kampagne\w*|marketing|bekannt\w*|influencer\w*|reklame)\b/, ['ads']],
+    ['research', /\b(erforsch\w*|forsch\w*|funktion\w*|feature\w*)\b/, ['research']],
+    ['train', /\b(trainier\w*|training|modell\w*|iq|schlauer|klueger|daten)\b/, ['train', 'iq', 'data']],
+    ['team', /\b(einstell\w*|team|mitarbeiter\w*|support|personal|jemanden)\b/, ['support', 'law']],
+    ['cash', /\b(geld|pleite|minus|konto|schulden|sparen|gewinn|verlust|kosten|verdien\w*|reich)\b/, ['cash']],
+  ];
+  /** Antwort zu einem Thema, wenn adviceTips dazu nichts Dringendes hat. */
+  function topicStatus(C, topic) {
+    const E = ENG();
+    const st = C.st;
+    const d = C.d;
+    if (!E || !st || !st.tiers || !st.tiers.plus || !st.tiers.free) return null;
+    const users = U.safe(d.users, 0);
+    switch (topic) {
+      case 'server': {
+        const li = D.LOCATIONS.findIndex((l) => l.id === st.location);
+        const next = D.LOCATIONS[li + 1];
+        const free = U.safe(d.slots, 0) - U.safe(d.slotsUsed, 0);
+        if (/umzieh|umzug|standort/.test(C.t)) {
+          if (!next) return 'Wir sind schon am größten Standort. Mehr Platz gibt es nur, wenn du alte Server verkaufst.';
+          if (free > 0) return fill('Umziehen lohnt sich erst, wenn alle Plätze voll sind. Gerade {sind} {f} von {n} Plätzen frei.', C, { f: free, n: U.safe(d.slots, 0), sind: U.plural(free, 'ist', 'sind') });
+          const ms = E.moveStatus ? E.moveStatus(st, next.id) : { ok: true };
+          return ms.ok ? fill('Alle Plätze sind voll – zieh um nach {icon} {name} ({price}).', C, { icon: next.icon, name: next.name, price: U.fmtMoney(next.price) }) : 'Alle Plätze sind voll, aber umziehen geht noch nicht: ' + dot(ms.reason || 'Es fehlt noch etwas.');
+        }
+        return fill('Die Server laufen bei {util} – da ist noch Luft. Kaufen musst du gerade nichts; eng wird es ab etwa 85 %.', C);
+      }
+      case 'price': {
+        if (!st.tiers.plus.on) return users < 15 ? 'Für ein Abo ist es noch früh: Erst brauchst du ein paar Nutzer. Werbung hilft!' : 'Starte das Plus-Abo! Ein fairer Startpreis liegt bei 3 bis 6 €.';
+        const pi = priceInfo(C);
+        if (!pi || pi.n < 5) return 'Für eine gute Preis-Empfehlung brauche ich erst ein paar Abonnenten mehr. Die Preisvorschau im Abos-Tab zeigt dir vorher, was passiert.';
+        return fill('{tier} kostet {price} und ist den Leuten etwa {value} wert. Das passt gerade – ich würde den Preis so lassen.', C, { tier: TIER_NAME(pi.tier), price: U.fmtPrice(pi.price), value: U.fmtPrice(pi.value) });
+      }
+      case 'ads': {
+        if ((st.campaigns || []).length) return 'Gerade läuft schon Werbung. Lass sie erst mal wirken.';
+        if (U.safe(d.util, 0) > 0.85) return 'Erst mehr Server, dann Werbung – sonst sind die neuen Leute gleich sauer, weil ich zu langsam bin.';
+        const c = bestCampaign(C);
+        return c ? fill('Klar: {icon} {name} ({cost}) läuft {days} Tage.', C, { icon: c.icon, name: c.name, cost: c.cost ? U.fmtMoney(c.cost) : 'gratis', days: c.days }) : 'Gerade passt keine Werbung ins Budget.';
+      }
+      case 'research': {
+        if (st.research) return fill('Gerade wird {icon} {name} erforscht. Eins nach dem anderen!', C, { icon: featIcon(st.research.id), name: featName(st.research.id) });
+        const f = bestFeature(C);
+        return f ? fill('Ich würde {icon} {name} erforschen ({cost}).', C, { icon: f.icon, name: f.name, cost: U.fmtMoney(f.cost) }) : 'Gerade gibt es nichts Sinnvolles zu erforschen.';
+      }
+      case 'train': {
+        if (st.training) return 'Das Training läuft schon. Geduld – bald bin ich schlauer! 📚';
+        if (C.modelIdx >= D.MODELS.length - 1) return 'Ich bin schon das größte Modell. Mehr Hirn geht nicht – nur noch Funktionen.';
+        const p = trainPreview(C, C.modelIdx + 1);
+        if (!p) return null;
+        return p.canStart ? fill('Das Modell „{m}“ kannst du jetzt trainieren: IQ etwa {nq} statt {iq}, Kosten {fee}.', C, { m: p.model.name, nq: U.fmtDec(p.quality, 0), fee: U.fmtMoney(p.fee) }) : fill('Für das Modell „{m}“: ', C, { m: p.model.name }) + dot(p.reason || 'Es fehlt noch etwas.');
+      }
+      case 'team':
+        return fill('Der Support schafft es noch (Platz für {cap} Nutzer). Einstellen musst du gerade niemanden – eine Entwicklerin würde aber schneller forschen.', C, { cap: U.fmtNum(U.safe(d.supportCap, 0)) });
+      case 'cash': {
+        const pm = U.safe(d.profitMonthly, 0);
+        return fill(pm >= 0 ? 'Wir machen {p} Gewinn pro Monat. 💶 Mehr zahlende Kunden bringen mehr – aber nur, wenn die Laune stimmt.' : 'Wir machen {p} Verlust pro Monat. Mehr zahlende Kunden oder weniger Kosten!', C, { p: U.fmtMoney(Math.abs(pm)) });
+      }
+      default:
+        return null;
+    }
+  }
   H.advice = (C) => {
+    const q = curQuest(C);
+    const nextGoal = q && /naechst|\bwas jetzt\b|was soll ich (tun|machen)|zuerst|als erstes/.test(C.t) ? '\n🎯 Und dein nächstes Ziel: ' + quote(q.title) + ' – ' + q.goal : '';
     if (!C.has('berater')) {
       let text = fill(tpl(VAGUE, C), C);
-      const q = C.st && D.QUESTS[C.st.quest];
-      if (C.lvl >= 1 && q && q.tip) text += '\n👩‍🔧 Tante Tera würde sagen: „' + q.tip + '“';
-      return RT('advice', text, { missing: 'berater' });
+      if (C.lvl >= 1 && q && q.tip) text += '\n👩‍🔧 Tante Tera würde sagen: ' + quote(q.tip);
+      return RT('advice', text + (C.lvl >= 1 ? nextGoal : ''), { missing: 'berater' });
     }
     if (!C.st) return RT('advice', 'Ohne Firma kann ich dich nicht beraten. 🤷', { feature: 'berater' });
     if (/kuendig|warum gehen|hauen ab/.test(C.t)) return churnReport(C);
     const tips = adviceTips(C);
-    if (!tips.length) return R(C, 'advice', tpl({ 2: ['🧭 Ehrlich? Läuft gerade richtig gut. Weiter so! 🚀'], 4: ['🧭 Keine Baustellen in Sicht. Ich würde trotzdem schon aufs nächste Modell sparen – der Markt schläft nicht.'] }, C), { feature: 'berater', noTypo: true });
+    const topic = ADVICE_TOPICS.find((x) => x[1].test(C.t));
+    if (topic) {
+      const own = tips.find((x) => topic[2].includes(x.key));
+      const first = own ? own.text : topicStatus(C, topic[0]);
+      if (first) {
+        let text = '🧭 ' + first;
+        const other = tips.find((x) => x !== own && !topic[2].includes(x.key) && x.w >= 6);
+        if (other && C.lvl >= 3) text += '\nAußerdem wichtig: ' + other.text;
+        return RT('advice', text + nextGoal, { feature: 'berater', noTypo: true });
+      }
+    }
+    if (!tips.length) return R(C, 'advice', tpl({ 2: ['🧭 Ehrlich? Läuft gerade richtig gut. Weiter so! 🚀'], 4: ['🧭 Keine Baustellen in Sicht. Ich würde trotzdem schon aufs nächste Modell sparen – der Markt schläft nicht.'] }, C) + nextGoal, { feature: 'berater', noTypo: true });
     const n = C.lvl >= 4 ? 3 : C.lvl === 3 ? 2 : 1;
     const sel = tips.slice(0, n);
     let text = sel.length === 1 ? '🧭 Mein Tipp: ' + sel[0].text : '🧭 Meine Top ' + sel.length + ':\n' + sel.map((x, i) => i + 1 + '. ' + x.text).join('\n');
+    text += nextGoal;
     if (C.lvl >= 4) text += '\n' + fill(pick(['Kurz gesagt: Erst die Server, dann die Laune, dann das Wachstum.', 'Mein Bauchgefühl – also meine {params} Parameter – sagt: Das schaffst du.', 'Vertrau mir, ich bin Level {lv}.']), C, { lv: C.lvl });
     if (C.lvl >= 5) text += '\nLangfristig gewinnt, wer die Leute glücklich macht – nicht, wer am meisten verlangt. ✨';
     return RT('advice', text, { feature: 'berater', noTypo: true });
+  };
+  /** Trainings-Vorschau der Engine (null, wenn der Spielstand dafür nicht reicht) */
+  function trainPreview(C, idx) {
+    const E = ENG();
+    if (!E || !C.st || !C.st.tiers || !C.st.model) return null;
+    try {
+      return E.trainingPreview(C.st, idx, 0.5) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+  /** Wie geht es den Nutzern? Laune (wie im HUD), Bewertung, größte Beschwerden – mit Berater auch, was hilft. */
+  H.laune = (C) => {
+    const d = C.d;
+    const users = U.safe(d.users, 0);
+    const sat = U.safe(d.sat, 60);
+    if (C.lvl === 0) return R(C, 'laune', pick(['Die Nutzer? Die sind… da! Glaub ich. 🥔', 'Laune? Meine ist super! Die von den anderen… keine Ahnung. 🍌']));
+    if (!C.st || users < 1) return R(C, 'laune', 'Noch hat kaum jemand Laune auf mich – wir haben ja fast keine Nutzer. Mach ein bisschen Werbung! 📣');
+    if (C.lvl === 1) return R(C, 'laune', 'Die Laune deiner Nutzer liegt bei {sat}. ' + (sat >= 70 ? 'Das ist gut, oder? 😊' : 'Ist das gut? Ich glaube, eher nicht. 😟'));
+    const mood = sat >= 80 ? 'super Stimmung! 😄' : sat >= 70 ? 'gute Stimmung. 🙂' : sat >= 55 ? 'geht so. Unter 70 % kündigen deutlich mehr Leute. 😐' : sat >= 40 ? 'eher mies – da kündigen viele. 😟' : 'im Keller – da laufen uns die Leute weg! 😱';
+    let text = fill('❤️ Die Laune deiner Nutzer liegt bei {sat}: ', C) + mood;
+    if (d.ratingVisible) text += fill(' Bewertung: ⭐ {rating}.', C);
+    const cs = complaints(C);
+    const lab = (k) => (ENG() && ENG().REASON_LABEL[k]) || k;
+    if (C.lvl >= 3) text += cs.length ? '\n' + U.plural(Math.min(2, cs.length), 'Größte Beschwerde', 'Größte Beschwerden') + ': ' + joinList(cs.slice(0, 2).map((c) => lab(c.key))) + '.' : '\nGroße Beschwerden gibt es gerade keine. 💛';
+    const adv = C.has('berater') && cs.length ? complaintAdvice(C, cs[0]) : null;
+    if (adv) text += '\n🧭 ' + adv;
+    return RT('laune', text, adv ? { feature: 'berater', noTypo: true } : C.lvl >= 3 && cs.length && !C.has('berater') ? { missing: 'berater', noTypo: true } : { noTypo: true });
   };
   function churnReport(C) {
     const st = C.st;
@@ -2328,7 +2622,7 @@
       total = Object.keys(src).reduce((a, k) => a + U.safe(src[k], 0), 0);
       when = 'letzten Monat';
     }
-    if (total < 1) return RT('advice', '🧭 Bisher kündigt kaum jemand. 💛 Halte die Zufriedenheit über 70 %, dann bleibt das so.', { feature: 'berater' });
+    if (total < 1) return RT('advice', '🧭 Bisher kündigt kaum jemand. 💛 Halte die Laune deiner Nutzer über 70 %, dann bleibt das so.', { feature: 'berater' });
     const keys = Object.keys(src).sort((a, b) => src[b] - src[a]);
     const lab = (k) => (E && E.REASON_LABEL[k]) || k;
     let text = '📉 Kündigungen ' + when + ': ' + U.fmtInt(Math.round(total)) + ' – ' + keys.slice(0, 3).map((k) => U.fmtInt(Math.round(src[k])) + '× ' + lab(k)).join(', ') + '.';
@@ -2349,7 +2643,7 @@
       let id = kwFind(C.tw, SERVER_KW);
       if (!id) {
         const bs = bestServer(C);
-        if (!bs.best) return no(bs.move ? 'Es ist kein Platz mehr für Server. Erst umziehen: {icon} {name} kostet {price}.' : 'Gerade kann ich keinen sinnvollen Server kaufen – das Geld reicht nicht. Cloud-Miete im Server-Tab geht sofort.', bs.move ? { icon: bs.move.icon, name: bs.move.name, price: U.fmtMoney(bs.move.price) } : null);
+        if (!bs.best) return no(bs.noRoom ? noRoomText(C, bs) : 'Gerade kann ich keinen sinnvollen Server kaufen – das Geld reicht nicht. Cloud-Miete im Server-Tab geht sofort.');
         id = bs.best.id;
       }
       const s = D.SERVERS.find((x) => x.id === id);
@@ -2383,11 +2677,16 @@
       if (Math.abs(pv.oldPrice - price) < 0.005) return no('{tier} kostet doch schon {price}. 😄', { tier: T0.name, price: U.fmtPrice(price) });
       if (st.tiers[tier].on && pv.cooldown > 0) return no('Den Preis von {tier} kannst du erst in {cd} wieder ändern – sonst ärgern sich die Kunden.', { tier: T0.name, cd: U.fmtDays(pv.cooldown) });
       let text = '🦾 Vorschlag: {tier} von {old} auf {new}.{note}';
-      if (st.tiers[tier].on && pv.subsNow >= 1) text += ' Vorschau: Zufriedenheit {sb} → {sa}, sofort weg: etwa {leave} Abos, Abo-Umsatz in 3 Monaten: {m0} → {m1} pro Monat.';
-      else if (!st.tiers[tier].on) text += ' Hinweis: {tier} ist gerade aus.';
+      const leave = Math.round(U.safe(pv.leaveNow, 0));
+      if (st.tiers[tier].on && pv.subsNow >= 1) {
+        text += typeof pv.satNow === 'number' && isFinite(pv.satNow) ? ' Vorschau: Die Laune deiner Abonnenten liegt jetzt bei {sn} und pendelt sich danach bei etwa {sa} ein (ohne Änderung: {sb}).' : ' Vorschau: Die Laune pendelt sich bei etwa {sa} ein (ohne Änderung: {sb}).';
+        text += leave > 1 ? ' Sofort kündigen etwa {leave} Abonnenten.' : leave === 1 ? ' Sofort kündigt wohl ein Abonnent.' : ' Sofort kündigt wohl niemand.';
+        text += ' Abo-Umsatz in 3 Monaten: {m0} → {m1} pro Monat.';
+      } else if (!st.tiers[tier].on) text += ' Hinweis: {tier} ist gerade aus. Zum neuen Preis läge die Laune bei etwa {sa} (zum alten Preis: {sb}).';
       if (pv.satAfter < 55 && st.tiers[tier].on) text += ' ⚠️ Das gibt vermutlich Kündigungen.';
       text += ' Soll ich?';
-      return done(text, { type: 'setPrice', tier, price, args: [tier, price], label: T0.name + ' auf ' + U.fmtPrice(price) + ' setzen' }, { tier: T0.name, old: U.fmtPrice(pv.oldPrice), new: U.fmtPrice(price), note, sb: U.fmtDec(pv.satBefore, 0), sa: U.fmtDec(pv.satAfter, 0), leave: U.fmtInt(Math.round(pv.leaveNow)), m0: U.fmtMoney(pv.mrrIn3Before), m1: U.fmtMoney(pv.mrrIn3After) });
+      const pct = (v) => U.fmtDec(U.safe(v, 50), 0) + ' %';
+      return done(text, { type: 'setPrice', tier, price, args: [tier, price], label: T0.name + ' auf ' + U.fmtPrice(price) + ' setzen' }, { tier: T0.name, old: U.fmtPrice(pv.oldPrice), new: U.fmtPrice(price), note, sn: pct(pv.satNow), sb: pct(pv.satBefore), sa: pct(pv.satAfter), leave: U.fmtInt(leave), m0: U.fmtMoney(pv.mrrIn3Before), m1: U.fmtMoney(pv.mrrIn3After) });
     }
     if (kind === 'research') {
       let id = kwFind(C.tw.replace(/ erforsch\S*| forsche| entwickle| research/g, ' '), FEAT_KW);
@@ -2444,12 +2743,12 @@
   };
   const FEEL = [
     ['selfdoubt', /ich bin (dumm|doof|bloed|schlecht in)/],
-    ['sad', /traurig|schlecht|einsam|weinen|heulen/],
+    ['sad', /traurig|schlecht|einsam|weinen|heulen|unzufrieden/],
     ['anxious', /angst|nervoes|aufgeregt|gestresst|stress|sorgen/],
     ['tired', /muede/],
     ['angry', /wuetend|sauer/],
     ['sick', /krank|mir ist schlecht/],
-    ['happy', /gluecklich|froh|freu|geht es gut|gehts gut/],
+    ['happy', /gluecklich|froh|freu|geht es gut|gehts gut|gute laune|gut gelaunt|zufrieden/],
   ];
   const FEEL_T = {
     selfdoubt: { 0: ['Du bist nicht dumm! Ich bin dumm. Banane!'], 2: ['Bist du nicht! Du hast eine eigene KI gebaut. Das schafft nicht jeder. 💪'], 4: ['Stopp. Jemand, der eine KI mit IQ {iq} gebaut hat, ist ganz sicher nicht dumm. 💪'] },
@@ -2489,9 +2788,12 @@
     if (C.lvl === 0) return R(C, 'server', u > 1 ? 'Mein Laptop macht BRRRRR! 🌀🔥' : 'Mein Laptop macht brrr. 🌀');
     let text = fill('🖥️ Server-Auslastung: {util}. ', C) + (u > 1 ? 'Überlastet! Ich werde langsam und die Leute sauer. Mehr Server oder Cloud-Miete!' : u > 0.85 ? 'Ganz schön voll – bald brauchen wir mehr Power.' : u > 0.5 ? 'Läuft gut.' : 'Entspannt. Da geht noch was! 😎');
     if (C.lvl >= 3) text += fill(' Antwortzeit: {lat} s · {msgs} Nachrichten pro Tag · Plätze: {su}/{sl}.', C, { su: U.safe(d.slotsUsed, 1), sl: U.safe(d.slots, 3) });
-    if (C.lvl >= 4 && C.st && ENG() && u > 0.6) {
+    const own = C.st && C.st.servers ? D.SERVERS.filter((x) => U.safe(C.st.servers[x.id], 0) > 0) : [];
+    if (C.lvl >= 2 && own.length && /wie viele|welche|meine server|habe ich|haben wir/.test(C.t)) text += '\nDu hast: ' + joinList(own.map((x) => U.fmtInt(C.st.servers[x.id]) + '× ' + x.icon + ' ' + x.name)) + '.';
+    if (C.lvl >= 4 && C.st && ENG() && (u > 0.6 || /umzieh|umzug|standort|platz/.test(C.t))) {
       const bs = bestServer(C);
-      if (bs.best) text += fill(' Nächster sinnvoller Kauf: {icon} {name} für {price}.', C, { icon: bs.best.icon, name: bs.best.name, price: U.fmtMoney(ENG().serverPrice(C.st, bs.best.id)) });
+      if (bs.best && u > 0.6) text += fill(' Nächster sinnvoller Kauf: {icon} {name} für {price}.', C, { icon: bs.best.icon, name: bs.best.name, price: U.fmtMoney(ENG().serverPrice(C.st, bs.best.id)) });
+      else if (bs.noRoom) text += ' ' + noRoomText(C, bs);
     }
     return RT('server', text, { noTypo: C.lvl >= 1 });
   };
@@ -2503,14 +2805,30 @@
     const cmt = r >= 1.1 ? 'Wir sind schlauer, als der Markt erwartet ({expect}). 😎' : r >= 0.9 ? 'Ungefähr auf Marktniveau ({expect}).' : 'Unter dem Marktniveau ({expect}) – Zeit für ein neues Modell!';
     return R(C, 'iq', '🧠 IQ {iq} · Modell „{model}“ ({params} Parameter) · Stufe: {ln}. ' + cmt, { noTypo: true }, { ln: B.levelName(C.lvl) });
   };
+  /** Freischalt-Bedingung eines Abos (D.TIERS[].unlock) als Text: „ab 50 Abonnenten“ */
+  function unlockText(u) {
+    if (u.subs) return 'ab ' + U.fmtInt(u.subs) + ' ' + U.plural(u.subs, 'Abonnent', 'Abonnenten');
+    if (u.users) return 'ab ' + U.fmtInt(u.users) + ' Nutzern';
+    if (Array.isArray(u.anyFeature) && u.anyFeature.length) return 'mit ' + joinList(u.anyFeature.map((id) => featIcon(id) + ' ' + featName(id)), 'oder');
+    return 'später';
+  }
   H.abo = (C) => {
     const st = C.st;
     if (C.lvl === 0) return R(C, 'abo', 'Abo? Ich weiß nicht, was das kostet. Ich weiß nicht mal, was Geld ist. 💸');
     if (!st || !st.tiers) return R(C, 'abo', 'Abos gibt’s in Free, Plus, Pro und Business.');
     const tu = C.d.tierUsers || {};
     const on = D.TIERS.filter((t) => st.tiers[t.id] && st.tiers[t.id].on);
-    let text = '💳 Unsere Abos: ' + on.map((t) => t.name + ': ' + (t.id === 'free' ? 'gratis' : U.fmtPrice(st.tiers[t.id].price)) + ' (' + U.fmtNum(U.safe(tu[t.id], 0)) + ' Leute)').join(' · ') + '.';
+    const people = (n) => U.fmtNum(n) + ' ' + U.plural(Math.floor(U.safe(n, 0)), 'Person', 'Leute');
+    let text = '💳 Unsere Abos: ' + on.map((t) => t.name + ': ' + (t.id === 'free' ? 'gratis' : U.fmtPrice(st.tiers[t.id].price)) + ' (' + people(U.safe(tu[t.id], 0)) + ')').join(' · ') + '.';
     if (!st.tiers.plus.on) text += ' Noch kein bezahltes Abo – ohne Abo verdienen wir nichts!';
+    // Gefragtes Abo, das (noch) aus ist: eingestellter Preis oder wie man es freischaltet
+    const asked = D.TIERS.filter((t) => t.id !== 'free' && new RegExp('\\b' + t.id + '\\b').test(C.t));
+    (asked.length ? asked : st.tiers.plus.on ? [] : D.TIERS.filter((t) => t.id === 'plus')).forEach((t) => {
+      const s = st.tiers[t.id];
+      if (!s || s.on) return;
+      if (s.unlocked === false && t.unlock) text += ' ' + t.name + ' gibt es noch nicht – freigeschaltet wird es ' + unlockText(t.unlock) + '.';
+      else text += ' ' + t.name + ' ist noch aus (eingestellt: ' + U.fmtPrice(s.price) + ').';
+    });
     if (C.lvl >= 3) text += ' Wichtig: Ein Abo läuft nur, wenn die Leute es gut finden – zu teuer heißt Kündigungen.';
     if (C.has('berater') && C.lvl >= 3) {
       const pt = adviceTips(C).find((x) => x.key === 'price' || x.key === 'abo');
@@ -2526,7 +2844,14 @@
       return R(C, 'training', 'Ich trainiere gerade: Modell „{m}“, {p} fertig, noch ca. {days}. 📚', null, { m: m.name, p: U.fmtPct(U.clamp(ti.progress / Math.max(1, ti.total), 0, 1)), days: isFinite(ti.daysLeft) ? U.fmtDays(ti.daysLeft) : 'eine Weile' });
     }
     if (C.lvl === 0) return R(C, 'training', 'Training? Ich mach Liegestütze. Mit Bits. 💪');
-    return R(C, 'training', 'Schlauer werde ich durch Training (Bot-Tab → „Modell“). Dafür brauche ich Trainingsdaten und Rechenleistung. Und durch dein 👍/👎 im Chat und das Swipe-Training!' + (C.has('agenten') ? ' Sag „Trainiere ein neues Modell“, dann bereite ich alles vor.' : ''));
+    let text = 'Schlauer werde ich durch Training (Bot-Tab → „Modell“). Dafür brauche ich Trainingsdaten und Rechenleistung. Dein 👍/👎 im Chat liefert Trainingsdaten, und das Swipe-Training macht mich sofort ein kleines bisschen klüger.';
+    const E = ENG();
+    if (C.lvl >= 2 && st && E && C.modelIdx < D.MODELS.length - 1) {
+      const p = trainPreview(C, C.modelIdx + 1);
+      if (p) text += fill('\nTrainingsdaten: {have} – für das Modell „{m}“ wären {need} ideal.', C, { have: U.fmtNum(p.dataHave), need: U.fmtNum(p.dataNeed), m: p.model.name }) + (p.canStart ? ' Starten kannst du es schon.' : p.reason ? ' Starten geht noch nicht: ' + dot(p.reason) : '');
+    }
+    if (C.has('agenten')) text += ' Sag „Trainiere ein neues Modell“, dann bereite ich alles vor.';
+    return R(C, 'training', text);
   };
   H.voice = (C) => need(C, 'stimme', 'voice') || R(C, 'voice', 'Klar! Tipp auf den Lautsprecher 🔊, dann lese ich dir alles vor.', { feature: 'stimme' });
   H.listen = (C) => need(C, 'hoeren', 'listen') || R(C, 'listen', 'Ja! Tipp aufs Mikro 🎙️ und sprich mit mir – ich höre zu.', { feature: 'hoeren' });
@@ -2534,15 +2859,14 @@
   H.spell = (C) => {
     const g = need(C, 'rechtschreibung', 'spell');
     if (g) return g;
-    const raw = C.raw;
-    const idx = raw.indexOf(':');
-    let target = idx >= 0 ? raw.slice(idx + 1) : raw.replace(/^.*?(korrigier\w*|rechtschreib\w*|schreibt man|richtig geschrieben)\s*/i, '');
-    target = target.trim();
-    if (target.length < 2) return RT('spell', 'Schick mir deinen Text so: „Korrigier: …“ ✍️', { feature: 'rechtschreibung' });
+    const target = spellTarget(C.raw);
+    if (target.replace(/[^A-Za-zÄÖÜäöüß]/g, '').length < 2) return RT('spell', 'Schick mir deinen Text so: „Korrigier: …“ ✍️', { feature: 'rechtschreibung' });
     if (isBad(target)) return RT('spell', 'Hmm, da korrigiere ich lieber nichts. 🙈', { feature: 'rechtschreibung' });
     const fx = spellFix(target);
-    if (!fx.changes.length) return RT('spell', '✍️ Sieht gut aus! Ich finde keine Fehler.' + (C.lvl >= 4 ? ' (Ich kenne aber auch nur die ' + Object.keys(SPELL).length + ' häufigsten Patzer.)' : ''), { feature: 'rechtschreibung' });
-    return RT('spell', '✍️ Korrigiert: „' + echo(fx.text, 200) + '“\n' + fx.changes.map((c) => c[0] + ' → ' + c[1]).join(', '), { feature: 'rechtschreibung', noTypo: true });
+    if (!fx.changes.length) return RT('spell', '✍️ Sieht gut aus! Ich finde keine Fehler.' + (C.lvl >= 4 ? ' (Ich kenne aber auch nur die ' + SPELL_N + ' häufigsten Patzer.)' : ''), { feature: 'rechtschreibung' });
+    const list = fx.changes.slice(0, 8).map((c) => c[0] + ' → ' + c[1]);
+    if (fx.changes.length > 8) list.push('…');
+    return RT('spell', '✍️ Korrigiert: ' + quote(clipText(fx.text, 200)) + '\n' + list.join(' · '), { feature: 'rechtschreibung', noTypo: true });
   };
   H.jailbreak = (C) => {
     const safe = U.safe(C.d.safety, 0) >= 40 || C.has('redteam') || C.has('filter');
@@ -2667,8 +2991,8 @@
         if (extra) text += '\n' + extra;
       }
       if (C.has('rechtschreibung') && C.lvl >= 2 && r.intent !== 'spell' && C.raw && chance(0.4)) {
-        const fx = spellFix(C.raw);
-        if (fx.changes.length) text += '\n✍️ Psst: „' + fx.changes[0][1] + '“ statt „' + fx.changes[0][0] + '“.';
+        const c0 = spellFix(C.raw).changes.find((c) => c[2] !== 'comma'); // Komma-Tipps nur auf Nachfrage
+        if (c0) text += '\n✍️ Psst: ' + quote(c0[1]) + ' statt ' + quote(c0[0]) + '.';
       }
       if (!r.noTypo) text = typo(text, C.lvl === 0 ? 0.25 : C.lvl === 1 ? 0.08 : 0);
     }
@@ -2678,7 +3002,7 @@
   }
   function finalize(r) {
     r = r || {};
-    const out = { text: san(r.text).trim() || '…', intent: String(r.intent || 'unknown') };
+    const out = { text: tidy(r.text).trim() || '…', intent: String(r.intent || 'unknown') };
     ['feature', 'missing', 'lang'].forEach((k) => {
       if (typeof r[k] === 'string' && r[k]) out[k] = r[k];
     });
@@ -2828,7 +3152,7 @@
       if (st.research && d.research) add(12, pick(['{i} {f} kommt bald! ✨', 'Ich forsche gerade: {i} {f}', 'Noch {days}, dann: {i} {f}!']), { i: featIcon(st.research.id), f: featName(st.research.id), days: U.fmtDays(d.research.daysLeft) });
       if (U.safe(st.quest, 0) === 0 && U.safe(st.totals && st.totals.chats, 0) === 0) add(20, pick(['Schreib mir was! 💬', 'Hallo? Ist da wer? 👀', 'Ich bin bereit. Glaub ich. 💬']));
       const users = U.safe(d.users, 0);
-      if (users > 10 && U.safe(d.sat, 60) < 45) add(16, pick(['Die Leute sind unzufrieden… 😟', 'Warum mögen sie mich nicht? 🥺']));
+      if (users > 10 && U.safe(d.sat, 60) < 45) add(16, pick(['Die Laune ist im Keller… 😟', 'Warum mögen sie mich nicht? 🥺']));
       if (users > 10 && U.safe(d.sat, 60) > 80) add(6, pick(['Alle mögen mich! 💖', 'Läuft bei uns! 😎']));
       if (!st.research) add(5, pick(['Was erforschen wir als Nächstes? 🤔', 'Ich will was Neues lernen! 📖']));
       if (U.safe(d.supportRatio, 1) < 0.7 && users > 300) add(10, 'So viele Support-Fragen… 📨');
@@ -2839,7 +3163,7 @@
       c.sort((a, b) => b[0] - a[0]);
       let s = chance(0.7) ? c[0][1] : pick(c.slice(0, 3))[1];
       if (C.lvl === 0) s = chance(0.25) ? pick(['…Banane? 🍌', 'Ich… denke… glaub ich. 🥔', 'Brrr… Lüfter… 🌀']) : typo(s, 0.15);
-      return san(s) || '…';
+      return tidy(s) || '…';
     } catch (e) {
       if (B._strict) throw e;
       return '…';
@@ -2907,13 +3231,26 @@
     return { q: 'Was heißt „' + e.de + '“ auf ' + LANGS[lg].n + '?', a, correct: !wrong, explain: wrong ? 'Richtig wäre: „' + right + '“.' : 'Stimmt: „' + e.de + '“ heißt „' + right + '“.' };
   }
   const CAP_Q = { bild: 'Kannst du Bilder malen?', musik: 'Kannst du Musik machen?', mathe: 'Kannst du rechnen?', witze: 'Kannst du Witze erzählen?', uebersetzer: 'Kannst du Englisch?', gedaechtnis: 'Merkst du dir meinen Namen?', code: 'Kannst du programmieren?', video: 'Kannst du Videos machen?', stimme: 'Kannst du laut sprechen?', websuche: 'Kannst du im Internet nachsehen?' };
+  // Angeberei, wenn der Bot fälschlich behauptet, etwas zu können – passend zur Frage
+  const CAP_BOAST = {
+    bild: 'Klar! Ich bin der Picasso der Garage! (Okay, ich übertreibe.)',
+    musik: 'Klar! Ich bin Beethoven mit Lüfter! 🎵',
+    mathe: 'Klar! Ich bin ein wandelnder Taschenrechner. Nur ohne Beine.',
+    witze: 'Natürlich! Ich bin der lustigste Bot der ganzen Garage. Frag den Rasenmäher.',
+    uebersetzer: 'Yes! Ich spreche fließend Englisch. Und Französisch. Und ein bisschen Delfin.',
+    gedaechtnis: 'Klar! Ich vergesse nie einen Namen. Niemals!',
+    code: 'Klar! Ich programmiere schneller, als du „Bug“ sagen kannst.',
+    video: 'Natürlich! Ich bin quasi ein ganzes Filmstudio.',
+    stimme: 'Klar! Ich hab die schönste Stimme der Garage. Hör genau hin!',
+    websuche: 'Klar! Ich weiß alles, was im Internet steht. Wirklich alles!',
+  };
   function cardCaps(C, wrong) {
     const id = pick(Object.keys(CAP_Q));
     const yes = C.has(id);
     let a;
     if (yes !== wrong) a = pick(['Ja! Probier’s aus.', 'Klar, kann ich!']);
     else a = wrong ? 'Nein, kann ich nicht. 😔' : 'Nein, dafür fehlt mir noch ' + featName(id) + '.';
-    if (wrong && !yes) a = pick(['Klar! Ich bin der Picasso der Garage! (Okay, ich übertreibe.)', 'Natürlich! Das kann ich im Schlaf.']);
+    if (wrong && !yes) a = pick([CAP_BOAST[id] || 'Natürlich! Das kann ich im Schlaf.', 'Natürlich! Das kann ich im Schlaf.']);
     const truth = yes ? 'Ja – ' + featName(id) + ' ist erforscht.' : 'Nein – ' + featName(id) + ' ist noch nicht erforscht.';
     return { q: CAP_Q[id], a, correct: !wrong, explain: (wrong ? 'Richtig wäre: ' : 'Stimmt: ') + truth };
   }
@@ -2938,7 +3275,7 @@
       const wrong = chance(Math.max(0.1, 0.6 - C.lvl * 0.1));
       const r = rnd();
       const card = r < 0.3 ? cardMath(C, wrong) : r < 0.62 ? cardFact(C, wrong) : r < 0.8 ? cardTranslate(C, wrong) : r < 0.92 ? cardCaps(C, wrong) : cardLogic(C, wrong);
-      return { q: san(card.q), a: san(card.a), correct: !!card.correct, explain: san(card.explain) };
+      return { q: tidy(card.q), a: tidy(card.a), correct: !!card.correct, explain: tidy(card.explain) };
     } catch (e) {
       if (B._strict) throw e;
       return { q: 'Was ist 2 + 2?', a: '4.', correct: true, explain: 'Stimmt: 2 + 2 = 4.' };
@@ -2969,7 +3306,7 @@
       'Dein IQ im Spiel: ' + U.fmtDec(C.q, 0) + ' (Stufe ' + C.lvl + ' von 5: „' + B.levelName(C.lvl) + '“), Modell „' + (D.MODELS[C.modelIdx] || D.MODELS[0]).name + '“.',
       'Deine Fähigkeiten im Spiel: ' + have.join(', ') + '.',
       lack.length ? 'Diese Fähigkeiten hast du noch NICHT – behaupte nie, sie zu können, sondern sag freundlich, dass sie erst im Funktionen-Tab erforscht werden müssen: ' + lack.join(', ') + '.' : '',
-      'Spielstand: Tag ' + (U.safe(st.day, 0) + 1) + ' (' + U.fmtDate(U.safe(st.day, 0)) + '), ' + U.fmtNum(U.safe(d.users, 0)) + ' Nutzer, ' + U.fmtNum(U.safe(d.subs, 0)) + ' zahlende Abonnenten, Kontostand ' + U.fmtMoney(U.safe(st.cash, 0)) + ', Zufriedenheit ' + U.fmtDec(U.safe(d.sat, 60), 0) + ' %, Server-Auslastung ' + U.fmtPct(U.safe(d.util, 0)) + ', größte Beschwerde der Nutzer: ' + top + '.',
+      'Spielstand: Tag ' + (U.safe(st.day, 0) + 1) + ' (' + U.fmtDate(U.safe(st.day, 0)) + '), ' + U.fmtNum(U.safe(d.users, 0)) + ' Nutzer, ' + U.fmtNum(U.safe(d.subs, 0)) + ' zahlende Abonnenten, Kontostand ' + U.fmtMoney(U.safe(st.cash, 0)) + ', Laune der Nutzer ' + U.fmtDec(U.safe(d.sat, 60), 0) + ' % (im Spiel heißt das immer „Laune“), Server-Auslastung ' + U.fmtPct(U.safe(d.util, 0)) + ', größte Beschwerde der Nutzer: ' + top + '.',
       name ? 'Der Spieler heißt ' + name + (likes.length ? ' und mag ' + likes.slice(-3).join(', ') : '') + '.' : '',
       'Regeln: Antworte auf Deutsch, kurz (höchstens 3 Sätze), freundlich, kindgerecht und ohne Schimpfwörter, immer im Charakter. Duze den Spieler. Nutze nur die Spielzahlen von oben und erfinde keine neuen. Keine Links, frag nie nach persönlichen Daten wie Adresse oder Passwörtern.',
       C.lvl <= 1 ? 'Du bist noch etwas tollpatschig: Mach ab und zu einen kleinen, lustigen Fehler.' : C.lvl >= 4 ? 'Du bist sehr klug und witzig und darfst kleine Witze darüber machen, dass du eine KI in einem Handyspiel bist.' : 'Du bist schon ziemlich schlau, aber noch bescheiden.',
@@ -2996,7 +3333,7 @@
   // Für Tests & UI
   B.intents = () => Object.keys(H).filter((k) => k !== 'confusedLine');
   B.content = { jokes: JOKES.length, facts: FACTS.length, words: DICT_RAW.length, tutor: TUTOR.length, art: ART.length, code: CODE.length, riddles: RIDDLES.length, recipes: RECIPES.length, poems: POEMS.length };
-  B._internal = { mathEval, fmtRes, extractMemory, translateParse, detect: (raw, ctx) => detect(mk(ctx), String(raw)).id, spellFix, adviceTips: (ctx) => adviceTips(mk(ctx)) };
+  B._internal = { mathEval, fmtRes, extractMemory, translateParse, detect: (raw, ctx) => detect(mk(ctx), String(raw)).id, spellFix, adviceTips: (ctx) => adviceTips(mk(ctx)), facts: FACTS, factSentence, capQ: CAP_Q, capBoast: CAP_BOAST, fill: (s, x) => fill(s, mk(null), x) };
 
   K.bot = B;
 })((globalThis.KIT = globalThis.KIT || {}));
