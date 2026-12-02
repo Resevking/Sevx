@@ -124,6 +124,13 @@
     const m = Math.round(days / 30);
     return m + ' Monate';
   };
+  /** Zeitraum nach "in": morgen · in 3 Tagen · in 2 Monaten */
+  U.fmtInDays = function (days) {
+    days = Math.max(0, Math.ceil(U.safe(days)));
+    if (days <= 1) return 'morgen';
+    if (days < 60) return 'in ' + days + ' Tagen';
+    return 'in ' + Math.round(days / 30) + ' Monaten';
+  };
   U.plural = (n, one, many) => (Math.abs(n) === 1 ? one : many);
 
   // ---------- Text ----------

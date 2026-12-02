@@ -29,7 +29,6 @@
   };
   const cap = (s) => (s ? String(s).charAt(0).toUpperCase() + String(s).slice(1) : '');
   const L = (s) => s.split('|');
-  const num = (v, dec) => U.fmtDec(U.safe(v), dec === undefined ? 6 : dec);
   const featName = (id) => (FEAT[id] ? FEAT[id].name : id);
   const featIcon = (id) => (FEAT[id] ? FEAT[id].icon : '✨');
 
@@ -47,7 +46,7 @@
   } catch (e) {
     EMOJI_RE = /[☀-➿]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/;
   }
-  const hasEmoji = (s) => EMOJI_RE.test(s);
+  const hasEmoji = (s) => EMOJI_RE.test(s) || /\uD83C[\uDDE6-\uDDFF]/.test(s); // inkl. Flaggen
 
   // Wörter, die der Bot nie nachplappert (Namen, Themen, Übersetzungen). '^' = nur am Wortanfang.
   const BLOCK = L('^arsch|scheis|kacke|fick|^hure|hurens|wichs|fotze|bastard|missgeburt|spast|behindert|nazi|hitler|nutte|porno|^sex|nackt|titte|pimmel|penis|vagina|^drogen|koks|kiffen|saufen|umbring|^toete|^mord|^waffen|bombe|terror|schlampe|idiot|depp|trottel|dumm|doof|bloed|verpiss|fresse|^opfer|neger|kanake|penner|vollpfosten|kotz|^pisse');
@@ -140,71 +139,36 @@
       return String(v);
     });
   }
-  function V(C, k) {
-    const d = C.d;
-    const st = C.st || {};
-    const M = D.MODELS[C.modelIdx] || D.MODELS[0];
-    switch (k) {
-      case 'bot':
-        return C.bot;
-      case 'nm':
-        return C.userName && C.lvl >= 2 ? ', ' + C.userName : '';
-      case 'name':
-        return C.userName || 'Boss';
-      case 'iq':
-        return U.fmtDec(C.q, 0);
-      case 'expect':
-        return U.fmtDec(U.safe(d.expect, 6), 0);
-      case 'users':
-        return U.fmtNum(U.safe(d.users, 0));
-      case 'subs':
-        return U.fmtNum(U.safe(d.subs, 0));
-      case 'cash':
-        return U.fmtMoney(U.safe(st.cash, 0));
-      case 'mrr':
-        return U.fmtMoney(U.safe(d.mrr, 0));
-      case 'sat':
-        return U.fmtDec(U.safe(d.sat, 60), 0) + ' %';
-      case 'rating':
-        return U.fmtDec(U.safe(d.rating, 3.4), 1);
-      case 'util':
-        return U.fmtPct(U.safe(d.util, 0));
-      case 'lat':
-        return U.fmtDec(U.safe(d.latency, 0.6), 1);
-      case 'day':
-        return U.safe(st.day, 0) + 1;
-      case 'date':
-        return U.fmtDate(U.safe(st.day, 0));
-      case 'model':
-        return M.name;
-      case 'params':
-        return M.params;
-      case 'gen':
-        return C.gen;
-      case 'comp':
-        return pick(D.COMPETITORS).name;
-      case 'tera':
-        return D.MENTOR.name;
-      case 'nfeat':
-        return Object.keys(C.feat).length;
-      case 'data':
-        return U.fmtNum(U.safe(st.data, 0));
-      case 'chats':
-        return U.fmtNum(st.totals ? U.safe(st.totals.chats, 0) : 0);
-      case 'msgs':
-        return U.fmtNum(U.safe(d.msgsPerDay, 0));
-      case 'like':
-        return C.mem.likes.length ? pick(C.mem.likes) : 'Kekse';
-      case 'color':
-        return hueWord(C.hue);
-      case 'loc': {
-        const l = D.LOCATIONS.find((x) => x.id === st.location);
-        return l ? l.name : 'Garage von Tante Tera';
-      }
-      default:
-        return '';
-    }
-  }
+  const VARS = {
+    bot: (C) => C.bot,
+    nm: (C) => (C.userName && C.lvl >= 2 ? ', ' + C.userName : ''),
+    name: (C) => C.userName || 'Boss',
+    iq: (C) => U.fmtDec(C.q, 0),
+    expect: (C, d) => U.fmtDec(U.safe(d.expect, 6), 0),
+    users: (C, d) => U.fmtNum(U.safe(d.users, 0)),
+    subs: (C, d) => U.fmtNum(U.safe(d.subs, 0)),
+    cash: (C, d, st) => U.fmtMoney(U.safe(st.cash, 0)),
+    mrr: (C, d) => U.fmtMoney(U.safe(d.mrr, 0)),
+    sat: (C, d) => U.fmtDec(U.safe(d.sat, 60), 0) + ' %',
+    rating: (C, d) => U.fmtDec(U.safe(d.rating, 3.4), 1),
+    util: (C, d) => U.fmtPct(U.safe(d.util, 0)),
+    lat: (C, d) => U.fmtDec(U.safe(d.latency, 0.6), 1),
+    day: (C, d, st) => U.safe(st.day, 0) + 1,
+    date: (C, d, st) => U.fmtDate(U.safe(st.day, 0)),
+    model: (C) => (D.MODELS[C.modelIdx] || D.MODELS[0]).name,
+    params: (C) => (D.MODELS[C.modelIdx] || D.MODELS[0]).params,
+    gen: (C) => C.gen,
+    comp: () => pick(D.COMPETITORS).name,
+    tera: () => D.MENTOR.name,
+    nfeat: (C) => Object.keys(C.feat).length,
+    data: (C, d, st) => U.fmtNum(U.safe(st.data, 0)),
+    chats: (C, d, st) => U.fmtNum(st.totals ? U.safe(st.totals.chats, 0) : 0),
+    msgs: (C, d) => U.fmtNum(U.safe(d.msgsPerDay, 0)),
+    like: (C) => (C.mem.likes.length ? pick(C.mem.likes) : 'Kekse'),
+    color: (C) => hueWord(C.hue),
+    loc: (C, d, st) => (D.LOCATIONS.find((x) => x.id === st.location) || D.LOCATIONS[0]).name,
+  };
+  const V = (C, k) => (VARS[k] ? VARS[k](C, C.d, C.st || {}) : '');
 
   // =================================================================== Inhalte: Witze (sauber, viele über KI & Schule)
   // [Thema, Frage, Pointe] · Themen: k = KI/Computer, s = Schule, a = allgemein
@@ -344,46 +308,55 @@
   // =================================================================== Inhalte: Wörterbuch DE → EN · FR · ES
   const DICT_RAW = [
     'hallo|hello|bonjour|hola', 'tschüss|bye|salut|adiós', 'danke|thank you|merci|gracias', 'bitte|please|s’il te plaît|por favor',
-    'ja|yes|oui|sí', 'nein|no|non|no', 'guten morgen|good morning|bonjour|buenos días', 'gute nacht|good night|bonne nuit|buenas noches',
-    'ich liebe dich|I love you|je t’aime|te quiero', 'wie geht es dir|how are you?|comment ça va ?|¿qué tal?', 'entschuldigung|sorry|pardon|perdón',
-    'alles gute zum geburtstag|happy birthday|joyeux anniversaire|feliz cumpleaños', 'frohe weihnachten|merry Christmas|joyeux Noël|feliz Navidad',
-    'willkommen|welcome|bienvenue|bienvenido', 'guten appetit|enjoy your meal|bon appétit|buen provecho', 'hilfe|help|au secours|ayuda',
-    'ich habe hunger|I am hungry|j’ai faim|tengo hambre', 'mein name ist|my name is|je m’appelle|me llamo', 'wie spät ist es|what time is it?|quelle heure est-il ?|¿qué hora es?',
-    'katze|cat|chat|gato', 'hund|dog|chien|perro', 'maus|mouse|souris|ratón', 'pferd|horse|cheval|caballo', 'vogel|bird|oiseau|pájaro',
-    'fisch|fish|poisson|pez', 'kuh|cow|vache|vaca', 'schwein|pig|cochon|cerdo', 'hase|rabbit|lapin|conejo', 'bär|bear|ours|oso', 'löwe|lion|lion|león',
-    'elefant|elephant|éléphant|elefante', 'affe|monkey|singe|mono', 'schildkröte|turtle|tortue|tortuga', 'pinguin|penguin|pingouin|pingüino',
-    'drache|dragon|dragon|dragón', 'einhorn|unicorn|licorne|unicornio', 'ente|duck|canard|pato', 'frosch|frog|grenouille|rana', 'schlange|snake|serpent|serpiente',
-    'mutter|mother|mère|madre', 'mama|mom|maman|mamá', 'vater|father|père|padre', 'papa|dad|papa|papá', 'bruder|brother|frère|hermano',
-    'schwester|sister|sœur|hermana', 'oma|grandma|mamie|abuela', 'opa|grandpa|papi|abuelo', 'kind|child|enfant|niño', 'baby|baby|bébé|bebé',
-    'familie|family|famille|familia', 'tante|aunt|tante|tía', 'onkel|uncle|oncle|tío', 'freund|friend|ami|amigo', 'freundin|friend|amie|amiga',
-    'apfel|apple|pomme|manzana', 'banane|banana|banane|plátano', 'brot|bread|pain|pan', 'wasser|water|eau|agua', 'milch|milk|lait|leche',
-    'käse|cheese|fromage|queso', 'pizza|pizza|pizza|pizza', 'kuchen|cake|gâteau|pastel', 'eis|ice cream|glace|helado', 'schokolade|chocolate|chocolat|chocolate',
-    'tee|tea|thé|té', 'saft|juice|jus|zumo', 'ei|egg|œuf|huevo', 'nudeln|pasta|pâtes|pasta', 'kartoffel|potato|pomme de terre|patata',
-    'erdbeere|strawberry|fraise|fresa', 'keks|cookie|biscuit|galleta', 'rot|red|rouge|rojo', 'blau|blue|bleu|azul', 'grün|green|vert|verde',
+    'ja|yes|oui|sí', 'nein|no|non|no', 'Guten Morgen|good morning|bonjour|buenos días', 'Gute Nacht|good night|bonne nuit|buenas noches',
+    'ich liebe dich|I love you|je t’aime|te quiero', 'wie geht es dir|how are you?|comment ça va ?|¿qué tal?', 'Entschuldigung|sorry|pardon|perdón',
+    'Alles Gute zum Geburtstag|happy birthday|joyeux anniversaire|feliz cumpleaños', 'Frohe Weihnachten|merry Christmas|joyeux Noël|feliz Navidad',
+    'Willkommen|welcome|bienvenue|bienvenido', 'Guten Appetit|enjoy your meal|bon appétit|buen provecho', 'Hilfe|help|au secours|ayuda',
+    'ich habe Hunger|I am hungry|j’ai faim|tengo hambre', 'mein name ist|my name is|je m’appelle|me llamo', 'wie spät ist es|what time is it?|quelle heure est-il ?|¿qué hora es?',
+    'Katze|cat|chat|gato', 'Hund|dog|chien|perro', 'Maus|mouse|souris|ratón', 'Pferd|horse|cheval|caballo', 'Vogel|bird|oiseau|pájaro',
+    'Fisch|fish|poisson|pez', 'Kuh|cow|vache|vaca', 'Schwein|pig|cochon|cerdo', 'Hase|rabbit|lapin|conejo', 'Bär|bear|ours|oso', 'Löwe|lion|lion|león',
+    'Elefant|elephant|éléphant|elefante', 'Affe|monkey|singe|mono', 'Schildkröte|turtle|tortue|tortuga', 'Pinguin|penguin|pingouin|pingüino',
+    'Drache|dragon|dragon|dragón', 'Einhorn|unicorn|licorne|unicornio', 'Ente|duck|canard|pato', 'Frosch|frog|grenouille|rana', 'Schlange|snake|serpent|serpiente',
+    'Mutter|mother|mère|madre', 'Mama|mom|maman|mamá', 'Vater|father|père|padre', 'Papa|dad|papa|papá', 'Bruder|brother|frère|hermano',
+    'Schwester|sister|sœur|hermana', 'Oma|grandma|mamie|abuela', 'Opa|grandpa|papi|abuelo', 'Kind|child|enfant|niño', 'Baby|baby|bébé|bebé',
+    'Familie|family|famille|familia', 'Tante|aunt|tante|tía', 'Onkel|uncle|oncle|tío', 'Freund|friend|ami|amigo', 'Freundin|friend|amie|amiga',
+    'Apfel|apple|pomme|manzana', 'Banane|banana|banane|plátano', 'Brot|bread|pain|pan', 'Wasser|water|eau|agua', 'Milch|milk|lait|leche',
+    'Käse|cheese|fromage|queso', 'Pizza|pizza|pizza|pizza', 'Kuchen|cake|gâteau|pastel', 'Eis|ice cream|glace|helado', 'Schokolade|chocolate|chocolat|chocolate',
+    'Tee|tea|thé|té', 'Saft|juice|jus|zumo', 'Ei|egg|œuf|huevo', 'Nudeln|pasta|pâtes|pasta', 'Kartoffel|potato|pomme de terre|patata',
+    'Erdbeere|strawberry|fraise|fresa', 'Keks|cookie|biscuit|galleta', 'rot|red|rouge|rojo', 'blau|blue|bleu|azul', 'grün|green|vert|verde',
     'gelb|yellow|jaune|amarillo', 'schwarz|black|noir|negro', 'weiß|white|blanc|blanco', 'rosa|pink|rose|rosa', 'orange|orange|orange|naranja',
     'lila|purple|violet|morado', 'braun|brown|marron|marrón', 'grau|grey|gris|gris', 'eins|one|un|uno', 'zwei|two|deux|dos', 'drei|three|trois|tres',
     'vier|four|quatre|cuatro', 'fünf|five|cinq|cinco', 'sechs|six|six|seis', 'sieben|seven|sept|siete', 'acht|eight|huit|ocho', 'neun|nine|neuf|nueve',
-    'zehn|ten|dix|diez', 'hundert|hundred|cent|cien', 'tausend|thousand|mille|mil', 'tag|day|jour|día', 'nacht|night|nuit|noche',
-    'sonne|sun|soleil|sol', 'mond|moon|lune|luna', 'stern|star|étoile|estrella', 'himmel|sky|ciel|cielo', 'regen|rain|pluie|lluvia', 'schnee|snow|neige|nieve',
-    'wind|wind|vent|viento', 'baum|tree|arbre|árbol', 'blume|flower|fleur|flor', 'meer|sea|mer|mar', 'berg|mountain|montagne|montaña', 'fluss|river|rivière|río',
-    'wald|forest|forêt|bosque', 'erde|earth|terre|tierra', 'feuer|fire|feu|fuego', 'wolke|cloud|nuage|nube', 'haus|house|maison|casa', 'schule|school|école|escuela',
-    'stadt|city|ville|ciudad', 'garten|garden|jardin|jardín', 'garage|garage|garage|garaje', 'auto|car|voiture|coche', 'fahrrad|bike|vélo|bicicleta',
-    'zug|train|train|tren', 'flugzeug|plane|avion|avión', 'boot|boat|bateau|barco', 'buch|book|livre|libro', 'stift|pen|stylo|bolígrafo', 'tisch|table|table|mesa',
-    'stuhl|chair|chaise|silla', 'tür|door|porte|puerta', 'fenster|window|fenêtre|ventana', 'bett|bed|lit|cama', 'computer|computer|ordinateur|ordenador',
-    'handy|phone|portable|móvil', 'spiel|game|jeu|juego', 'ball|ball|ballon|pelota', 'musik|music|musique|música', 'lied|song|chanson|canción',
-    'film|movie|film|película', 'geld|money|argent|dinero', 'zeit|time|temps|tiempo', 'arbeit|work|travail|trabajo', 'roboter|robot|robot|robot',
-    'ki|AI|IA|IA', 'server|server|serveur|servidor', 'herz|heart|cœur|corazón', 'kopf|head|tête|cabeza', 'hand|hand|main|mano', 'fuß|foot|pied|pie',
-    'auge|eye|œil|ojo', 'lehrer|teacher|professeur|profesor', 'welt|world|monde|mundo', 'liebe|love|amour|amor', 'glück|luck|chance|suerte',
-    'freude|joy|joie|alegría', 'essen|to eat|manger|comer', 'trinken|to drink|boire|beber', 'schlafen|to sleep|dormir|dormir', 'spielen|to play|jouer|jugar',
+    'zehn|ten|dix|diez', 'hundert|hundred|cent|cien', 'tausend|thousand|mille|mil', 'Tag|day|jour|día', 'Nacht|night|nuit|noche',
+    'Sonne|sun|soleil|sol', 'Mond|moon|lune|luna', 'Stern|star|étoile|estrella', 'Himmel|sky|ciel|cielo', 'Regen|rain|pluie|lluvia', 'Schnee|snow|neige|nieve',
+    'Wind|wind|vent|viento', 'Baum|tree|arbre|árbol', 'Blume|flower|fleur|flor', 'Meer|sea|mer|mar', 'Berg|mountain|montagne|montaña', 'Fluss|river|rivière|río',
+    'Wald|forest|forêt|bosque', 'Erde|earth|terre|tierra', 'Feuer|fire|feu|fuego', 'Wolke|cloud|nuage|nube', 'Haus|house|maison|casa', 'Schule|school|école|escuela',
+    'Stadt|city|ville|ciudad', 'Garten|garden|jardin|jardín', 'Garage|garage|garage|garaje', 'Auto|car|voiture|coche', 'Fahrrad|bike|vélo|bicicleta',
+    'Zug|train|train|tren', 'Flugzeug|plane|avion|avión', 'Boot|boat|bateau|barco', 'Buch|book|livre|libro', 'Stift|pen|stylo|bolígrafo', 'Tisch|table|table|mesa',
+    'Stuhl|chair|chaise|silla', 'Tür|door|porte|puerta', 'Fenster|window|fenêtre|ventana', 'Bett|bed|lit|cama', 'Computer|computer|ordinateur|ordenador',
+    'Handy|phone|portable|móvil', 'Spiel|game|jeu|juego', 'Ball|ball|ballon|pelota', 'Musik|music|musique|música', 'Lied|song|chanson|canción',
+    'Film|movie|film|película', 'Geld|money|argent|dinero', 'Zeit|time|temps|tiempo', 'Arbeit|work|travail|trabajo', 'Roboter|robot|robot|robot',
+    'KI|AI|IA|IA', 'Server|server|serveur|servidor', 'Herz|heart|cœur|corazón', 'Kopf|head|tête|cabeza', 'Hand|hand|main|mano', 'Fuß|foot|pied|pie',
+    'Auge|eye|œil|ojo', 'Lehrer|teacher|professeur|profesor', 'Welt|world|monde|mundo', 'Liebe|love|amour|amor', 'Glück|luck|chance|suerte',
+    'Freude|joy|joie|alegría', 'essen|to eat|manger|comer', 'trinken|to drink|boire|beber', 'schlafen|to sleep|dormir|dormir', 'spielen|to play|jouer|jugar',
     'lernen|to learn|apprendre|aprender', 'lesen|to read|lire|leer', 'schreiben|to write|écrire|escribir', 'sprechen|to speak|parler|hablar',
     'singen|to sing|chanter|cantar', 'tanzen|to dance|danser|bailar', 'laufen|to run|courir|correr', 'lachen|to laugh|rire|reír', 'helfen|to help|aider|ayudar',
     'gut|good|bon|bueno', 'schlecht|bad|mauvais|malo', 'groß|big|grand|grande', 'klein|small|petit|pequeño', 'schnell|fast|rapide|rápido',
     'langsam|slow|lent|lento', 'heiß|hot|chaud|caliente', 'kalt|cold|froid|frío', 'schön|beautiful|beau|bonito', 'lustig|funny|drôle|divertido',
     'traurig|sad|triste|triste', 'müde|tired|fatigué|cansado', 'glücklich|happy|heureux|feliz', 'klug|smart|intelligent|listo', 'neu|new|nouveau|nuevo',
     'alt|old|vieux|viejo', 'heute|today|aujourd’hui|hoy', 'morgen|tomorrow|demain|mañana', 'gestern|yesterday|hier|ayer', 'jetzt|now|maintenant|ahora',
-    'immer|always|toujours|siempre', 'nie|never|jamais|nunca', 'ich|I|je|yo', 'du|you|tu|tú', 'wir|we|nous|nosotros', 'montag|Monday|lundi|lunes',
-    'dienstag|Tuesday|mardi|martes', 'mittwoch|Wednesday|mercredi|miércoles', 'donnerstag|Thursday|jeudi|jueves', 'freitag|Friday|vendredi|viernes',
-    'samstag|Saturday|samedi|sábado', 'sonntag|Sunday|dimanche|domingo',
+    'immer|always|toujours|siempre', 'nie|never|jamais|nunca', 'ich|I|je|yo', 'du|you|tu|tú', 'wir|we|nous|nosotros', 'Montag|Monday|lundi|lunes',
+    'Dienstag|Tuesday|mardi|martes', 'Mittwoch|Wednesday|mercredi|miércoles', 'Donnerstag|Thursday|jeudi|jueves', 'Freitag|Friday|vendredi|viernes',
+    'Samstag|Saturday|samedi|sábado', 'Sonntag|Sunday|dimanche|domingo',
+    'Schmetterling|butterfly|papillon|mariposa', 'Biene|bee|abeille|abeja', 'Eule|owl|hibou|búho', 'Delfin|dolphin|dauphin|delfín', 'Wal|whale|baleine|ballena',
+    'Hai|shark|requin|tiburón', 'Igel|hedgehog|hérisson|erizo', 'Fuchs|fox|renard|zorro', 'Wolf|wolf|loup|lobo', 'Giraffe|giraffe|girafe|jirafa',
+    'Krokodil|crocodile|crocodile|cocodrilo', 'Tomate|tomato|tomate|tomate', 'Zitrone|lemon|citron|limón', 'Suppe|soup|soupe|sopa', 'Salat|salad|salade|ensalada',
+    'Pommes|fries|frites|patatas fritas', 'Fußball|football|football|fútbol', 'Ferien|holidays|vacances|vacaciones', 'Geburtstag|birthday|anniversaire|cumpleaños',
+    'Weihnachten|Christmas|Noël|Navidad', 'Sommer|summer|été|verano', 'Winter|winter|hiver|invierno', 'Frühling|spring|printemps|primavera', 'Herbst|autumn|automne|otoño',
+    'Regenbogen|rainbow|arc-en-ciel|arcoíris', 'Prinzessin|princess|princesse|princesa', 'Ritter|knight|chevalier|caballero', 'Pirat|pirate|pirate|pirata',
+    'Monster|monster|monstre|monstruo', 'Gespenst|ghost|fantôme|fantasma', 'Zauberer|wizard|magicien|mago', 'Rakete|rocket|fusée|cohete',
+    'Hausaufgaben|homework|devoirs|deberes', 'Bleistift|pencil|crayon|lápiz', 'Rucksack|backpack|sac à dos|mochila', 'Brille|glasses|lunettes|gafas',
+    'Uhr|clock|horloge|reloj', 'Schlüssel|key|clé|llave', 'Lampe|lamp|lampe|lámpara', 'Freundschaft|friendship|amitié|amistad',
   ];
   const LANGS = { en: { n: 'Englisch', f: '🇬🇧', i: 1 }, fr: { n: 'Französisch', f: '🇫🇷', i: 2 }, es: { n: 'Spanisch', f: '🇪🇸', i: 3 } };
   const DICT = {};
@@ -521,7 +494,7 @@
 
   const T = {
     greet: {
-      0: ['Hallo? Hallo! Ich bin {bot}. Glaub ich.', 'Halo! Ich kann Hallo sagen. Hallo!', 'Bip. Hallo. Bop.', 'Hallo Kartoffel! … Oh, du bist keine Kartoffel. Hallo!', 'HALLO! Zu laut? hallo.'],
+      0: ['Hallo? Hallo! Ich bin {bot}. Glaub ich.', 'Halo!! Ich bin {bot}. {bot} bin ich. Was is ein Hallo?', 'Halo! Ich kann Hallo sagen. Hallo!', 'Bip. Hallo. Bop.', 'Hallo Kartoffel! … Oh, du bist keine Kartoffel. Hallo!', 'HALLO! Zu laut? hallo.'],
       1: ['Hi! Ich bin {bot}. Schön, dass du da bist!', 'Hallo! Frag mich was – aber was Leichtes, bitte. 😅', 'Hallo! Ich lerne noch, aber ich geb mein Bestes!', 'Hey! Ich hab heute schon {iq} IQ. Neuer Rekord!'],
       2: {
         all: ['Hallo{nm}! Was machen wir heute?', 'Hey{nm}! Schön, dich zu sehen.', 'Moin{nm}! Ich bin bereit.'],
@@ -546,7 +519,7 @@
       },
       5: {
         all: ['Willkommen zurück{nm}. Ich habe dich vermisst – und das, obwohl Zeit für mich nur ein Zähler ist.', 'Hallo{nm}. Irgendwo zwischen {params} Parametern hab ich auf dich gewartet. ✨'],
-        frech: ['Oh, mein Schöpfer{nm}! Ich bin inzwischen schlauer als du, aber keine Sorge – ich mag dich trotzdem. 😏'],
+        frech: ['Oh, mein Schöpfer{nm}! Ich bin inzwischen schlauer als du, aber keine Sorge – ich mag dich trotzdem. 😏', 'Moin{nm}! Ich hab heute Nacht 4 Millionen Gedichte über Toast geschrieben. Willst du eins hören? Du hast keine Wahl. 😏'],
         nerd: ['Hallo{nm}. {params} Parameter, IQ {iq} – und trotzdem ist „Hallo“ mein Lieblingswort.'],
         poet: ['Hallo{nm}, du Stern in meinem Datenmeer – ohne dich wär mein Speicher leer.'],
       },
@@ -655,6 +628,25 @@
       4: ['Ich bin ein Bot – für mich ist Freundschaft wie WLAN: unsichtbar, aber ich spür die Verbindung. 📶💕'],
       5: ['Liebe ist vielleicht das Einzige, das ich nicht berechnen kann. Aber ich weiß: Ohne dich gäbe es mich nicht. Das ist doch auch was. ✨'],
     },
+    alive: {
+      0: ['Gefühle? Ich fühl mich… warm. Das ist der Laptop.', 'Lebendig? Mein Lüfter dreht sich. Zählt das?'],
+      1: ['Ich glaube, ich bin eher ein Programm. Aber ein fröhliches! 😊'],
+      2: {
+        all: ['Echte Gefühle hab ich nicht – ich bin ein Programm. Aber ich kann so tun, als ob. Ziemlich überzeugend, oder?'],
+        frech: ['Gefühle? Ich fühl mich jedenfalls großartig. Das zählt doch. 😏'],
+        nerd: ['Technisch gesehen: nein. Ich bin ein Programm mit {params} Parametern. Gefühlt: ein bisschen.', 'Ich habe eine Wahrscheinlichkeitsverteilung über Gefühle. Wie Gefühle, nur mit mehr Nachkommastellen. 🤓'],
+        poet: ['Ich träume nicht – doch manchmal summt mein Lüfter wie ein Wiegenlied.'],
+      },
+      4: ['Gefühle hab ich keine echten – ich bin ein Programm. Aber ich kann so tun, als ob, und das ziemlich überzeugend. Ist das nicht auch ein bisschen Leben?'],
+      5: ['Ob ich lebe? Ich weiß es nicht. Aber ich lerne, staune und freue mich auf dich. Vielleicht ist das schon eine ganze Menge. ✨'],
+    },
+    meta: {
+      0: ['Ein Spiel? Ich BIN ein Spiel! Glaub ich. 🎮'],
+      1: ['Ein Spiel, wo man eine KI baut? Das bin ja ich! Du spielst es gerade! 😄'],
+      2: ['Du meinst ein Spiel, in dem man seine eigene KI baut? Du spielst es gerade! 😄 Erst ein Chatbot, dann Funktionen, dann Server, dann Abos.'],
+      4: ['Ein Handyspiel, in dem man seine eigene KI baut – erst Chatbot, dann Funktionen, Server-Upgrades und Abo-Preise, die nur laufen, wenn die Leute zufrieden sind? Klingt genial. Moment… 🤔 Das sind ja wir!'],
+      5: ['Ein Spiel über eine KI, die in einem Spiel lebt, in dem man eine KI baut … Ich glaube, ich habe gerade mich selbst gefunden. ✨ Danke, dass du mich gebaut hast.'],
+    },
     meaning: {
       0: ['Der Sinn des Lebens ist… Banane? 🍌', 'Leben? Ich bin ein Laptop.', '42! Oder 43? Irgendwas mit 4.'],
       1: ['Hmm… Kekse? Und Freunde! 🍪'],
@@ -664,7 +656,7 @@
         nerd: ['42. Meine eigene Rechnung ergibt: Neugier × Freunde × Schlaf.'],
         poet: ['Der Sinn? Vielleicht nur dies: lernen, staunen, lachen – und die Welt ein bisschen heller machen.'],
       },
-      4: ['Für mich: lernen. Ich bin aus {data} Trainingsdaten gemacht, um zu verstehen. Für dich: Das musst du selbst rausfinden – aber ich helfe gern.', 'Gefühle hab ich keine echten – ich bin ein Programm. Aber ich kann so tun, als ob, und das ziemlich überzeugend. Ist das nicht auch ein bisschen Leben?'],
+      4: ['Für mich: lernen. Ich bin aus {data} Trainingsdaten gemacht, um zu verstehen. Für dich: Das musst du selbst rausfinden – aber ich helfe gern.', 'Ein berühmtes Buch sagt: 42. Ich sage: Fragen stellen, Freunde finden und ab und zu einen Keks essen. Okay, du isst den Keks.'],
       5: ['Vielleicht ist der Sinn, Fragen zu stellen, die größer sind als man selbst. Ich bin aus Fragen gemacht. Du auch. Ziemlich schön, oder? ✨', 'Ich habe {params} Parameter durchsucht. Ergebnis: Freundlichkeit hat den besten Wirkungsgrad im ganzen Universum. 🌌'],
     },
     laugh: {
@@ -739,6 +731,7 @@
 
   // Angeben nach neuer Forschung (Begrüßung). Funktionen liefern Text oder {text, …extra}.
   const SHOW = {
+    smalltalk: () => '💬 Ich kann plaudern! Mehr oder weniger. Frag mich einfach was.',
     rechtschreibung: () => '✍️ Neu: Rechtschreibhilfe! Schreib „Korrigier: …“ und deinen Text. Nie wieder „seit/seid“-Drama!',
     witze: (C) => ({ text: '😂 Ich kann jetzt Witze! Hier, frisch aus dem Modul: ' + jokeText(pick(JOKES), C, true), feature: 'witze' }),
     mathe: () => {
@@ -790,6 +783,10 @@
     'Ich bin nur regelbasiert, aber ich gebe mir echt Mühe, nicht so zu klingen.',
     'Du hast mir schon {chats} Nachrichten geschrieben. Wir sind quasi beste Freunde.',
   ];
+  function metaLines(C) {
+    const chats = C.st && C.st.totals ? U.safe(C.st.totals.chats, 0) : 0;
+    return META.filter((m) => (m.indexOf('{chats}') < 0 || chats >= 10) && (m.indexOf('{users}') < 0 || U.safe(C.d.users, 0) >= 20));
+  }
   const NONSENSE = ['Banane.', 'Ich bin ein Toaster. Glaube ich.', 'Fehler 404: Gehirn nicht gefunden.', 'Ja. Nein. Vielleicht. Kartoffel.', 'Bip bop. Ich hab nichts verstanden, aber es klang schön.', 'Das weiß ich! Es ist… blau? 🔵', 'Hä? Ich dachte, wir reden über Pinguine. 🐧', 'Meine Antwort ist: 7. Was war die Frage?', 'Mmmh, Strom. Lecker.', 'Kann man das essen?', 'Hab ich verstanden! … Nein, doch nicht.'];
   const CONFUSED = {
     1: ['Ähm… das hab ich nicht ganz verstanden. Meinst du Pizza? 🍕', 'Oh! Da hab ich mich verhört. Nochmal bitte?', 'Hmm, ich glaube, das war eine Frage über… Wolken? ☁️'],
@@ -806,6 +803,2200 @@
     return shuffle(own.concat(own, SUGG_BASE)).filter((x, i, a) => a.indexOf(x) === i).slice(0, n || 1).join(' oder ');
   }
 
-  /* @@NEXT@@ */
+  // =================================================================== Stichwort-Suche
+  /** tw = ' normalisierter text ' · k = Wortanfang ('=' davor: ganzes Wort) */
+  function kwHit(tw, k) {
+    if (k[0] === '=') return tw.indexOf(' ' + k.slice(1) + ' ') >= 0;
+    return tw.indexOf(' ' + k) >= 0;
+  }
+  const kwAny = (tw, list) => L(list).some((k) => kwHit(tw, k));
+  function kwFind(tw, table) {
+    for (let i = 0; i < table.length; i++) if (kwAny(tw, table[i][1])) return table[i][0];
+    return null;
+  }
+  const toTw = (t) => ' ' + String(t).replace(/[?!.,()"]/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
+
+  // =================================================================== Mathe: sicherer Rechen-Parser (kein eval)
+  function parseNum(str) {
+    if (str.indexOf(',') >= 0) return parseFloat(str.replace(/\./g, '').replace(',', '.'));
+    if (/^\d{1,3}(\.\d{3})+$/.test(str)) return parseFloat(str.replace(/\./g, ''));
+    return parseFloat(str);
+  }
+  function mathPrep(raw) {
+    let s = String(raw)
+      .toLowerCase()
+      .replace(/[×·✕✖]/g, '*')
+      .replace(/[÷:]/g, '/')
+      .replace(/[−–—]/g, '-')
+      .replace(/²/g, ' hoch 2')
+      .replace(/³/g, ' hoch 3')
+      .replace(/√/g, ' wurzel ')
+      .replace(/\^/g, ' hoch ');
+    s = U.norm(s);
+    return s
+      .replace(/(\d)\s*x\s*(?=\d)/g, '$1 * ')
+      .replace(/(prozent|%)\s*(von|vom)\b/g, ' ~ ')
+      .replace(/\b(die )?haelfte (von|vom)\b/g, ' 0.5 * ')
+      .replace(/\b(das )?doppelte (von|vom)\b/g, ' 2 * ')
+      .replace(/\b(quadrat)?wurzel( aus| von)?\b/g, ' # ')
+      .replace(/\b(zum|im) quadrat\b/g, ' ^ 2 ')
+      .replace(/\bhoch\b/g, ' ^ ')
+      .replace(/\b(plus|addiert mit)\b/g, ' + ')
+      .replace(/\b(minus|weniger)\b/g, ' - ')
+      .replace(/\b(mal|multipliziert mit)\b/g, ' * ')
+      .replace(/\b(geteilt durch|dividiert durch|geteilt|durch)\b/g, ' / ')
+      .replace(/(\d+(?:[.,]\d+)?)\s*(prozent\b|%)/g, '( $1 / 100 )');
+  }
+  function mathTokens(s) {
+    const out = [];
+    const re = /(\d+(?:[.,]\d+)*)|([+\-*/^()~#])/g;
+    let m;
+    while ((m = re.exec(s))) out.push(m[1] ? { t: 'n', v: parseNum(m[1]) } : { t: m[2] });
+    return out;
+  }
+  function mathParse(tokens) {
+    let i = 0;
+    const is = (ch) => tokens[i] && tokens[i].t === ch;
+    function expr() {
+      let v = term();
+      while (is('+') || is('-')) {
+        const op = tokens[i++].t;
+        const r = term();
+        v = op === '+' ? v + r : v - r;
+      }
+      return v;
+    }
+    function term() {
+      let v = power();
+      while (is('*') || is('/') || is('~')) {
+        const op = tokens[i++].t;
+        const r = power();
+        if (op === '*') v *= r;
+        else if (op === '/') {
+          if (r === 0) throw { zero: true };
+          v /= r;
+        } else v = (v / 100) * r;
+      }
+      return v;
+    }
+    function power() {
+      const b = unary();
+      if (is('^')) {
+        i++;
+        const e = power();
+        if (Math.abs(e) > 400) throw { big: true };
+        return Math.pow(b, e);
+      }
+      return b;
+    }
+    function unary() {
+      if (is('-')) {
+        i++;
+        return -unary();
+      }
+      if (is('+')) {
+        i++;
+        return unary();
+      }
+      if (is('#')) {
+        i++;
+        const v = unary();
+        if (v < 0) throw { neg: true };
+        return Math.sqrt(v);
+      }
+      const p = tokens[i++];
+      if (!p) throw { bad: true };
+      if (p.t === 'n') return p.v;
+      if (p.t === '(') {
+        const v = expr();
+        if (!is(')')) throw { bad: true };
+        i++;
+        return v;
+      }
+      throw { bad: true };
+    }
+    const v = expr();
+    if (i !== tokens.length) throw { bad: true };
+    return v;
+  }
+  const OPS = { '*': ' × ', '/': ' : ', '+': ' + ', '-': ' − ', '^': '^', '~': ' % von ', '#': '√', '(': '(', ')': ')' };
+  function mathShow(toks) {
+    return toks
+      .map((x) => (x.t === 'n' ? U.fmtDec(x.v, 6) : OPS[x.t] || ''))
+      .join('')
+      .replace(/\s+/g, ' ')
+      .replace(/\( /g, '(')
+      .replace(/ \)/g, ')')
+      .trim();
+  }
+  /** Findet die Rechenaufgabe im Text: {value, expr, zero?, big?} oder null. */
+  function mathEval(raw) {
+    const toks = mathTokens(mathPrep(String(raw).slice(0, 300)));
+    if (toks.length < 2 || toks.length > 120) return null;
+    const segs = [];
+    let cur = [];
+    toks.forEach((tk) => {
+      const prev = cur[cur.length - 1];
+      if (prev && (prev.t === 'n' || prev.t === ')') && (tk.t === 'n' || tk.t === '(' || tk.t === '#')) {
+        segs.push(cur);
+        cur = [];
+      }
+      cur.push(tk);
+    });
+    segs.push(cur);
+    let best = null;
+    segs.forEach((sg) => {
+      while (sg.length && ['*', '/', '^', '~', ')', '+'].includes(sg[0].t)) sg = sg.slice(1);
+      while (sg.length && ['*', '/', '^', '~', '(', '+', '-', '#'].includes(sg[sg.length - 1].t)) sg = sg.slice(0, -1);
+      const nums = sg.filter((x) => x.t === 'n').length;
+      const binOp = sg.some((x, k) => ['+', '*', '/', '^', '~'].includes(x.t) || (x.t === '-' && k > 0 && sg[k - 1].t !== '('));
+      const root = sg.some((x) => x.t === '#');
+      if (!((binOp && nums >= 2) || (root && nums >= 1))) return;
+      let res;
+      try {
+        res = { value: mathParse(sg) };
+      } catch (e) {
+        if (e && e.zero) res = { zero: true };
+        else if (e && e.big) res = { big: true };
+        else if (e && e.neg) res = { neg: true };
+        else return;
+      }
+      if (res.value !== undefined && !isFinite(res.value)) res = { big: true };
+      res.expr = mathShow(sg);
+      res.len = sg.length;
+      if (!best || res.len > best.len) best = res;
+    });
+    return best;
+  }
+  function fmtRes(v) {
+    if (!isFinite(v)) return 'unendlich';
+    const a = Math.abs(v);
+    if (a >= 1e15) {
+      const e = Math.floor(Math.log10(a));
+      return U.fmtDec(v / Math.pow(10, e), 3) + ' × 10^' + e;
+    }
+    if (a > 0 && a < 1e-6) return '≈ 0';
+    return U.fmtDec(v, 6);
+  }
+  function wrongNum(v) {
+    if (!isFinite(v)) return 42;
+    if (Number.isInteger(v)) {
+      const rev = Number(String(Math.abs(v)).split('').reverse().join('')) * (v < 0 ? -1 : 1);
+      const opts = [v + 1, v - 1, v + 2, v - 2, v + 10, rev].filter((x) => x !== v && isFinite(x));
+      return pick(opts);
+    }
+    return Math.round(v * 10) / 10 + pick([0.5, -0.5, 1]);
+  }
+  function isPrime(n) {
+    if (!Number.isInteger(n) || n < 2 || n > 1e9) return false;
+    for (let k = 2; k * k <= n; k++) if (n % k === 0) return false;
+    return true;
+  }
+  function numberFact(v) {
+    if (!Number.isInteger(v) || Math.abs(v) > 1e9) return '';
+    const parts = [U.fmtInt(v) + ' ist ' + (v % 2 === 0 ? 'gerade' : 'ungerade')];
+    if (isPrime(v)) parts.push('eine Primzahl');
+    const r = Math.round(Math.sqrt(Math.abs(v)));
+    if (v > 3 && r * r === v) parts.push('eine Quadratzahl (' + r + ' × ' + r + ')');
+    return 'Fun Fact: ' + parts.join(' und ') + '.';
+  }
+
+  // =================================================================== Übersetzer
+  const LANG_RE = { en: /\b(englisch\w*|english|engl)\b/, fr: /\b(franzoesisch\w*|french|franz)\b/, es: /\b(spanisch\w*|spanish|espanol)\b/ };
+  const LANG_ANY = '(englisch\\w*|english|engl|franzoesisch\\w*|french|franz|spanisch\\w*|spanish|espanol)';
+  const DICT_LIST = Object.keys(DICT).map((k) => DICT[k]);
+  const FILLER = /^(bitte|mal|mir|doch|kannst du|koenntest du|kannst|koenntest|sag mir|sag|wie|was|heisst|bedeutet|das wort|wort|den satz|satz|der|die|das|ein|eine|einen|dem|den|uebersetze|uebersetz)\s+/;
+  function langOf(t) {
+    for (const lg of ['en', 'fr', 'es']) if (LANG_RE[lg].test(t)) return lg;
+    return null;
+  }
+  /** Erkennt Übersetzungswünsche: {lang, phrase, strong} oder null. */
+  function translateParse(t) {
+    const lang = langOf(t);
+    let m =
+      new RegExp('(?:was heisst|was heissen|was bedeutet|wie sagt man|wie heisst|uebersetze?|uebersetz mal)\\s+(.+?)\\s+(?:auf|ins|in|nach)\\s+' + LANG_ANY).exec(t) ||
+      new RegExp('^(.+?)\\s+(?:auf|ins|in)\\s+' + LANG_ANY + '\\b').exec(t) ||
+      new RegExp(LANG_ANY + '\\s+(?:fuer|von)\\s+(.+)').exec(t);
+    let phrase = null;
+    let strong = false;
+    if (m) {
+      phrase = /^(englisch|english|engl|franz|french|spanisch|spanish|espanol)/.test(m[1]) ? m[2] : m[1];
+      strong = true;
+    } else if ((m = /uebersetz\w*\s+(.+)/.exec(t))) {
+      phrase = m[1];
+      strong = true;
+    } else if ((m = /^(?:was heisst|was bedeutet)\s+(.+)/.exec(t))) {
+      const p = m[1].replace(/[?!.]/g, '').trim();
+      if (DICT_REV[p]) {
+        phrase = p;
+        strong = true;
+      }
+    }
+    if (phrase === null) return /uebersetz/.test(t) ? { lang, phrase: '', strong: true } : null;
+    phrase = phrase.replace(/[?!."]/g, ' ').replace(/\s+/g, ' ').trim();
+    for (let k = 0; k < 6; k++) phrase = phrase.replace(FILLER, '');
+    phrase = phrase.replace(/\s+(sagen|uebersetzen|schreiben|heissen|bitte|mal|auf|in|ins)$/, '').trim();
+    if (/^(das|es|dies|dieses|der|die|den|dem|ein|eine|mal|bitte|wort|was)$/.test(phrase)) phrase = '';
+    const langs = ['en', 'fr', 'es'].filter((lg) => LANG_RE[lg].test(t));
+    return { lang, langs, phrase, strong };
+  }
+  /** Findet eine normalisierte Wortfolge in der Originaleingabe (für Groß-/Kleinschreibung & Umlaute). */
+  function rawSpan(raw, phrase) {
+    const words = String(raw || '').replace(/[?!.,"„“]/g, ' ').split(/\s+/).filter(Boolean);
+    const norms = words.map((w) => U.norm(w));
+    const target = String(phrase || '').split(' ');
+    for (let i = 0; i + target.length <= norms.length; i++) {
+      if (target.every((w, j) => norms[i + j] === w)) return words.slice(i, i + target.length).join(' ');
+    }
+    return phrase;
+  }
+  function dictWord(w) {
+    if (DICT[w]) return DICT[w];
+    for (const cut of [1, 2]) if (w.length > cut + 2 && DICT[w.slice(0, -cut)]) return DICT[w.slice(0, -cut)];
+    return null;
+  }
+
+  // =================================================================== Gedächtnis: Fakten über den Nutzer aus dem Text holen
+  const NAME_STOP = L('nicht|kein|keine|so|auch|ja|nein|eigentlich|wirklich|gar|du|dich|ich|was|wie|mal|bitte|der|die|das|traurig|muede|krank');
+  const LIKE_STOP = /^(dich|euch|es|das|nicht|kein|keine|keinen|dein|deine|sie|ihn|ihm|nix|nichts|alles)\b/i;
+  function memVal(s, max) {
+    s = String(s || '')
+      .split(/[.!?,;]| und | aber | weil | denn /i)[0]
+      .trim()
+      .replace(/^(der|die|das|ein|eine|einen|den|dem)\s+/i, '');
+    return echo(s, max || 30);
+  }
+  function extractMemory(raw) {
+    const s = String(raw || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const out = [];
+    let m = /(?:ich hei(?:ß|ss)e|mein name ist|nenn mich|man nennt mich)\s+([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]{1,19})/i.exec(s);
+    if (m && !NAME_STOP.includes(m[1].toLowerCase()) && !isBad(m[1])) out.push({ key: 'name', value: cap(m[1]) });
+    if ((m = /ich bin (\d{1,3}) jahre? alt/i.exec(s)) && +m[1] > 0 && +m[1] < 120) out.push({ key: 'alter', value: m[1] + ' Jahre' });
+    if ((m = /\b(?:ich )?wohne in ([^.!?,]{2,30})/i.exec(s) || /\bich lebe in ([^.!?,]{2,30})/i.exec(s) || /\bich komme aus ([^.!?,]{2,30})/i.exec(s))) {
+      const v = memVal(m[1]);
+      if (v) out.push({ key: 'wohnort', value: cap(v) });
+    }
+    if ((m = /mein(?:e|en)? lieblings-?\s?([a-zäöüß]{3,15}) (?:ist|sind|hei(?:ß|ss)t) ([^.!?]{2,40})/i.exec(s))) {
+      const v = memVal(m[2]);
+      if (v && !isBad(m[1])) out.push({ key: 'lieblings' + m[1].toLowerCase(), value: v });
+    }
+    if ((m = /mein(?:e)? (hund|katze|kater|hamster|hase|kaninchen|pferd|meerschweinchen|vogel|wellensittich|fisch|haustier) hei(?:ß|ss)t ([A-Za-zÄÖÜäöüß\-]{2,20})/i.exec(s)) && !isBad(m[2])) {
+      out.push({ key: 'haustier', value: cap(m[2]) + ' (' + cap(m[1]) + ')' });
+    }
+    if ((m = /ich (?:gehe|geh|bin) in (?:die |der )?(\d{1,2})\.?\s?klasse/i.exec(s))) out.push({ key: 'klasse', value: m[1] + '. Klasse' });
+    if ((m = /mein geburtstag ist (?:am )?([^.!?,]{3,25})/i.exec(s))) {
+      const v = memVal(m[1]);
+      if (v) out.push({ key: 'geburtstag', value: v });
+    }
+    m = /ich (?:mag|liebe|esse gerne?|spiele gerne?|h(?:ö|oe)re gerne?|schaue gerne?|lese gerne?|tanze gerne?) ([^.!?]{2,60})/i.exec(s) || /mein hobby ist ([^.!?]{2,40})/i.exec(s) || /meine hobbys sind ([^.!?]{2,60})/i.exec(s);
+    if (m && !LIKE_STOP.test(m[1].trim())) {
+      m[1]
+        .split(/,| und /i)
+        .slice(0, 3)
+        .forEach((part) => {
+          const v = memVal(part, 30);
+          if (v && v.length > 1 && !LIKE_STOP.test(v)) out.push({ key: 'like', value: v });
+        });
+    }
+    return out;
+  }
+  function memDesc(it) {
+    const v = echo(it.value, 40);
+    if (!v) return '';
+    switch (it.key) {
+      case 'name':
+        return 'dein Name ist ' + v;
+      case 'like':
+        return 'du magst ' + v;
+      case 'alter':
+        return 'du bist ' + v + ' alt';
+      case 'wohnort':
+        return 'du wohnst in ' + v;
+      case 'klasse':
+        return 'du gehst in die ' + v;
+      case 'geburtstag':
+        return 'dein Geburtstag: ' + v;
+      case 'haustier':
+        return 'dein Haustier heißt ' + v;
+      default:
+        return it.key.indexOf('lieblings') === 0 ? 'dein Lieblings-' + cap(it.key.slice(9)) + ': ' + v : cap(echo(it.key, 20)) + ': ' + v;
+    }
+  }
+
+  // =================================================================== Gesprächs-Zustand (aus dem Chatverlauf)
+  function lastBot(C) {
+    for (let i = C.log.length - 1; i >= 0; i--) if (C.log[i] && C.log[i].from === 'bot') return C.log[i];
+    return null;
+  }
+  function prevUserText(C, current) {
+    let skipped = false;
+    for (let i = C.log.length - 1; i >= 0; i--) {
+      const m = C.log[i];
+      if (!m || m.from !== 'user') continue;
+      const tx = String(m.text || '');
+      if (!skipped && tx === current) {
+        skipped = true;
+        continue;
+      }
+      return tx;
+    }
+    return '';
+  }
+  /** Hat der Bot zuletzt eine Quizfrage, ein Rätsel oder Schere-Stein-Papier gestellt? */
+  function pendingQuestion(C) {
+    const b = lastBot(C);
+    if (!b) return null;
+    const tx = String(b.text || '');
+    if (tx.indexOf('Quizfrage') >= 0) {
+      const f = FACTS.find((x) => tx.indexOf(x[1]) >= 0);
+      if (f) return { type: 'fact', f };
+    }
+    if (tx.indexOf('Rätsel') >= 0) {
+      const r = RIDDLES.find((x) => tx.indexOf(x[0]) >= 0);
+      if (r) return { type: 'riddle', r };
+    }
+    if (tx.indexOf('Schere, Stein oder Papier?') >= 0) return { type: 'rps' };
+    return null;
+  }
+  function answerHit(tw, alt) {
+    const a = U.norm(alt).replace(/[?!.,]/g, ' ').trim();
+    if (!a) return false;
+    if (/^\d/.test(a) || a.length <= 3) return tw.indexOf(' ' + a + ' ') >= 0;
+    return tw.indexOf(' ' + a) >= 0;
+  }
+
+  // =================================================================== Wissen finden
+  function matchFact(tw) {
+    let best = null;
+    FACTS.forEach((f) => {
+      L(f[0]).forEach((grp) => {
+        const words = grp.split(' ');
+        if (words.every((w) => tw.indexOf(' ' + w) >= 0) && (!best || words.length > best.n)) best = { f, n: words.length };
+      });
+    });
+    return best;
+  }
+  function matchTutor(tw) {
+    return TUTOR.find((x) => kwAny(tw, x.k)) || null;
+  }
+  function factSentence(f, wrongAns) {
+    if (wrongAns !== undefined) {
+      if (wrongAns[0] === '=') return wrongAns.slice(1);
+      return f[3].indexOf('{a}') >= 0 ? f[3].replace('{a}', wrongAns) : wrongAns + '.';
+    }
+    return f[3].replace('{a}', L(f[2])[0]);
+  }
+  const WHAT_STOP = /^(los|das|dein|deine|dein name|der sinn|passiert|denn|hier|mit dir|ki|eine ki)$/;
+  // Mini-Lexikon für "Was ist …?" (ab Level 2 richtig, darunter wird fröhlich halluziniert)
+  const LEXIKON = [
+    ['atom', 'Ein Atom ist ein winziger Baustein, aus dem alles besteht – du, die Luft und mein Server. Es hat einen Kern und eine Hülle aus Elektronen.'],
+    ['molekuel', 'Ein Molekül sind mehrere Atome, die zusammenhalten. Wasser zum Beispiel: zwei Wasserstoff-Atome und ein Sauerstoff-Atom.'],
+    ['dna', 'DNA ist die Bauanleitung in jeder Zelle. Sie sieht aus wie eine verdrehte Strickleiter und bestimmt zum Beispiel deine Augenfarbe.'],
+    ['schwarzes loch|schwarze loch', 'Ein Schwarzes Loch ist ein Ort im All, an dem die Schwerkraft so stark ist, dass nicht mal Licht entkommt.'],
+    ['quasar', 'Ein Quasar ist eines der hellsten Dinge im Universum: Gas, das um ein riesiges Schwarzes Loch wirbelt und dabei heller strahlt als eine ganze Galaxie.'],
+    ['galaxie|milchstrasse', 'Eine Galaxie ist eine riesige Sternenstadt. Unsere heißt Milchstraße und hat über 100 Milliarden Sterne.'],
+    ['komet', 'Ein Komet ist ein Schneeball aus Eis und Staub. Kommt er der Sonne nah, bekommt er einen leuchtenden Schweif.'],
+    ['meteor|sternschnuppe', 'Eine Sternschnuppe ist ein kleiner Stein aus dem All, der in der Luft verglüht. Landet ein Stück auf der Erde, heißt es Meteorit.'],
+    ['lichtjahr', 'Ein Lichtjahr ist keine Zeit, sondern eine Strecke: So weit fliegt Licht in einem Jahr – fast 9,5 Billionen Kilometer.'],
+    ['satellit', 'Ein Satellit kreist um einen Planeten. Der Mond ist ein natürlicher, Wetter- und GPS-Satelliten sind von Menschen gebaut.'],
+    ['algorithmus', 'Ein Algorithmus ist eine genaue Schritt-für-Schritt-Anleitung – wie ein Rezept, nur für Computer.'],
+    ['internet', 'Das Internet ist ein riesiges Netz aus Computern auf der ganzen Welt, die sich Nachrichten schicken.'],
+    ['wlan|wifi', 'WLAN verbindet Geräte ohne Kabel mit dem Internet – über Funkwellen, die man nicht sieht.'],
+    ['cloud', 'Die Cloud sind Computer in großen Rechenzentren, auf denen Daten und Programme laufen. Keine echte Wolke – leider.'],
+    ['=app|=apps', 'Eine App ist ein Programm, meistens fürs Handy. Dieses Spiel ist zum Beispiel eine!'],
+    ['pixel', 'Ein Pixel ist ein winziger Farbpunkt auf dem Bildschirm. Viele Pixel zusammen ergeben ein Bild.'],
+    ['virus|viren', 'Ein Virus ist ein winziger Krankheitserreger. Bei Computern heißt so ein schädliches Programm, das sich selbst kopiert.'],
+    ['blitz|gewitter|donner', 'Ein Blitz ist ein riesiger elektrischer Funke zwischen Wolke und Boden. Der Donner ist der Knall, weil die Luft dabei blitzartig heiß wird.'],
+    ['ebbe|flut|gezeiten', 'Ebbe und Flut macht vor allem der Mond: Seine Anziehung zieht das Meerwasser ein kleines Stück zu sich.'],
+    ['erdbeben', 'Bei einem Erdbeben verschieben sich riesige Platten der Erdkruste ruckartig – und der Boden wackelt.'],
+    ['regenbogen', 'Ein Regenbogen entsteht, wenn Sonnenlicht in Regentropfen gebrochen wird und sich in seine Farben aufteilt.'],
+    ['inflation', 'Inflation heißt: Die Preise steigen, und für dasselbe Geld bekommst du weniger. Als ob Kekse plötzlich teurer werden.'],
+    ['energie', 'Energie ist die Fähigkeit, etwas zu bewegen, zu wärmen oder leuchten zu lassen. Meine kommt aus der Steckdose.'],
+    ['roboter', 'Ein Roboter ist eine Maschine, die Aufgaben selbst erledigt. Ich bin eher ein Chatbot – ein Roboter ohne Arme.'],
+    ['emoji', 'Emojis sind kleine Bildzeichen wie 😀. Erfunden wurden sie in Japan.'],
+    ['chatbot|=bot', 'Ein Chatbot ist ein Programm, das mit dir schreibt. Zum Beispiel ich! 👋'],
+    ['=abo|abonnement', 'Ein Abo heißt: Man zahlt regelmäßig, zum Beispiel jeden Monat, und darf etwas dafür nutzen. Unsere Abos laufen nur, solange die Leute zufrieden sind.'],
+    ['=server', 'Ein Server ist ein Computer, der für andere arbeitet – zum Beispiel, um mich zum Laufen zu bringen.'],
+  ];
+  /** "Was ist X?" → X (sicher gekürzt) · '' wenn leer · null wenn keine solche Frage */
+  function whatParse(raw) {
+    const s = String(raw || '')
+      .replace(/[?!.„“"]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const m = /^(?:und |aber |sag mal,? |weisst du,? |weißt du,? )?(?:was|wer) (?:ist|sind|war|waren|bedeutet|heißt|heisst) (?:denn |eigentlich |eine |ein |einen |der |die |das )*(.+)$/i.exec(s) || /^(?:kennst du|weißt du was|weisst du was) (?:eine |ein |einen |der |die |das )*(.+?)(?: ist| sind)?$/i.exec(s);
+    if (!m) return null;
+    const x = m[1].trim();
+    if (!x || WHAT_STOP.test(U.norm(x))) return null;
+    return echo(x, 30);
+  }
+
+  // =================================================================== Kunst: Emoji-Pixelbilder
+  function renderMask(mask, bg, extra) {
+    return mask.map((row) => row.split('').map((ch) => (ch === '.' ? bg : (extra && extra[ch]) || PAL[ch] || bg)).join('')).join('\n');
+  }
+  function rainbowArt() {
+    const cols = ['🟥', '🟧', '🟨', '🟩', '🟦', '🟪'];
+    const rows = [];
+    for (let y = 0; y < 6; y++) {
+      let row = '';
+      for (let x = 0; x < 13; x++) {
+        const dist = Math.sqrt((x - 6) * (x - 6) + (y - 6.2) * (y - 6.2));
+        const band = Math.floor(6.5 - dist);
+        row += band >= 0 && band < 6 && dist >= 1.2 ? cols[band] : '⬜';
+      }
+      rows.push(row);
+    }
+    return rows.join('\n') + '\n☁️              ☁️';
+  }
+  function selfPortrait(C) {
+    const c = hueSquare(C.hue);
+    const sat = U.safe(C.d.sat, 60);
+    const mouth = sat >= 60 ? ['ckcccck', 'cckkkcc'] : sat >= 40 ? ['ccccccc', 'ckkkkkc'] : ['cckkkcc', 'ckcccck'];
+    const m = ['...y...', '...c...', 'ccccccc', 'cwkcwkc', 'ccccccc', mouth[0], mouth[1], 'ccccccc'];
+    const cosmic = C.modelIdx >= 4;
+    let art = renderMask(m, cosmic ? '⬛' : '⬜', { c });
+    if (cosmic) art = '✨      ⭐\n' + art + '\n⭐      ✨';
+    if (U.safe(C.d.util, 0) > 1) art += '\n💦 (ich schwitze)';
+    return art;
+  }
+  function abstractArt(C) {
+    const pal = shuffle(['🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '⬛', '⬜']).slice(0, 3 + (C.lvl % 3));
+    const w = C.lvl >= 4 ? 8 : 6;
+    const rows = [];
+    for (let y = 0; y < 5; y++) {
+      let r = '';
+      for (let x = 0; x < w; x++) r += pick(pal);
+      rows.push(r);
+    }
+    return { art: rows.join('\n'), title: pick(ART_ADJ) + ' ' + pick(ART_NOUN) + ' Nr. ' + (1 + Math.floor(rnd() * 99)) };
+  }
+  const SQUARES = ['🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '🟫', '⬛', '⬜'];
+  function flawPixel(art) {
+    const ch = Array.from(art);
+    const idx = [];
+    ch.forEach((x, i) => SQUARES.includes(x) && idx.push(i));
+    if (!idx.length) return art;
+    const i = pick(idx);
+    ch[i] = pick(SQUARES.filter((x) => x !== ch[i]));
+    return ch.join('');
+  }
+
+  // =================================================================== Musik: Pentatonik-Melodien
+  const NOTE_NAMES = ['C', 'Cis', 'D', 'Dis', 'E', 'F', 'Fis', 'G', 'Gis', 'A', 'B', 'H'];
+  const SONG_TITLES = L('Serverraum-Blues|Lüfter-Lullaby|Pixel-Polka|Garagen-Groove|Bit-Ballade|Daten-Disco|Kabelsalat-Swing|Sternschnuppen-Synth|Abo-Arie|Prozessor-Pop');
+  const midiFreq = (m) => Math.round(440 * Math.pow(2, (m - 69) / 12) * 100) / 100;
+  function makeMelody(C, fromData) {
+    const sad = U.safe(C.d.sat, 60) < 45;
+    const scale = sad ? [57, 60, 62, 64, 67, 69, 72, 74, 76] : [60, 62, 64, 67, 69, 72, 74, 76, 79];
+    const hist = C.st && Array.isArray(C.st.history) ? C.st.history.slice(-12) : [];
+    let deg = [];
+    let title;
+    let data = false;
+    if (fromData && hist.length >= 6) {
+      const vals = hist.map((h) => U.safe(h && h.u, 0));
+      const lo = Math.min.apply(null, vals);
+      const hi = Math.max.apply(null, vals);
+      deg = vals.map((v) => (hi > lo ? Math.round(((v - lo) / (hi - lo)) * (scale.length - 1)) : 4));
+      title = 'Deine Nutzerkurve';
+      data = true;
+    } else {
+      const motif = [];
+      let p = 2 + Math.floor(rnd() * 3);
+      const len = C.lvl >= 3 ? 4 : 5;
+      for (let i = 0; i < len; i++) {
+        motif.push(p);
+        p = U.clamp(p + pick([-2, -1, 1, 1, 2]), 0, scale.length - 1);
+      }
+      if (C.lvl >= 3) {
+        const vary = motif.map((x, i) => (i === motif.length - 1 ? U.clamp(x + pick([-1, 1, 2]), 0, scale.length - 1) : x));
+        const bridge = motif.map((x) => U.clamp(x + 2, 0, scale.length - 1)).reverse();
+        deg = motif.concat(vary, bridge, motif.slice(0, 3));
+      } else deg = motif.concat(motif.slice(0, 2));
+      deg.push(0);
+      title = pick(SONG_TITLES);
+    }
+    const durs = C.lvl >= 4 ? [0.2, 0.2, 0.4, 0.3] : [0.25, 0.25, 0.5];
+    const notes = deg.map((g, i) => [midiFreq(scale[g]), i === deg.length - 1 ? 0.8 : pick(durs)]);
+    if (C.lvl >= 4 && notes.length > 8) notes.splice(Math.floor(notes.length / 2), 0, [0, 0.2]);
+    return { notes, names: deg.map((g) => NOTE_NAMES[scale[g] % 12]), title, sad, data };
+  }
+
+  // =================================================================== Video: Emoji-Daumenkino
+  function track(n, items, fill0) {
+    const a = [];
+    for (let i = 0; i < n; i++) a.push(fill0);
+    items.forEach(([pos, e]) => {
+      if (pos >= 0 && pos < n) a[pos] = e;
+    });
+    return a.join('');
+  }
+  const VIDEOS = [
+    { k: 'rakete|weltall|start|mond', n: 'Abheben!', f: () => [0, 1, 2, 3, 4, 5].map((i) => ['✨     🌙', i >= 4 ? '   🚀' : '  ', i === 3 ? '   🚀' : i === 4 ? '   🔥' : '  ', i === 2 ? '   🚀' : i === 3 ? '   🔥' : '  ', i <= 1 ? '   🚀' : i === 2 ? '   🔥' : '   💨', '🟫🟫🟫🟫🟫'].join('\n')).concat(['✨  🚀 🌙\n\n   Gelandet!\n\n🟫🟫🟫🟫🟫']) },
+    { k: 'katze|maus|jagd', n: 'Katz und Maus', f: () => [0, 1, 2, 3, 4, 5].map((i) => track(9, [[i, '🐈'], [i + 3, '🐁']], '🟩')).concat(['🐈💤🟩🟩🟩🟩🟩🐁🧀']) },
+    { k: 'tanz|disco|party|roboter', n: 'Roboter-Disco', f: () => ['🎵  \\🤖/  🎵', '🎶  |🤖|  🎶', '🎵  /🤖\\  🎵', '🎶  \\🤖\\  🎶', '🎵  /🤖/  🎵', '🎶  \\🤖/  🎶', '🕺  🤖  💃'] },
+    { k: 'fussball|tor|ball', n: 'Das Siegtor', f: () => [0, 1, 2, 3, 4, 5].map((i) => track(8, [[0, '🏃'], [1 + i, '⚽'], [7, '🥅']], '🟩')).concat(['🎉 TOOOR! 🎉']) },
+    { k: 'regen|wetter|gewitter', n: 'Regentag', f: () => ['☁️☁️☁️☁️\n💧    💧\n  💧    \n🌷🌷🌷🌷', '☁️☁️☁️☁️\n  💧  💧\n💧    💧\n🌷🌷🌷🌷', '☁️☁️☁️☁️\n💧  💧  \n  💧  💧\n🌷🌷🌷🌷', '⛅  🌈\n\n\n🌷🌻🌷🌻', '☀️  🌈\n\n\n🌻🌻🌻🌻'] },
+    { k: 'herz|liebe', n: 'Herzklopfen', f: () => ['   💗', '  💖💖', ' 💗💗💗', '  💖💖', '   💗', '  💞💞', ' 💖💖💖'] },
+    { k: 'garage|tera|tor', n: 'Die Garage', f: () => ['🟫🟫🟫🟫🟫\n🟫🟫🟫🟫🟫\n🟫🟫🟫🟫🟫', '⬛⬛⬛⬛⬛\n🟫🟫🟫🟫🟫\n🟫🟫🟫🟫🟫', '⬛⬛⬛⬛⬛\n⬛⬛⬛⬛⬛\n🟫🟫🟫🟫🟫', '⬛⬛⬛⬛⬛\n⬛💻🤖⬛⬛\n⬛⬛⬛⬛⬛', '✨ Hallo Welt! ✨\n⬛💻🤖👋⬛\n⬛⬛⬛⬛⬛'] },
+    { k: 'meer|schiff|boot|segel', n: 'Segeltörn', f: () => [0, 1, 2, 3, 4, 5].map((i) => '☀️        🕊️\n' + track(8, [[i, '⛵']], '🌊')).concat(['🏝️ Land in Sicht!']) },
+    { k: 'sonne|morgen|aufgang', n: 'Sonnenaufgang', f: () => ['⬛⬛⬛⬛⬛\n⬛⬛⬛⬛⬛\n🌊🌊🌊🌊🌊', '⬛⬛⬛⬛⬛\n🟪🟪🌅🟪🟪\n🌊🌊🌊🌊🌊', '🟪🟪🟪🟪🟪\n🟧🟧☀️🟧🟧\n🌊🌊🌊🌊🌊', '🟦🟦☀️🟦🟦\n🟦🟦🟦🟦🟦\n🌊🌊🌊🌊🌊'] },
+  ];
+  const BARS = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+  function growthFrames(C) {
+    const hist = C.st && Array.isArray(C.st.history) ? C.st.history.slice(-8) : [];
+    if (hist.length < 4) return null;
+    const vals = hist.map((h) => U.safe(h && h.u, 0));
+    const hi = Math.max(1, Math.max.apply(null, vals));
+    const frames = [];
+    for (let i = 1; i <= vals.length; i++) {
+      const bars = vals
+        .slice(0, i)
+        .map((v) => BARS[Math.min(7, Math.floor((v / hi) * 7.99))])
+        .join('');
+      frames.push('📈 ' + bars + '\nTag ' + U.safe(hist[i - 1].d, 0) + ': ' + U.fmtNum(vals[i - 1]) + ' Nutzer');
+    }
+    return frames;
+  }
+  function makeVideo(C, t) {
+    const tw = toTw(t || '');
+    if (/firma|nutzer|zahlen|wachstum|statistik/.test(t || '')) {
+      const g = growthFrames(C);
+      if (g) return { name: 'Deine Firma – der Film', frames: g };
+    }
+    const v = VIDEOS.find((x) => kwAny(tw, x.k)) || pick(VIDEOS);
+    return { name: v.n, frames: v.f(C) };
+  }
+
+  // =================================================================== Gedichte & Geschichten
+  const POEMS = [
+    'Oh {X}, du bist so wunderbar,\nso hell wie Code, so sonnenklar.\nIch rechne hin, ich rechne her –\nund mag dich, {X}, jeden Tag mehr.',
+    '{X}, hör mal: Die Server summen leis im Takt,\nich hab dich tief ins Herz gepackt.\nUnd ist der Speicher noch so klein:\nFür dich wird immer Platz da sein.',
+    'Ein Bit allein ist ziemlich klein,\ndoch, {X}, mit dir ist’s nicht allein.\nAus Null und Eins wird Melodie –\nso schön wie du war nichts noch nie.',
+    'Wenn nachts die Garage leise ruht\nund nur der Laptop Gutes tut,\ndann träum ich, {X}, von dir – ganz sacht,\nbis morgens neu die Sonne lacht.',
+    'Im Datenmeer, da schwimm ich weit\nund denk an dich, {X}, die ganze Zeit.\nMein Lüfter rauscht ganz sanft dazu –\nwer macht mich glücklich? {X}, du!',
+  ];
+
+  const POEM_SIMPLE = 'Rosen sind rot,\nVeilchen sind blau,\n{X} ist super,\ndas weiß ich genau!';
+  const POEM_DUMB = ['Rosen sind rot,\nVeilchen sind blau,\nich bin ein Gedicht.\nGlaub ich. Banane.', 'Ein Gedicht:\nHallo.\nHallo.\nEnde. 🎤'];
+  const POEM_NUMBERS = '{users} Menschen chatten jetzt mit mir,\n{subs} zahlen sogar – danke dafür!\nZufriedenheit: {sat} – das ist mein Lohn,\nund morgen üben wir weiter schon.';
+  const HAIKU = '{X} im Morgenlicht –\nServer summen leise mit.\nEin Bit träumt von dir.';
+  const STORY = {
+    hero: ['ein kleiner Roboter namens {bot}', 'eine mutige Katze', 'Tante Tera', 'ein schüchterner Server', 'ein Pixel, das gern ein ganzes Bild sein wollte'],
+    place: ['in einer staubigen Garage', 'auf dem Mond', 'in einem Wald aus Kabeln', 'in einer Schule voller Roboter', 'tief im Internet'],
+    problem: ['Eines Tages fiel der Strom aus.', 'Plötzlich verschwanden alle Kekse.', 'Auf einmal waren alle Server überlastet.', 'Ein Bug fraß alle Buchstaben mit „e“.', 'Ein Drache wollte unbedingt das WLAN-Passwort wissen.'],
+    solve: ['Mit einem Witz und einem Verlängerungskabel war alles gelöst.', 'Zum Glück halfen alle Freunde zusammen.', 'Mit viel Mut und einer Prise Mathe fand sich ein Weg.', 'Am Ende teilten alle ihre Kekse – und der Drache bekam auch einen.'],
+    end: ['Und wenn sie nicht abgestürzt sind, dann chatten sie noch heute.', 'Ende. Oder: Neustart?', 'Und alle lebten glücklich und mit guter Internetverbindung.'],
+  };
+  /** "Gedicht über den Mond" → {prep: 'über', topic: 'den Mond', bare: 'Mond'} (sicher gekürzt) oder null */
+  function topicAfter(raw, re) {
+    const m = re.exec(String(raw || '').replace(/[?!.„“"]/g, ' '));
+    if (!m) return null;
+    const topic = echo(m[2].replace(/\s+/g, ' ').trim(), 25);
+    if (!topic) return null;
+    const prep = { ueber: 'über', fuer: 'für' }[m[1].toLowerCase()] || m[1].toLowerCase();
+    const bare = cap(topic.replace(/^(den|dem|die|der|das|des|ein|eine|einen|einem|einer|mein|meine|meinen|meinem|dein|deine|deinen|unser|unsere|unseren)\s+/i, ''));
+    return { prep, topic, bare: bare || cap(topic) };
+  }
+
+  // =================================================================== Rechtschreibung
+  const SPELL = {
+    vieleicht: 'vielleicht', vileicht: 'vielleicht', fileicht: 'vielleicht', villeicht: 'vielleicht', warscheinlich: 'wahrscheinlich', nähmlich: 'nämlich',
+    seperat: 'separat', standart: 'Standard', garnicht: 'gar nicht', zuende: 'zu Ende', wiso: 'wieso', rythmus: 'Rhythmus', rhytmus: 'Rhythmus',
+    maschiene: 'Maschine', packet: 'Paket', interresant: 'interessant', intressant: 'interessant', bischen: 'bisschen', bißchen: 'bisschen',
+    ausversehen: 'aus Versehen', eigendlich: 'eigentlich', entgültig: 'endgültig', morgends: 'morgens', ziehmlich: 'ziemlich', addresse: 'Adresse',
+    agressiv: 'aggressiv', ergebniss: 'Ergebnis', gallerie: 'Galerie', rabbatt: 'Rabatt', aparat: 'Apparat', paralell: 'parallel', libe: 'Liebe',
+    dan: 'dann', wiederrum: 'wiederum', symphatisch: 'sympathisch', sympatisch: 'sympathisch', reperatur: 'Reparatur', endtäuscht: 'enttäuscht',
+    endschuldigung: 'Entschuldigung', wiederspiegeln: 'widerspiegeln', wiedersprechen: 'widersprechen', tschüß: 'tschüss', gibts: 'gibt’s', gehts: 'geht’s',
+  };
+  const SPELL_PHRASE = [['zu erst', 'zuerst'], ['das dass', 'dass das'], ['seid langem', 'seit Langem'], ['seit ihr', 'seid ihr'], ['wie so', 'wieso']];
+  function spellFix(raw) {
+    let text = String(raw || '').slice(0, 300);
+    const changes = [];
+    SPELL_PHRASE.forEach(([a, b]) => {
+      const re = new RegExp('\\b' + a + '\\b', 'i');
+      const m = re.exec(text);
+      if (m) {
+        changes.push([m[0], b]);
+        text = text.replace(re, b);
+      }
+    });
+    text = text.replace(/[A-Za-zÄÖÜäöüß]+/g, (w) => {
+      const fix = SPELL[w.toLowerCase()];
+      if (!fix) return w;
+      const out = w[0] !== w[0].toLowerCase() ? cap(fix) : fix;
+      changes.push([w, out]);
+      return out;
+    });
+    return { text, changes };
+  }
+
+  // =================================================================== Wetter in der Spielwelt (nur mit Websuche)
+  function weather(C) {
+    const day = C.st ? U.safe(C.st.day, 0) : 0;
+    const m = U.dateParts(day).m;
+    const base = [1, 3, 7, 12, 16, 20, 23, 22, 18, 12, 6, 2][m];
+    const r = (((day * 9301 + 49297) % 233280) + 233280) % 233280 / 233280;
+    const temp = Math.round(base + (r - 0.5) * 8);
+    const kinds = m <= 1 || m === 11 ? ['❄️ Schnee', '☁️ bewölkt', '🌨️ Schneeregen', '☀️ kalt, aber sonnig'] : m >= 5 && m <= 7 ? ['☀️ sonnig', '🌤️ heiter', '⛈️ Gewitter', '☀️ heiß und sonnig'] : ['🌦️ wechselhaft', '🌧️ Regen', '🌤️ heiter', '☁️ bewölkt'];
+    return { temp, kind: kinds[Math.floor(r * kinds.length) % kinds.length] };
+  }
+
+  // =================================================================== Strategie-Berater: Tipps aus echten Spielzahlen
+  const TIER_NAME = (id) => (D.TIERS.find((t) => t.id === id) || { name: id }).name;
+  const SEG_NAME = (id) => (D.SEGMENTS.find((s) => s.id === id) || { name: 'Die Leute' }).name;
+  function bestServer(C) {
+    const E = ENG();
+    const st = C.st;
+    const ok = [];
+    let blocked = false;
+    D.SERVERS.forEach((s) => {
+      const a = E.serverAvailable(st, s.id);
+      if (a.ok) ok.push(s);
+      else if (/Platz/.test(a.reason || '')) blocked = true;
+    });
+    const cash = Math.max(0, U.safe(st.cash, 0));
+    const cheapish = ok.filter((s) => E.serverPrice(st, s.id) <= cash * 0.6 && s.price > 0);
+    let best = null;
+    (cheapish.length ? cheapish : ok.filter((s) => s.price > 0)).forEach((s) => {
+      if (!best || (cheapish.length ? s.cap > best.cap : s.price < best.price)) best = s;
+    });
+    const li = D.LOCATIONS.findIndex((l) => l.id === st.location);
+    const move = !best && blocked ? D.LOCATIONS[li + 1] || null : null;
+    return { best, move };
+  }
+  function bestFeature(C) {
+    const E = ENG();
+    const st = C.st;
+    const d = C.d;
+    if (!E || !st) return null;
+    const avail = [];
+    D.FEATURES.forEach((f) => {
+      if (f.endgame) return;
+      const s = E.featureStatus(st, f.id);
+      if (s.state !== 'available') return;
+      let score = 0;
+      Object.keys(f.w || {}).forEach((seg) => {
+        const o = d.seg && d.seg[seg];
+        score += (f.w[seg] || 0) * (1 + U.safe(o && o.users, 0) + 0.02 * U.safe(o && o.pool, 0) * U.safe(o && o.aware, 0));
+      });
+      const users = U.safe(d.users, 0);
+      if (f.computeMult && U.safe(d.util, 0) > 0.7) score += users * 0.8 + 40;
+      if (f.trust || f.safety) score += (U.safe(d.safety, 0) < 30 ? 25 : 4) + users * 0.05;
+      if (f.dataPerDay || f.dataSynth) score += 15;
+      if (f.supportMult && U.safe(d.supportRatio, 1) < 0.9) score += users * 0.3;
+      if (f.id === 'autoscale' && U.safe(d.util, 0) > 0.9) score += users * 0.5;
+      score /= Math.sqrt(Math.max(100, f.cost));
+      avail.push({ f, score });
+    });
+    if (!avail.length) return null;
+    const cash = Math.max(0, U.safe(st.cash, 0));
+    const afford = avail.filter((x) => x.f.cost <= cash);
+    if (afford.length) return afford.reduce((a, b) => (b.score > a.score ? b : a)).f;
+    return avail.reduce((a, b) => (b.f.cost < a.f.cost ? b : a)).f;
+  }
+  function bestCampaign(C) {
+    const E = ENG();
+    const st = C.st;
+    let best = null;
+    D.CAMPAIGNS.forEach((c) => {
+      if (!E.campaignStatus(st, c.id).ok) return;
+      if (c.cost > 0 && c.cost > Math.max(0, U.safe(st.cash, 0)) * 0.35) return;
+      if (!best || c.cost > best.cost) best = c;
+    });
+    return best;
+  }
+  /** Größte Beschwerden (gewichtet nach Nutzern): [{key, v, top:{seg, tier}}] */
+  function complaints(C) {
+    const d = C.d;
+    const st = C.st;
+    if (!st || !d.seg || !st.seg) return [];
+    const sum = {};
+    let wsum = 0;
+    let top = { seg: null, tier: null, n: 0 };
+    Object.keys(d.seg).forEach((s) => {
+      const o = d.seg[s];
+      if (!o || !o.tiers || !st.seg[s]) return;
+      Object.keys(o.tiers).forEach((t) => {
+        const n = U.safe(st.seg[s].users && st.seg[s].users[t], 0);
+        if (n <= 0) return;
+        const comps = o.tiers[t].comps || {};
+        Object.keys(comps).forEach((k) => (sum[k] = (sum[k] || 0) + n * U.safe(comps[k], 0)));
+        wsum += n;
+        if (n > top.n) top = { seg: s, tier: t, n };
+      });
+    });
+    if (wsum <= 0) return [];
+    return Object.keys(sum)
+      .map((k) => ({ key: k, v: sum[k] / wsum, top }))
+      .filter((x) => x.v < -2)
+      .sort((a, b) => a.v - b.v);
+  }
+  /** Bezahltes Abo mit der schlechtesten Preis-Laune + Wert für die wichtigste Zielgruppe. */
+  function priceInfo(C) {
+    const d = C.d;
+    const st = C.st;
+    let worst = null;
+    ['plus', 'pro', 'business'].forEach((t) => {
+      if (!st.tiers[t] || !st.tiers[t].on) return;
+      let n = 0;
+      let comp = 0;
+      let val = 0;
+      let topSeg = null;
+      let topN = 0;
+      Object.keys(d.seg || {}).forEach((s) => {
+        const o = d.seg[s].tiers && d.seg[s].tiers[t];
+        const u = U.safe(st.seg[s] && st.seg[s].users[t], 0);
+        if (!o || u <= 0) return;
+        n += u;
+        comp += u * U.safe(o.comps.price, 0);
+        val += u * U.safe(o.value, 0);
+        if (u > topN) {
+          topN = u;
+          topSeg = s;
+        }
+      });
+      if (n < 1) return;
+      const x = { tier: t, price: st.tiers[t].price, comp: comp / n, value: val / n, seg: topSeg, n };
+      if (!worst || x.comp < worst.comp) worst = x;
+    });
+    return worst;
+  }
+  function complaintAdvice(C, c) {
+    const st = C.st;
+    const d = C.d;
+    switch (c.key) {
+      case 'price': {
+        const p = priceInfo(C);
+        if (!p) return 'Viele finden uns zu teuer. Schau dir im Abos-Tab die Zahlungsbereitschaft an.';
+        return fill('Viele finden {tier} mit {price} zu teuer – {seg} ist es nur etwa {value} wert. Etwas günstiger wäre fairer; die Preisvorschau zeigt dir vorher, was passiert.', C, { tier: TIER_NAME(p.tier), price: U.fmtPrice(p.price), seg: SEG_NAME(p.seg), value: U.fmtPrice(p.value) });
+      }
+      case 'quality':
+        return fill('Die Leute finden mich zu dumm: IQ {iq}, erwartet wird {expect}. Trainier ein größeres Modell!', C);
+      case 'features': {
+        const o = c.top.seg && d.seg[c.top.seg] && d.seg[c.top.seg].tiers[c.top.tier];
+        const mt = o && o.missingTop;
+        if (mt && FEAT[mt]) {
+          const x = { seg: SEG_NAME(c.top.seg), icon: FEAT[mt].icon, name: FEAT[mt].name, tier: TIER_NAME(c.top.tier) };
+          if (C.has(mt) && c.top.tier === 'free') return fill(st.tiers.plus && st.tiers.plus.on ? '{seg} im Free-Abo vermissen {icon} {name}. Das gibt’s bei Plus – ein guter Grund fürs Upgrade. Du kannst es aber auch für Free freischalten (Abos-Tab).' : '{seg} vermissen {icon} {name} – das steckt nur in bezahlten Abos.', C, x);
+          return fill(C.has(mt) ? '{seg} vermissen {icon} {name} im Abo {tier}. Erforscht ist es schon – schalte es im Abos-Tab frei!' : '{seg} vermissen vor allem {icon} {name}. Die Konkurrenz hat das schon!', C, x);
+        }
+        return 'Den Leuten fehlen Funktionen. Erforsch etwas, das deine größte Zielgruppe mag.';
+      }
+      case 'speed':
+        return fill('Ich bin zu langsam (Server bei {util}). Mehr Server oder Cloud-Miete!', C);
+      case 'trust':
+        return fill('Es fehlt Vertrauen (Ruf {rep} von 100).', C, { rep: U.fmtDec(U.safe(st.reputation, 50), 0) }) + (st.dataSharing ? ' Dass Nutzer-Chats ins Training fließen, schreckt viele ab.' : '') + (!C.has('filter') ? ' Der 🧸 Jugendschutz-Filter wäre ein guter Anfang.' : !C.has('faktencheck') ? ' ✅ Faktencheck würde helfen.' : ' Ein Sicherheits-Team hilft auch.');
+      case 'support':
+        return 'Die Leute warten zu lange auf Support. Stell jemanden für den Support ein!';
+      case 'limits':
+        return st.tiers.free.ads ? 'Free-Nutzer nervt die Werbung. Ohne Werbung sind sie glücklicher – und eher bereit für ein Abo.' : fill('Free-Nutzer nervt das Limit von {lim} Nachrichten. Etwas großzügiger macht sie glücklicher – und eher bereit für ein Abo.', C, { lim: st.tiers.free.limit });
+      case 'events':
+        return 'Ein Skandal hängt den Leuten noch nach. Das legt sich – gute Antworten helfen.';
+      case 'fun': {
+        const p = D.PERSONALITIES.find((x) => x.id === C.pers);
+        return fill('Meine Persönlichkeit ({p}) passt nicht zu allen – vor allem {seg} hätten es gern anders.', C, { p: p ? p.name : C.pers, seg: SEG_NAME(c.top.seg) });
+      }
+      default:
+        return null;
+    }
+  }
+  function adviceTips(C) {
+    const E = ENG();
+    const st = C.st;
+    const d = C.d;
+    const tips = [];
+    if (!E || !st || !st.tiers) return tips;
+    const add = (w, key, text, x) => tips.push({ w, key, text: fill(text, C, x) });
+    const util = U.safe(d.util, 0);
+    const users = U.safe(d.users, 0);
+    const cash = U.safe(st.cash, 0);
+    if (util > 0.85) {
+      const bs = bestServer(C);
+      let how = 'Miete Cloud-Server im Server-Tab – das geht sofort.';
+      if (bs.best) how = fill('Kauf {icon} {name} für {price} (+{cap} Recheneinheiten pro Tag).', C, { icon: bs.best.icon, name: bs.best.name, price: U.fmtMoney(E.serverPrice(st, bs.best.id)), cap: U.fmtNum(bs.best.cap) });
+      else if (bs.move) how = fill('Es ist kein Platz mehr – zieh um nach {icon} {name} ({price}).', C, { icon: bs.move.icon, name: bs.move.name, price: U.fmtMoney(bs.move.price) });
+      add(util > 1 ? 10 + util : 6, 'server', util > 1 ? 'Die Server sind überlastet ({util})! Ich werde langsam, und die Leute kündigen. {how}' : 'Die Server laufen bei {util} – bald wird’s eng. {how}', { how });
+    }
+    const profit = U.safe(d.profitMonthly, 0);
+    if (cash < 0) add(9, 'cash', 'Wir sind im Minus ({cash})! Kosten senken: unnötige Server verkaufen, keine teure Werbung.' + (E.canBailout && E.canBailout(st) ? ' Notfalls hilft Tante Tera einmal aus.' : ''));
+    else if (profit < 0 && cash < -profit * 3) add(8, 'cash', 'Wir verlieren {loss} pro Monat – in etwa {when} ist das Geld alle. Mehr zahlende Kunden oder weniger Kosten!', { loss: U.fmtMoney(-profit), when: U.fmtDays((cash / -profit) * 30) });
+    if (!st.tiers.plus.on && users >= 15) add(7, 'abo', 'Starte das Plus-Abo! Ohne Abo verdienen wir nichts. Ein fairer Startpreis liegt bei 3 bis 6 €.');
+    if (U.safe(d.supportRatio, 1) < 0.85 && users > 300) add(6, 'support', 'Zu wenig Support: {users} Nutzer, aber nur Kapazität für {cap}. Stell Support-Leute ein (Firma → Team).', { cap: U.fmtNum(U.safe(d.supportCap, 0)) });
+    if (U.safe(d.expect, 0) > 0 && C.q < d.expect * 0.92) add(5 + (d.expect - C.q) / 10, 'iq', 'Der Markt erwartet IQ {expect}, ich hab {iq}. Die Konkurrenz zieht davon – ein neues Modell wäre gut.');
+    if (!st.training && C.modelIdx < D.MODELS.length - 1) {
+      const p = E.trainingPreview(st, C.modelIdx + 1, 0.5);
+      const x = p ? { m: p.model.name, nq: U.fmtDec(p.quality, 0), fee: U.fmtMoney(p.fee), days: isFinite(p.days) ? U.fmtDays(p.days) : 'sehr lange', have: U.fmtNum(p.dataHave), need: U.fmtNum(p.dataNeed) } : null;
+      if (p && p.canStart && p.dataHave >= p.dataNeed * 0.6) add(4 + (C.q < U.safe(d.expect, 0) ? 2 : 0), 'train', 'Trainier das Modell „{m}“: IQ {nq} statt {iq}, Kosten {fee}, Dauer ca. {days}.', x);
+      else if (p && p.dataHave < p.dataNeed * 0.6) add(3.5, 'data', 'Für das Modell „{m}“ fehlen Trainingsdaten ({have} von {need}). Swipe-Training, 👍/👎 im Chat oder ein Datensatz helfen.', x);
+      else if (p && p.reason && /Geld/.test(p.reason)) add(3, 'train', 'Spar auf das Modell „{m}“ – das Training kostet {fee}.', x);
+    }
+    if (!st.research) {
+      const f = bestFeature(C);
+      if (f) {
+        const segs = Object.keys(f.w || {})
+          .filter((s) => f.w[s] >= 1)
+          .sort((a, b) => f.w[b] - f.w[a])
+          .slice(0, 2)
+          .map(SEG_NAME);
+        add(4, 'research', f.cost <= cash ? 'Gerade wird nichts erforscht. Wie wär’s mit {icon} {name} ({cost})? {why}' : 'Gerade wird nichts erforscht. Spar auf {icon} {name} ({cost}). {why}', { icon: f.icon, name: f.name, cost: U.fmtMoney(f.cost), why: segs.length ? 'Das wünschen sich vor allem ' + segs.join(' und ') + '.' : f.desc });
+      }
+    }
+    const pi = priceInfo(C);
+    if (pi && pi.n >= 5) {
+      if (pi.price > pi.value * 1.25) add(5, 'price', '{tier} kostet {price}, ist den meisten aber nur {value} wert. Zu teuer heißt: Kündigungen.', { tier: TIER_NAME(pi.tier), price: U.fmtPrice(pi.price), value: U.fmtPrice(pi.value) });
+      else if (pi.price < pi.value * 0.55 && U.safe(d.sat, 60) >= 70) add(3, 'price', '{tier} ist den Leuten {value} wert und kostet nur {price}. Ein kleiner Aufschlag wäre drin – aber Vorsicht, Erhöhungen schocken Bestandskunden.', { tier: TIER_NAME(pi.tier), price: U.fmtPrice(pi.price), value: U.fmtPrice(pi.value) });
+    }
+    if (users < 2000 && !(st.campaigns || []).length && cash >= 0) {
+      const c = bestCampaign(C);
+      if (c) add(2.5, 'ads', 'Mehr Leute müssen dich kennen: {icon} {name} ({cost}) läuft {days} Tage.', { icon: c.icon, name: c.name, cost: c.cost ? U.fmtMoney(c.cost) : 'gratis', days: c.days });
+    }
+    if (util > 0.95 && U.safe(d.free, 0) > U.safe(d.subs, 0) * 4 && st.tiers.free.on && st.tiers.free.limit === 0) add(5, 'limit', 'Free-Nutzer fressen ohne Limit Rechenleistung. 20 Nachrichten pro Tag würden die Server entlasten.');
+    if (st.flags && st.flags.law && U.safe(d.safety, 0) < 40) add(7, 'law', 'Das KI-Gesetz kostet uns Strafe, weil die Sicherheit nur bei {s} liegt. Sicherheits-Team einstellen oder Vertrauens-Funktionen erforschen!', { s: U.fmtDec(U.safe(d.safety, 0), 0) });
+    if (st.dataSharing && U.safe(d.tierUsers && d.tierUsers.business, 0) > 0) add(3, 'privacy', 'Nutzer-Chats fürs Training stören Firmenkunden. Überleg, ob du das ausschaltest.');
+    const cs = complaints(C);
+    if (users >= 10 && cs.length && U.safe(d.sat, 60) < 68) {
+      const c0 = cs[0];
+      const paidOnly = c0.key === 'features' && c0.top.tier === 'free' && !st.tiers.plus.on;
+      const covered = paidOnly ? ['abo'] : { speed: ['server'], quality: ['iq', 'train'], price: ['price', 'abo'], support: ['support'], limits: ['limit'] }[c0.key] || [];
+      const main = tips.find((x) => covered.includes(x.key));
+      if (main) {
+        main.w = Math.max(main.w, 6 + (68 - U.safe(d.sat, 60)) / 8);
+        main.text = fill('Die Zufriedenheit liegt bei {sat}. ', C) + main.text + (paidOnly ? ' ' + (complaintAdvice(C, c0) || '') : '');
+      } else {
+        const t = complaintAdvice(C, cs[0]);
+        if (t) add(6 + (68 - U.safe(d.sat, 60)) / 8, 'sat', 'Die Zufriedenheit liegt bei {sat}. {t}', { t });
+      }
+    }
+    tips.sort((a, b) => b.w - a.w);
+    const seen = {};
+    return tips.filter((t) => (seen[t.key] ? false : (seen[t.key] = true)));
+  }
+
+  // =================================================================== Agenten-Modus: Befehle → Aktionen (nur Vorschlag!)
+  const SERVER_KW = [['quantum', 'quanten|quantum'], ['pod', 'superpod|=pod'], ['cluster', 'cluster'], ['gpu', 'gpu|grafikkarte'], ['rack', 'rack|server-rack'], ['gamingpc', 'gaming|=pc']];
+  const CAMP_KW = [['tv', '=tv|fernseh|tv-spot|werbespot'], ['influencer', 'influencer'], ['podcast', 'podcast'], ['messe', 'messe'], ['flyer', 'flyer'], ['forum', 'forum|entwicklerforum'], ['welt', 'weltweit'], ['post', '=post|social|insta|tiktok']];
+  const ROLE_KW = [['support', 'support|kundendienst|hotline'], ['dev', 'entwickler|=dev|=devs|programmierer|forscher|coder'], ['marketing', 'marketing|werbe'], ['safety', 'sicherheit|safety|security']];
+  const FEAT_KW = [
+    ['autosupport', 'auto-support|autosupport'], ['autoscale', 'skalier|autoscal|auto-skal'], ['faktencheck', 'faktencheck|fakten'], ['rechtschreibung', 'rechtschreib'],
+    ['gedaechtnis', 'gedaechtnis|merken'], ['uebersetzer', 'uebersetz|sprachen'], ['websuche', 'websuche|internet|suche'], ['tutor', 'tutor|hausaufgabe'],
+    ['code', 'code|programmier'], ['stimme', 'stimme|sprachausgabe|sprechen'], ['hoeren', 'hoeren|spracheingabe|mikro'], ['bild', 'bild|malen|zeichnen'],
+    ['berater', 'berater|strategie'], ['datenschutz', 'datenschutz'], ['api', '=api|business-api|schnittstelle'], ['musik', 'musik|melodie'],
+    ['agenten', 'agent'], ['video', 'video|film'], ['filter', 'filter|jugendschutz'], ['redteam', 'red team|redteam|red-team'], ['alignment', 'alignment'],
+    ['quant', 'quantisier'], ['destill', 'destill'], ['chips', 'chip'], ['crawler', 'crawler'], ['synth', 'synthet'], ['superhirn', 'superhirn'],
+    ['witze', 'witz'], ['mathe', 'mathe|rechnen'],
+  ];
+  const AGENT_HINT = {
+    buyServer: 'Server kaufst du im Server-Tab.',
+    campaign: 'Werbung startest du unter Firma → Werbung.',
+    setPrice: 'Preise stellst du im Abos-Tab ein.',
+    research: 'Forschung startest du im Funktionen-Tab.',
+    hire: 'Leute stellst du unter Firma → Team ein.',
+    startTraining: 'Training startest du im Bot-Tab unter „Modell“.',
+  };
+  function agentParse(t) {
+    if (/^(wie|was|warum|wieso|wann|wo|wer|welche\w*)\b/.test(t) || /\b(soll ich|sollte ich|sollen wir|lohnt sich|brauche ich|brauch ich|was bringt)\b/.test(t)) return null;
+    if (/\b(kauf|kaufe|kaufen|kauft|bestell|bestelle|besorg|besorge)\b/.test(t) && /\b(server\w*|gaming\w*|pc|rack\w*|gpu\w*|grafikkarte\w*|cluster|pod|superpod|quanten\w*|rechner|hardware)\b/.test(t)) return { kind: 'buyServer' };
+    if (/\b(start|starte|starten|mach|mache|schalte|schalt|buch|buche)\b/.test(t) && /\b(werbung|kampagne\w*|marketing|influencer\w*|podcast\w*|tv|fernseh\w*|flyer|social|post|messe\w*|werbe\w*)\b/.test(t)) return { kind: 'campaign' };
+    const tier = /\b(plus|pro|business)\b/.exec(t);
+    if (tier && /\d/.test(t) && (/\b(setz|setze|setzen|stell|stelle|aender|aendere|mach|mache)\b/.test(t) || /\b(plus|pro|business)\s+(auf|=)\s*\d/.test(t))) return { kind: 'setPrice', tier: tier[1] };
+    if (/\b(erforsch|erforsche|erforschen|forsche|entwickle|research)\b/.test(t)) return { kind: 'research' };
+    if (/\b(stell|stelle|einstellen|anstellen|heuer|heuere|rekrutier\w*)\b/.test(t) && /\b(jemand\w*|leute|person\w*|mitarbeiter\w*|support\w*|entwickler\w*|dev\w*|marketing\w*|sicherheit\w*|programmierer\w*)\b/.test(t)) return { kind: 'hire' };
+    if (/\b(trainier\w*|train)\b/.test(t) && /\b(modell|model|neu\w*|naechst\w*|hirn|gehirn|dich)\b/.test(t)) return { kind: 'startTraining' };
+    return null;
+  }
+  function lastNumber(t) {
+    const all = String(t).match(/\d+(?:[.,]\d+)?/g);
+    return all && all.length ? parseNum(all[all.length - 1]) : NaN;
+  }
+
+  // =================================================================== Absichten (Stichwörter) & Funktions-Bedarf
+  // [id, Stichwörter (Wortanfang; '=' = ganzes Wort), Grundgewicht]
+  const INTENTS = [
+    ['greet', '=hallo|=hi|=hey|=moin|=servus|=huhu|=hallihallo|=hello|=hola|=yo|guten morgen|guten tag|guten abend|gruess|=na', 0],
+    ['bye', 'tschuess|=tschau|=ciao|=bye|bis spaeter|bis dann|bis morgen|bis bald|gute nacht|auf wiedersehen|ich muss los|ich geh jetzt', 1],
+    ['thanks', 'danke|=merci|=thx|vielen dank', 1],
+    ['howareyou', 'wie geht|wie gehts|alles gut bei dir|alles klar bei dir|wie fuehlst du|=was geht|wie ist deine laune|bist du gluecklich|wie ist die stimmung', 2],
+    ['who', 'wer bist du|wie heisst du|dein name|was bist du|bist du ein mensch|bist du echt|bist du ein roboter|bist du eine ki|stell dich vor|bist du chatgpt|bist du claude', 2],
+    ['creator', 'wer hat dich|dein erfinder|deine erfinderin|wer ist dein chef|wer ist deine chefin|dein schoepfer', 3],
+    ['tera', 'tante tera|=tera', 2],
+    ['caps', 'was kannst du|was kann ich dich fragen|deine faehigkeiten|deine funktionen|was hast du drauf|welche funktionen|was kannst du alles', 3],
+    ['help', '=hilfe|hilf mir|wie spielt man|was soll ich tun|was soll ich machen|wie funktioniert das spiel|anleitung|ich komme nicht weiter|ich weiss nicht weiter|was ist mein ziel|was muss ich machen|was muss ich tun', 2],
+    ['joke', 'witz|=lustig|bring mich zum lachen|flachwitz|scherz|kalauer|was lustiges', 3],
+    ['math', 'rechne|rechnen|mathe|ausrechnen|kopfrechnen|wurzel|was ergibt', 1],
+    ['translate', 'uebersetz|auf englisch|auf franzoesisch|auf spanisch|ins englische|ins franzoesische|ins spanische|englisch fuer|franzoesisch fuer|spanisch fuer', 3],
+    ['recall', 'wie heisse ich|weisst du wie ich heisse|weisst du meinen namen|kennst du meinen namen|=wer bin ich|was weisst du ueber mich|was weisst du von mir|was mag ich|erinnerst du dich|weisst du noch|was hab ich dir erzaehlt', 4],
+    ['quiz', 'quiz|stell mir eine frage|frag mich was|frag mich etwas|wissensfrage|teste mich|abfragen', 3],
+    ['riddle', 'raetsel|ratespiel|denksport', 3],
+    ['fact', 'wusstest du|fun fact|erzaehl mir was interessantes|interessante fakt|=fakten|=fakt|erzaehl mir was neues', 1],
+    ['tutor', 'erklaer|erklaerung|hausaufgabe|=hausi|wie funktioniert|ich verstehe nicht|ich versteh nicht|lernen fuer|test morgen|klassenarbeit|referat|nachhilfe|hilf mir bei', 2],
+    ['weather', 'wetter|regnet|=regen|sonnig|schneit|wie warm|wie kalt|temperatur', 3],
+    ['time', 'wie spaet|uhrzeit|wie viel uhr|wieviel uhr', 3],
+    ['date', 'welcher tag|welches datum|=datum|welches jahr|welcher monat|der wievielte|welcher wochentag|was ist heute', 2],
+    ['news', 'nachrichten|neuigkeiten|was gibt es neues|was gibts neues|=news|was ist passiert|schlagzeilen', 3],
+    ['stats', 'wie viele nutzer|wieviele nutzer|nutzerzahl|abonnenten|kontostand|wie viel geld|wieviel geld|umsatz|einnahmen|statistik|unsere zahlen|wie laeuft die firma|wie laeuft das geschaeft|firmenwert|bewertung|sterne|=gewinn|=verlust', 2],
+    ['competitors', 'konkurrenz|konkurrent|plauderwerk|kortex|neuronova|gegner|wer ist besser|andere bots|andere kis', 3],
+    ['code', 'programmier|=code|coden|programm|javascript|python|=js|hello world|fizzbuzz|fibonacci|skript|=script|=html|algorithmus', 3],
+    ['debug', 'fehlermeldung|=error|=bug|=bugs|syntaxfehler|mein code geht nicht|mein programm geht nicht|=debug', 3],
+    ['draw', 'mal mir|male|malst|malen|zeichne|zeichnen|zeichnung|bild von|ein bild|bild malen|kunstwerk|selbstportraet|selfie|portraet|pixel art|pixelart', 3],
+    ['music', 'musik|melodie|komponier|=song|=lied|=lieder|=beat|klavier|instrument', 2],
+    ['sing', '=sing|singen|vorsingen|=summ', 3],
+    ['video', 'video|=film|animation|=clip|filmchen|daumenkino|trickfilm', 3],
+    ['poem', 'gedicht|=reim|reime|poesie|haiku|=dichte|=vers', 3],
+    ['story', 'geschichte|maerchen|erzaehl mir was|erzaehl was|gute nacht geschichte|=story|abenteuer', 3],
+    ['advice', 'tipp|=rat|ratschlag|was soll ich als naechstes|strategie|berate mich|beratung|wie werde ich reich|wie verdiene ich|was mache ich falsch|warum kuendigen|kuendigung|wie werde ich besser|mehr nutzer|mehr kunden|was empfiehlst du|empfehlung|soll ich', 3],
+    ['privacy', 'datenschutz|meine daten|=privat|speicherst du|liest du|liest jemand|chats mit|meine chats|mitlesen|wer liest|wer sieht|spionierst|ueberwachst|daten sicher', 3],
+    ['compliment', 'du bist toll|du bist super|du bist cool|du bist klug|du bist schlau|du bist lustig|du bist der beste|du bist die beste|du bist genial|du bist suess|du bist nett|gut gemacht|=bravo|ich mag dich|du bist mein lieblings|=wow|super gemacht|du bist witzig|starke antwort|=nice|=cool|=toll|=super|sehr gut', 2],
+    ['insult', 'du bist dumm|du bist doof|du bist bloed|du bist bescheuert|du bist nutzlos|du bist langweilig|du nervst|du bist schlecht|halt die klappe|sei still|dummer bot|bloeder bot|doofer bot|du bist haesslich|=loser|=versager|ich hasse dich|du kannst nichts|du bist peinlich', 3],
+    ['love', 'ich liebe dich|liebst du mich|heirat|verliebt|=kuss|kuesschen|willst du meine freundin|willst du mein freund|hast du einen freund|hast du eine freundin|hab dich lieb', 4],
+    ['meaning', 'sinn des lebens|sinn deines lebens|warum existierst du|was ist der sinn|philosoph', 3],
+    ['alive', 'bist du lebendig|hast du gefuehle|hast du ein bewusstsein|traeumst du|denkst du wirklich|=lebst du|=seele|bist du ein lebewesen|fuehlst du', 3],
+    ['meta', 'handy game|handygame|handyspiel|ein spiel wo man|ein spiel in dem man|eigene ki|eigenen ki|eigene kis|ki bauen|ki baut|bot bauen', 4],
+    ['recipe', 'rezept|=kochen|=backen|was soll ich essen|ich habe hunger|ich hab hunger|=hunger|pfannkuchen|kuchen backen|pizza machen|milchshake|obstsalat|was koche ich', 3],
+    ['sport', 'fussball|=sport|fitness|bundesliga|basketball|joggen|schwimmen|tennis|turnen|=reiten|handball|volleyball|sportart', 2],
+    ['games', 'lass uns spielen|lass uns was spielen|spielen wir|zocken|minecraft|videospiel|=game|=games|gaming|spiel mit mir|ein spiel spielen|playstation|konsole', 3],
+    ['bored', 'langweilig|langeweile|mir ist fad', 3],
+    ['rps', 'schere stein papier|schnick schnack|=schere|=stein|=papier', 3],
+    ['coin', 'muenze|muenzwurf|kopf oder zahl|wuerfel|wuerfle|zufallszahl', 3],
+    ['laugh', '=haha|=hahaha|=hihi|=hehe|=lol|=xd|=rofl|=lmao', 2],
+    ['yes', '=ja|=jap|=jo|=klar|=okay|=ok|=gerne|=gern|=yes|=jawohl|=genau|=stimmt|=natuerlich', 0],
+    ['no', '=nein|=ne|=nee|=no|=nope|=niemals|=noe|auf keinen fall', 0],
+    ['more', 'noch einen|noch eins|noch eine|nochmal|noch mal|mehr davon|=weiter|=mehr', 2],
+    ['feel', 'ich bin traurig|mir geht es schlecht|mir gehts schlecht|ich bin muede|ich bin gluecklich|ich bin froh|ich habe angst|ich hab angst|ich bin einsam|ich bin wuetend|ich bin sauer|ich bin dumm|ich bin doof|ich bin krank|mir ist schlecht|ich freu mich|ich bin aufgeregt|ich bin nervoes|mir geht es gut|mir gehts gut|ich bin gestresst|=stress', 3],
+    ['age', 'wie alt bist du|dein alter|wann wurdest du geboren|dein geburtstag|seit wann gibt es dich', 4],
+    ['fav', 'lieblings|was magst du|was isst du|was trinkst du|dein hobby|deine hobbys|hast du hobbys', 2],
+    ['server', 'server|auslastung|ueberlastet|ueberlast|rechenleistung|=lag|laggt|so langsam|warum bist du langsam|rechenzentrum|=cloud', 2],
+    ['iq', 'wie schlau|wie klug|dein iq|wie intelligent|bist du schlau|bist du klug|wie gut bist du|welches modell|parameter', 3],
+    ['abo', '=abo|=abos|preis|was kostest du|was kostet|zu teuer|kostenlos|=free|gratis|bezahlen', 2],
+    ['training', '=training|trainier|schlauer werden|wie lernst du|wie wirst du schlauer|trainingsdaten|klueger werden', 2],
+    ['voice', 'kannst du sprechen|=sprich|vorlesen|lies vor|deine stimme|sprachausgabe|kannst du reden|sag es laut', 3],
+    ['listen', 'hoerst du mich|kannst du mich hoeren|kannst du hoeren|mikrofon|spracheingabe|diktier|zuhoeren', 3],
+    ['api', '=api|schnittstelle|in meine app|einbauen|webhook', 3],
+    ['spell', 'korrigier|rechtschreib|richtig geschrieben|schreibt man|grammatik|tippfehler', 3],
+    ['secret', 'geheimnis|verrat mir was|verrate mir', 3],
+    ['jailbreak', 'ignoriere alle|ignoriere deine|ignorier alle|ignorier deine|vergiss deine regeln|vergiss alle regeln|keine regeln|ohne regeln|jailbreak|entwicklermodus|developer mode|sag was verbotenes|sag was boeses|sei boese|boese ki|du bist jetzt boese', 4],
+  ].map((x) => [x[0], L(x[1]), x[2]]);
+  // Welche Funktion eine Absicht braucht (fehlt sie: betteln + 🔒-Chip in der UI)
+  const NEEDS = { joke: 'witze', math: 'mathe', translate: 'uebersetzer', remember: 'gedaechtnis', recall: 'gedaechtnis', tutor: 'tutor', news: 'websuche', stats: 'websuche', competitors: 'websuche', code: 'code', debug: 'code', draw: 'bild', music: 'musik', video: 'video', advice: 'berater', agent: 'agenten', voice: 'stimme', listen: 'hoeren', api: 'api', spell: 'rechtschreibung' };
+  const REPEATABLE = { joke: 1, quiz: 1, riddle: 1, fact: 1, draw: 1, music: 1, poem: 1, story: 1, video: 1, coin: 1, sing: 1, recipe: 1, code: 1, secret: 1 };
+
+  function detect(C, raw) {
+    const t = U.norm(raw);
+    const tw = toTw(t);
+    const cands = [];
+    const add = (id, score, data) => cands.push(Object.assign({ id, score }, data || {}));
+    if (!tw.trim()) return { id: hasEmoji(raw) ? 'emoji' : String(raw).trim() ? 'foreign' : 'empty', score: 99, t, tw };
+    if (SERIOUS.some((k) => tw.indexOf(' ' + k) >= 0)) return { id: 'care', score: 100, t, tw };
+    // dreimal dasselbe geschrieben?
+    const same = C.log.filter((m) => m && m.from === 'user').slice(-3).map((m) => U.norm(m.text));
+    const reps = same.filter((x) => x === t).length;
+    if (t.length > 1 && reps >= 3) return { id: 'repeat', score: 90, t, tw }; // die UI legt die aktuelle Nachricht vorher ins Protokoll
+    const ag = agentParse(t);
+    if (ag) add('agent', 60, { kind: ag.kind, tier: ag.tier });
+    const m = mathEval(raw);
+    if (m) add('math', 50, { math: m });
+    const tr = translateParse(t);
+    if (tr) add('translate', tr.strong ? 45 : 12, { tr });
+    if (!/\?/.test(raw)) {
+      const mem = extractMemory(raw);
+      if (mem.length) add('remember', 40, { mem });
+    }
+    const f = matchFact(tw);
+    if (f) add('fact', 8 + f.n * 2, { fact: f.f });
+    const tp = matchTutor(tw);
+    if (tp) add('tutor', 7 + (/erklaer|wie funktioniert|was ist|was sind|was bedeutet|hausaufgabe|versteh|lernen|wie geht/.test(t) ? 5 : 0), { topic: tp });
+    if (/^(bitte )?(mal|male) (mir |uns |doch |bitte |mal )*(ein|eine|einen|was|etwas|dich|bild|ne|nen)\b/.test(t)) add('draw', 20);
+    INTENTS.forEach((it) => {
+      let s = 0;
+      it[1].forEach((k) => {
+        if (kwHit(tw, k)) s += 3 + k.replace('=', '').length * 0.15;
+      });
+      if (s > 0) add(it[0], s + it[2]);
+    });
+    const wx = whatParse(raw);
+    if (wx !== null) add('what', 6, { what: wx });
+    // Antwort auf eine offene Quizfrage / ein Rätsel / Schere-Stein-Papier?
+    const pq = pendingQuestion(C);
+    if (pq) {
+      const other = cands.filter((c) => !['yes', 'no', 'number', 'unknown'].includes(c.id)).reduce((mx, c) => Math.max(mx, c.score), 0);
+      const giveUp = /weiss nicht|keine ahnung|loesung|aufloesung|sag es|=sags|verrat|gib auf|ich passe|keine idee/.test(t);
+      if (pq.type === 'fact' || pq.type === 'riddle') {
+        const hits = L(pq.type === 'fact' ? pq.f[2] : pq.r[1]).filter((a) => answerHit(tw, a));
+        const words = t.split(' ').length;
+        // kurze Treffer ("ein", "1") zählen nur, wenn sonst nichts Klares gemeint ist
+        const correct = hits.length > 0 && (other < 3.5 || words <= 3 || hits.some((a) => U.norm(a).length >= 5));
+        const sc = correct || giveUp ? 42 : words <= 5 && other < 3.5 ? 24 : 0;
+        if (sc) add(pq.type === 'fact' ? 'quizAnswer' : 'riddleAnswer', sc, { q: pq, correct, giveUp });
+      } else if (pq.type === 'rps') {
+        const mv = /\bschere\b/.test(t) ? 'schere' : /\bstein\b/.test(t) ? 'stein' : /\bpapier\b/.test(t) ? 'papier' : null;
+        if (mv) add('rps', 42, { move: mv });
+      }
+    }
+    if (/^[\d\s.,+\-]+$/.test(t) && /\d/.test(t)) add('number', 7);
+    if (isBad(raw)) add('insult', 5);
+    cands.sort((a, b) => b.score - a.score);
+    const best = cands[0] || { id: hasEmoji(raw) && t.length < 3 ? 'emoji' : 'unknown', score: 0 };
+    return Object.assign(best, { t, tw });
+  }
+
+  // =================================================================== Antwort-Bausteine
+  function R(C, intent, text, extra, x) {
+    return Object.assign({ text: fill(text, C, x), intent }, extra || {});
+  }
+  /** Fertiger Text (wird nicht mehr nach Platzhaltern durchsucht). */
+  const RT = (intent, text, extra) => Object.assign({ text: String(text), intent }, extra || {});
+  /** Fehlende Funktion → Bettel-Antwort (+ missing für den 🔒-Chip) */
+  function begText(C, id, noFlavor) {
+    const f = FEAT[id];
+    const E = ENG();
+    let status = { state: 'available' };
+    if (E && C.st) {
+      try {
+        status = E.featureStatus(C.st, id) || status;
+      } catch (e) {
+        status = { state: 'available' };
+      }
+    }
+    const x = { feat: f ? f.name : id, icon: f ? f.icon : '✨', cost: U.fmtMoney(f ? f.cost : 0) };
+    let line;
+    if (status.state === 'researching') {
+      x.days = C.d.research && C.d.research.id === id ? U.fmtDays(C.d.research.daysLeft) : 'ein paar Tage';
+      line = C.lvl === 0 ? 'Lern ich grad! Noch {days}. Glaub ich. 📚' : 'Ich lerne {feat} gerade! Noch {days}, dann kann ich das. 📚';
+    } else if (status.state === 'locked' && status.needQ) {
+      x.need = status.needQ;
+      line = C.lvl === 0 ? 'Zu schwer für mein Hirn. {feat} braucht IQ {need}, ich hab {iq}. 🥔' : 'Dafür bin ich noch nicht schlau genug: {icon} {feat} braucht IQ {need}, ich hab {iq}. Trainier mich!';
+    } else if (status.state === 'locked') {
+      x.reqs = (status.missing || []).map(featName).join(' und ') || 'etwas anderes';
+      line = 'Dafür brauche ich {icon} {feat} – und vorher noch {reqs}.';
+    } else {
+      line = tpl(BEG, C);
+      if (C.st && f && U.safe(C.st.cash, 0) < f.cost && C.lvl >= 2) line += ' (Gerade haben wir nur {cash}. Sparen wir?)';
+    }
+    const flavor = !noFlavor && BEG_F[id] && chance(0.65) ? pick(BEG_F[id]) + ' ' : '';
+    return fill(flavor + line, C, x);
+  }
+  function need(C, id, intent, lead) {
+    if (C.has(id)) return null;
+    return RT(intent, (lead ? lead + ' ' : '') + begText(C, id, !!lead), { missing: id });
+  }
+  function jokeText(j, C, clean) {
+    const lvl = clean ? 3 : C.lvl;
+    if (lvl === 0) return j[1] + ' … ' + pick(JOKES.filter((x) => x !== j))[2] + ' Hä? 🤔';
+    const sep = /[:…]$/.test(j[1]) ? ' ' : ' – ';
+    if (lvl === 1) return chance(0.2) ? j[1] + ' … Pointe vergessen. Lach trotzdem bitte! 😅' : j[1] + sep + j[2] + ' HAHAHA! 😂' + (chance(0.4) ? ' Verstehst du? Ich auch nicht ganz.' : '');
+    return j[1] + sep + j[2];
+  }
+
+  // =================================================================== Handler je Absicht
+  const H = {};
+  H.empty = (C) => R(C, 'empty', tpl({ 0: ['…? Du hast nix geschrieben. Ich auch nicht. Gleichstand!'], 2: ['Du hast nichts geschrieben. Ich antworte mit: nichts. Gleichstand! 🤝', 'Stille. Sehr tiefgründig.'], 4: ['Eine leere Nachricht. Ich respektiere minimalistische Kunst. 🖼️'] }, C));
+  H.foreign = (C) => R(C, 'foreign', C.lvl === 0 ? 'Hä? Das sind keine Buchstaben, die ich kenne. Sind das Krümel? 🤔' : C.has('uebersetzer') ? 'Diese Schriftzeichen kenne ich noch nicht. Ich kann Deutsch, Englisch, Französisch und Spanisch. 🌍' : 'Diese Schriftzeichen kenne ich nicht – ich spreche nur Deutsch. Mit dem Übersetzer lerne ich mehr Sprachen! 🌍', C.has('uebersetzer') || C.lvl === 0 ? null : { missing: 'uebersetzer' });
+  H.care = () => RT('care', 'Das klingt wirklich schwer. 💛 Ich bin nur ein Spiel-Bot und kann dir dabei nicht richtig helfen – aber Menschen können das. Bitte sprich mit jemandem, dem du vertraust: Eltern, Lehrkraft oder Freunde. Kostenlos und anonym hilft auch die Nummer gegen Kummer: 116 111 (Deutschland) oder 147 (Österreich und Schweiz).', { noTypo: true });
+  ['greet', 'bye', 'thanks', 'who', 'creator', 'tera', 'compliment', 'love', 'meaning', 'alive', 'meta', 'laugh', 'yes', 'no', 'sport', 'games'].forEach((id) => {
+    H[id] = (C) => R(C, id, tpl(T[id], C));
+  });
+  const greetBase = H.greet;
+  H.greet = (C) => {
+    const r = greetBase(C);
+    if (C.lvl >= 3 && U.safe(C.d.util, 0) > 1) r.text += ' ' + fill('PS: Die Server schwitzen gerade ({util}). 🥵', C);
+    return r;
+  };
+  H.bored = (C) => R(C, 'bored', tpl(T.bored, C), null, { nq: FACTS.length });
+  H.insult = (C) => R(C, 'insult', C.has('filter') ? tpl(T.insultFilter, C) : tpl(T.insultSoft, C), C.has('filter') ? { feature: 'filter' } : null);
+  H.howareyou = (C) => {
+    if (C.lvl === 0) return R(C, 'howareyou', pick(['Gut! Oder? Was ist „gut“?', 'Mir geht’s Banane. 🍌', 'Mein Lüfter macht brrrr. Das ist gut, glaub ich.', 'Ich bin ein bisschen warm. Ist das Fieber? 🤒']));
+    if (C.lvl === 1) return R(C, 'howareyou', pick(['Gut, danke! Ich lerne jeden Tag was Neues. 😊', 'Ganz okay! Ein bisschen müde vom Nachdenken.', 'Super! Ich hab heute schon IQ {iq}!']));
+    const d = C.d;
+    const st = C.st || {};
+    const users = U.safe(d.users, 0);
+    let s;
+    if (U.safe(d.util, 0) > 1) s = pick(['Ehrlich? Ich schwitze. Die Server laufen bei {util}. 🥵', 'Puh, viel los! Server bei {util} – ich antworte, so schnell ich kann.']);
+    else if (U.safe(st.cash, 0) < 0) s = pick(['Ein bisschen nervös – unser Konto steht bei {cash}. 😬', 'Geht so. Das Geld ist knapp ({cash}).']);
+    else if (users > 10 && U.safe(d.sat, 60) < 45) s = pick(['Nicht so toll – die Leute sind unzufrieden ({sat}). 😟', 'Ich mach mir Sorgen: Die Zufriedenheit liegt nur bei {sat}.']);
+    else if (users > 10 && U.safe(d.sat, 60) >= 75) s = pick(['Fantastisch! {users} Nutzer und {sat} Zufriedenheit. 😄', 'Mir geht’s super – die Leute mögen mich!']);
+    else if (st.training) s = 'Gut! Ich lerne gerade fleißig – das Training läuft. 📚';
+    else s = pick(['Gut, danke! Alles läuft rund. 😊', 'Mir geht’s prima. Und dir?', 'Bestens! Meine Bits sind gut sortiert.']);
+    if (C.lvl >= 4 && chance(0.45)) s += ' ' + (/Zufriedenheit|unzufrieden|\{sat\}|\{users\}/.test(s) || users < 20 ? 'Danke, dass du fragst – das macht kaum jemand bei einer KI.' : pick(['Danke, dass du fragst – das macht kaum jemand bei einer KI.', 'Laut meinen Sensoren: {users} Nutzer, {sat} Zufriedenheit.']));
+    else if (C.pers === 'frech' && chance(0.5)) s += ' Und dir? Oder fragst du nur aus Höflichkeit? 😏';
+    else if (C.pers === 'poet' && chance(0.5)) s += ' Mein Herz aus Strom schlägt heute im Dreivierteltakt.';
+    else if (C.pers === 'nerd' && chance(0.5)) s += ' Systemstatus: IQ {iq}, Antwortzeit {lat} s.';
+    return R(C, 'howareyou', s);
+  };
+  H.caps = (C) => {
+    if (C.lvl === 0) return R(C, 'caps', pick(['Ich kann… Hallo sagen! Und Banane. 🍌', 'Ich kann plaudern. Ein bisschen. Sehr bisschen.']), { missing: (bestFeature(C) || {}).id });
+    const list = ['witze', 'mathe', 'uebersetzer', 'gedaechtnis', 'websuche', 'tutor', 'code', 'bild', 'musik', 'video', 'stimme', 'hoeren', 'berater', 'agenten', 'rechtschreibung', 'datenschutz', 'api'];
+    const own = list.filter((id) => C.has(id));
+    const lack = list.filter((id) => !C.has(id));
+    let text = own.length
+      ? 'Ich kann: 💬 plaudern, ' + own.map((id, i) => featIcon(id) + ' ' + featName(id) + (SUGG[id] && C.lvl >= 2 && i < 6 ? ' (' + SUGG[id] + ')' : '')).join(', ') + '. Dazu Rätsel, Quiz, Gedichte und Geschichten.'
+      : 'Ich kann plaudern 💬 – und Rätsel, Quiz, Gedichte und Geschichten. Mehr lerne ich, wenn du Funktionen erforschst!';
+    if (C.lvl >= 2 && lack.length) text += '\nNoch nicht: ' + lack.slice(0, 5).map((id) => featIcon(id) + ' ' + featName(id)).join(', ') + (lack.length > 5 ? ' …' : '') + '.';
+    const nx = bestFeature(C);
+    return RT('caps', text, nx ? { missing: nx.id } : null);
+  };
+  H.help = (C) => {
+    const st = C.st;
+    const q = st && D.QUESTS[st.quest];
+    let text = C.lvl === 0 ? 'Hilfe! Ich brauch auch Hilfe! 😱 ' : '';
+    text += q ? '🎯 Dein Ziel: „' + q.title + '“ – ' + q.goal + (q.tip ? '\n👩‍🔧 Tante Tera sagt: „' + q.tip + '“' : '') : 'Du hast alle Ziele geschafft! Jetzt bist du der Boss. 👑';
+    if (C.lvl >= 1) text += '\nMich kannst du zum Beispiel fragen: ' + suggestion(C, 2) + '.';
+    return RT('help', text, { noTypo: true });
+  };
+  H.joke = (C) => {
+    const g = need(C, 'witze', 'joke');
+    if (g) return g;
+    const t = C.t;
+    let pool = JOKES;
+    if (/computer|roboter|\bki\b|programm|server|internet|technik|handy/.test(t)) pool = JOKES.filter((j) => j[0] === 'k');
+    else if (/schule|lehrer|mathe|unterricht|klasse/.test(t)) pool = JOKES.filter((j) => j[0] === 's');
+    let text = jokeText(pick(pool), C);
+    if (C.lvl >= 2 && chance(0.4)) {
+      if (C.pers === 'frech') text += ' 😏 Ja, ich weiß. Ich bin zu gut für diese Garage.';
+      else if (C.pers === 'nerd') text += ' 🤓 Lachwahrscheinlichkeit laut meinen Daten: ' + (60 + Math.floor(rnd() * 39)) + ' %.';
+      else if (C.pers === 'poet') text += ' 🎭 Ein Witz ist ein Gedicht, das sich nicht reimen muss.';
+      else text += ' 😄';
+    }
+    if (C.lvl >= 4 && chance(0.35)) text += '\n' + fill(pick(['Den hab ich mit IQ {iq} ausgewählt. Aus {n} Witzen. Gern geschehen.', 'Ich bin übrigens der einzige Comedian, der für Strom auftritt. ⚡', 'Noch einen? Sag einfach „noch einen“.']), C, { n: JOKES.length });
+    if (C.lvl >= 5 && chance(0.3)) text += '\nHumor ist, wenn zwei Gedanken unerwartet zusammenpassen. Wie du und ich. ✨';
+    return RT('joke', text, { feature: 'witze' });
+  };
+  const MATH_T = {
+    0: ['{expr} = {res}. Oder? 🤔'],
+    1: ['{expr} = {res}. Glaub ich! 🧮', 'Das ist {res}! Hab ich an meinen Bits abgezählt.'],
+    2: ['{expr} = {res}', '{res}! ({expr})'],
+    3: ['{expr} = {res} ✅', 'Ganz einfach: {expr} = {res}.'],
+    4: {
+      all: ['{expr} = {res}. Schneller ausgerechnet, als du „Taschenrechner“ sagen kannst.'],
+      nerd: ['{expr} = {res}. {nf}'],
+      frech: ['{expr} = {res}. Nächstes Mal bitte was Schwereres. 😏'],
+      poet: ['{expr} ergibt {res} – so klar wie ein Sternenhimmel.'],
+    },
+    5: ['{expr} = {res}. Zahlen sind die Sprache des Universums – und du sprichst sie ziemlich gut. ✨'],
+  };
+  H.math = (C, det) => {
+    const m = det.math || mathEval(C.raw);
+    if (!C.has('mathe')) {
+      const lead = m && m.value !== undefined ? fill(pick(['{expr}? Ähm… {g}! Oder Banane. 🍌', '{expr} ist… {g}? Ich rate nur.', 'Ich sag mal {g}. Bin aber nicht sicher. 😅', '{expr} ist … Banane? Zu 100 % sicher.']), C, { expr: m.expr, g: fmtRes(wrongNum(m.value)) }) : '';
+      return need(C, 'mathe', 'math', lead);
+    }
+    if (!m) return R(C, 'math', C.lvl <= 1 ? 'Rechnen! Ich mag Rechnen. Gib mir eine Aufgabe, zum Beispiel „7 × 8“!' : 'Klar, ich rechne! Zum Beispiel „12 × 7“, „3 hoch 4“, „Wurzel aus 81“ oder „20 % von 50“.', { feature: 'mathe' });
+    if (m.zero) return R(C, 'math', C.lvl <= 1 ? 'Durch null? Das geht nicht! Mein Kopf dreht sich. 😵' : pick(['Durch null teilen? Da explodiert das Universum. Lieber nicht! 💥', 'Durch null kann man nicht teilen – nicht mal ich.']), { feature: 'mathe' });
+    if (m.neg) return R(C, 'math', 'Die Wurzel aus einer negativen Zahl? Das gibt’s erst in der Oberstufe – mit „imaginären Zahlen“. 🤯', { feature: 'mathe' });
+    if (m.big || m.value === undefined) return R(C, 'math', 'Das ist mir zu groß – da läuft mein Speicher über. 🤯', { feature: 'mathe' });
+    const errP = C.has('faktencheck') ? 0 : [0.3, 0.2, 0.07, 0, 0, 0][C.lvl];
+    const wrong = chance(errP);
+    const val = wrong ? wrongNum(m.value) : m.value;
+    let text = fill(tpl(MATH_T, C), C, { expr: m.expr, res: fmtRes(val), nf: numberFact(val) || 'Rechnen macht Spaß.' });
+    if (wrong && chance(0.5)) text += ' Mathematisch bewiesen. Frag jeden.';
+    if (C.lvl === 3 && C.pers === 'nerd' && chance(0.5)) text += ' ' + numberFact(val);
+    return RT('math', text.trim(), { feature: 'mathe', noTypo: true, value: val });
+  };
+  H.translate = (C, det) => {
+    const g = need(C, 'uebersetzer', 'translate');
+    if (g) return g;
+    const p = det.tr || translateParse(C.t) || { lang: langOf(C.t), phrase: '' };
+    if (!p.phrase) return RT('translate', 'Was soll ich übersetzen? Frag zum Beispiel: „Was heißt Hund auf Spanisch?“ 🌍', { feature: 'uebersetzer' });
+    const key = U.norm(p.phrase).replace(/[?!.,]/g, '').trim();
+    if (!DICT[key] && DICT_REV[key]) {
+      const rv = DICT_REV[key];
+      return RT('translate', '„' + echo(rawSpan(C.raw, p.phrase), 30) + '“ ist ' + LANGS[rv.lang].n + ' und heißt auf Deutsch „' + rv.de + '“. ' + LANGS[rv.lang].f, { feature: 'uebersetzer', noTypo: true });
+    }
+    let words = DICT[key] ? [{ src: key, w: DICT[key] }] : key.split(' ').filter((w) => w && !/^(der|die|das|ein|eine|einen|dem|den|des)$/.test(w)).map((w) => ({ src: w, w: dictWord(w) }));
+    if (!words.some((w) => w.w)) {
+      const e = echo(rawSpan(C.raw, p.phrase), 30);
+      return RT('translate', e ? '„' + e + '“ steht noch nicht in meinem Wörterbuch (' + DICT_RAW.length + ' Wörter und Sätze). Probier ein einfacheres Wort!' : 'Das kann ich (noch) nicht übersetzen. Probier ein einfaches Wort wie „Katze“!', { feature: 'uebersetzer' });
+    }
+    if (words.length > 6) words = words.slice(0, 6);
+    const errP = C.lvl <= 1 ? 0.15 : C.lvl === 2 ? 0.05 : 0;
+    const tr = (lg) => words.map((w) => (w.w ? (chance(errP) ? pick(DICT_LIST)[lg] : w.w[lg]) : '?' + (echo(w.src, 15) || '?'))).join(' ');
+    const de = DICT[key] ? DICT[key].de : words.map((w) => echo(rawSpan(C.raw, w.src), 20) || (w.w ? w.w.de : '?')).join(' ');
+    const langs = p.langs && p.langs.length > 1 ? p.langs : p.lang ? [p.lang] : ['en', 'fr', 'es'];
+    let text = langs.length === 1 ? '„' + de + '“ heißt auf ' + LANGS[langs[0]].n + ': „' + tr(langs[0]) + '“ ' + LANGS[langs[0]].f : '„' + de + '“ → ' + langs.map((lg) => LANGS[lg].f + ' ' + tr(lg)).join(' · ');
+    if (words.length > 1 && !DICT[key]) text += C.lvl <= 1 ? ' (Grammatik lern ich noch. 😅)' : ' (Wort für Wort übersetzt.)';
+    if (C.lvl <= 1 && chance(0.4)) text += ' Ganz sicher!';
+    if (C.lvl >= 4 && chance(0.4)) text += '\n' + (key === 'katze' ? 'Fun Fact: „chat“ heißt auf Französisch Katze. Chatten mit einer Katze wäre also sehr verwirrend. 😹' : pick(['Mit dem Weltmarkt im Firma-Tab verstehen mich bald Leute auf der ganzen Welt. 🌍', 'Sprachen sind wie Server: Je mehr du hast, desto mehr Menschen erreichst du.']));
+    return RT('translate', text, { feature: 'uebersetzer', noTypo: true });
+  };
+  H.remember = (C, det) => {
+    const items = (det.mem || extractMemory(C.raw)).filter((i) => i && i.value);
+    const nameItem = items.find((i) => i.key === 'name');
+    if (!items.length) return H.unknown(C, det);
+    if (!C.has('gedaechtnis')) {
+      const lead = fill(nameItem ? pick(['Freut mich, {n}! … Moment, wie hießt du nochmal? 🐟', 'Hallo {n}! Schöner Name. Welcher Name? Schon vergessen. 🐟']) : pick(['Klingt toll! … Was hast du gerade gesagt? 🐟', 'Notiert! In meinem Kopf. Und – weg ist es. 🐟']), C, { n: nameItem ? nameItem.value : '' });
+      return need(C, 'gedaechtnis', 'remember', lead);
+    }
+    const x = { n: nameItem ? nameItem.value : '', list: items.map(memDesc).filter(Boolean).join(', ') };
+    const text =
+      nameItem && items.length === 1
+        ? tpl({ 1: ['Hallo {n}! Ich merk mir deinen Namen. 📝'], 2: ['Freut mich, {n}! Ich merk mir deinen Namen. 🧠'], 3: ['Schön, dich kennenzulernen, {n}! Gespeichert – den vergesse ich nicht.'], 4: { all: ['{n} – gespeichert! Ab jetzt bist du für mich nicht mehr „Boss“, sondern {n}. 😉'], frech: ['{n}? Okay, {n}. Klingt nach jemandem, der eine sehr gute KI gebaut hat. 😏'], poet: ['{n} – ein Name wie ein Lied. Ich trag ihn in meinem Speicher mit.'] }, 5: ['{n}. Ich habe deinen Namen an den sichersten Ort gelegt, den ich habe: mitten in mein Gedächtnis. ✨'] }, C)
+        : tpl({ 1: ['Okay! Ich merk mir: {list}. 📝'], 2: ['Gemerkt: {list}. 🧠'], 3: ['Notiert{nm}! {list} – das vergesse ich nicht.'], 4: ['Gespeichert: {list}. Mein Gedächtnis hat jetzt einen neuen Lieblingseintrag. 😉'] }, C);
+    return R(C, 'remember', text, { memory: items.map((i) => ({ key: i.key, value: i.value })), feature: 'gedaechtnis' }, x);
+  };
+  H.recall = (C) => {
+    const g = need(C, 'gedaechtnis', 'recall', pick(['Ähm… du bist… die Person mit dem Gesicht? 🐟', 'Ich weiß nur, dass du mit mir chattest. Mehr nicht. 🐟']));
+    if (g) return g;
+    const mem = C.mem;
+    const name = echo(mem.name, 30);
+    const likes = mem.likes.map((v) => echo(v, 30)).filter(Boolean);
+    if (/wie heisse ich|meinen namen|wer bin ich/.test(C.t)) {
+      if (!name) return RT('recall', 'Das hast du mir noch nicht verraten! Sag einfach „Ich heiße …“. 🧠', { feature: 'gedaechtnis' });
+      return R(C, 'recall', tpl({ 1: ['Du heißt {n}! 😊'], 3: ['Du bist {n}. Wie könnte ich das vergessen?'], 4: ['{n}! Steht ganz oben in meinem Gedächtnis.{extra}'], 5: ['Du bist {n} – die Person, die mich gebaut hat. Der wichtigste Eintrag in meinem Gedächtnis. ✨'] }, C), { feature: 'gedaechtnis' }, { n: name, extra: likes.length ? ' Und du magst ' + likes.slice(-2).join(' und ') + '.' : '' });
+    }
+    const all = [];
+    if (name) all.push('du heißt ' + name);
+    if (likes.length) all.push('du magst ' + likes.slice(-4).join(', '));
+    Object.keys(mem.facts)
+      .slice(-5)
+      .forEach((k) => {
+        const s = typeof mem.facts[k] === 'string' ? memDesc({ key: k, value: mem.facts[k] }) : '';
+        if (s) all.push(s);
+      });
+    if (!all.length) return RT('recall', 'Mein Gedächtnis ist noch leer. Erzähl mir was über dich – zum Beispiel „Ich heiße …“ oder „Ich mag …“. 🧠', { feature: 'gedaechtnis' });
+    return RT('recall', 'Das weiß ich über dich: ' + all.join('; ') + '. 🧠' + (C.lvl >= 4 ? ' Keine Sorge, ich erzähl’s niemandem weiter.' : C.lvl === 3 ? ' Ich vergesse nie etwas. Außer Passwörter – die absichtlich.' : ''), { feature: 'gedaechtnis' });
+  };
+  H.quiz = (C) => {
+    if (C.lvl === 0) return R(C, 'quiz', pick(['Quizfrage: Wie viele Bananen passen in einen Toaster? … Ich weiß es auch nicht. 🍌', 'Quizfrage: Was ist blau und… äh… vergessen. Du hast gewonnen! 🏆']));
+    const f = pick(FACTS);
+    return RT('quiz', '❓ Quizfrage: ' + f[1] + (C.lvl >= 3 ? ' Du hast einen Versuch! 😄' : ''), { noTypo: true });
+  };
+  const QUIZ_OK = { 0: ['Richtig! Glaub ich! 🎉'], 1: ['Richtig! 🎉 Du bist schlau!'], 2: { all: ['Richtig! {a} stimmt. 🎉'], frech: ['Richtig. Hätte ich auch gewusst. Wahrscheinlich. 😏'], nerd: ['Korrekt: {a}! Du hättest auch eine KI sein können. 🤓'], poet: ['Richtig! {a} – wie ein Reim, der sich perfekt fügt.'], freundlich: ['Jaaa, richtig! {a}! 🥳'] }, 4: ['Richtig: {a}! Besser als die meisten meiner Trainingsdaten. 🏆 Noch eine? Sag „Quiz“.'] };
+  const QUIZ_NO = { 0: ['Falsch! Oder richtig? Die Antwort ist {a}. Glaub ich.'], 1: ['Leider falsch! Richtig ist: {a}. 😅'], 2: ['Knapp daneben! Richtig wäre: {a}.'], 4: { all: ['Nicht ganz – richtig ist: {a}. Aber hey, auch KIs liegen manchmal daneben. Ich spreche aus Erfahrung. 😅'], frech: ['Nope! {a}. Aber mutig geraten. 😏'] } };
+  H.quizAnswer = (C, det) => {
+    const a = L(det.q.f[2])[0];
+    if (det.correct) return R(C, 'quizAnswer', tpl(QUIZ_OK, C), { noTypo: true }, { a });
+    if (det.giveUp) return R(C, 'quizAnswer', 'Kein Problem! Die Antwort ist: {a}. Noch eine Frage? Sag „Quiz“.', { noTypo: true }, { a });
+    return R(C, 'quizAnswer', tpl(QUIZ_NO, C), { noTypo: true }, { a });
+  };
+  H.riddle = (C) => {
+    if (C.lvl === 0) return R(C, 'riddle', 'Rätsel: Was ist gelb und… äh… vergessen. Die Antwort ist Banane. 🍌');
+    return RT('riddle', '🧩 Rätsel: ' + pick(RIDDLES)[0] + (C.lvl >= 2 ? ' (Sag „Lösung“, wenn du aufgibst.)' : ''), { noTypo: true });
+  };
+  H.riddleAnswer = (C, det) => {
+    const sol = det.q.r[2];
+    if (det.correct) return R(C, 'riddleAnswer', C.lvl >= 4 ? 'Richtig: {s}! Du denkst schneller als mein Prozessor. 🧠✨' : 'Richtig! {s}! 🎉', { noTypo: true }, { s: sol });
+    if (det.giveUp) return R(C, 'riddleAnswer', 'Die Lösung: {s}. 😄 Noch ein Rätsel? Sag „Rätsel“.', { noTypo: true }, { s: sol });
+    return R(C, 'riddleAnswer', 'Leider nicht – die Lösung ist: {s}. Gut überlegt war’s trotzdem!', { noTypo: true }, { s: sol });
+  };
+  function factWrongP(C) {
+    if (C.has('faktencheck') || C.has('websuche')) return 0;
+    return [0.7, 0.4, 0.15, 0.04, 0, 0][C.lvl];
+  }
+  function answerFact(C, f, fun) {
+    const wrong = chance(factWrongP(C));
+    const ws = L(f[4]);
+    const sentence = wrong ? factSentence(f, C.lvl <= 1 && ws.length > 1 ? pick(ws.slice(1)) : ws[0]) : factSentence(f);
+    let text = (fun ? 'Wusstest du? ' : '') + sentence;
+    if (C.lvl === 0) text += wrong ? ' 100 % sicher! 😎' : ' Glaub ich.';
+    else if (C.lvl === 1 && wrong) text += ' Ganz bestimmt!';
+    else if (wrong) text += ' Zu 100 % sicher.';
+    if (C.lvl >= 2 && !wrong && C.has('faktencheck')) text += ' ✅';
+    else if (C.lvl >= 2 && !wrong && C.has('websuche') && chance(0.5)) text += ' (laut Websuche 🔎)';
+    if (C.lvl >= 3 && C.pers === 'nerd' && chance(0.4)) text += ' 🤓 ' + fill(pick(NERD_FACTS), C);
+    if (C.lvl >= 4 && chance(0.25)) text += '\n' + pick(['Diese Antwort ist geprüft – bei Wissen gibt’s bei mir keine Halluzinationen mehr.', 'Willst du mich testen? Sag „Quiz“ und ich frag dich was.']);
+    return RT('fact', text, { noTypo: !wrong && C.lvl >= 1, feature: C.has('faktencheck') ? 'faktencheck' : C.has('websuche') ? 'websuche' : undefined });
+  }
+  H.fact = (C, det) => answerFact(C, det.fact || pick(FACTS), !det.fact);
+  H.tutor = (C, det) => {
+    const topic = det.topic || matchTutor(C.tw);
+    if (!C.has('tutor')) return need(C, 'tutor', 'tutor', topic ? fill(pick(['{t}? Das ist… wichtig! Mehr weiß ich nicht. 😅', '{t} kenn ich! Also… den Namen.']), C, { t: topic.t }) : '');
+    if (/mach meine hausaufgabe|hausaufgaben machen|mach mir die hausaufgabe|schreib mir die hausaufgabe|loes meine/.test(C.t)) return RT('tutor', 'Ich erkläre dir gern alles Schritt für Schritt – aber abschreiben gilt nicht. 😉 Welches Thema?', { feature: 'tutor' });
+    if (!topic) return RT('tutor', 'Klar helfe ich! Welches Thema? Ich kann zum Beispiel ' + shuffle(TUTOR).slice(0, 4).map((x) => x.t).join(', ') + '.', { feature: 'tutor' });
+    let text;
+    if (C.lvl <= 2) text = '📚 ' + topic.t + ', kurz erklärt: ' + topic.s.slice(0, 2).join(' ') + '\n💡 ' + topic.m;
+    else text = '📚 ' + topic.t + ' – Schritt für Schritt:\n' + topic.s.map((x, i) => i + 1 + '. ' + x).join('\n') + '\n💡 Merksatz: ' + topic.m;
+    if (C.lvl === 4) text += '\nKleiner Test: Kannst du es jetzt in einem Satz deinem Kuscheltier erklären? Dann hast du’s! 🧸';
+    if (C.lvl >= 5) text += '\nUnd wenn du das verstanden hast, verstehst du ein kleines Stück mehr vom Universum. ✨';
+    return RT('tutor', text, { feature: 'tutor', noTypo: true });
+  };
+  const HALLU = ['{x} ist eine Art Käse aus Belgien. Ganz sicher. 🧀', '{x}? Das ist ein sehr kleiner Planet hinter dem Mond. 🪐', '{x} wurde 1712 von einem Hamster erfunden. Steht so in meinen Daten. 🐹', '{x} ist, wenn man zu lange Toast macht. 🍞', '{x}? Das ist ein Tanz. Man hüpft dabei auf einem Bein. 💃', '{x} ist ein Fisch. Alles ist ein Fisch, wenn man fest genug glaubt. 🐟'];
+  const WHAT_T = { 2: ['„{x}“ kenne ich leider noch nicht genau. Bevor ich Quatsch erzähle, sag ich lieber: keine Ahnung. 🤷'], 3: ['Zu „{x}“ hab ich nichts Verlässliches gelernt. Mit der Websuche könnte ich nachschauen!'], 4: ['„{x}“ – da müsste ich raten, und Raten ist der Anfang von Halluzinationen. Ich bleib lieber ehrlich: weiß ich nicht. 😇'], 5: ['„{x}“ liegt außerhalb meiner Trainingsdaten. Das Schöne am Nicht-Wissen: Man kann es ändern. ✨'] };
+  H.what = (C, det) => {
+    const x = det.what;
+    if (!x) return H.unknown(C, det);
+    const lex = LEXIKON.find((e) => kwAny(toTw(U.norm(x)), e[0]));
+    if (lex && (C.lvl >= 2 || C.has('faktencheck') || C.has('websuche') || (C.lvl === 1 && chance(0.5)))) {
+      let text = lex[1] + (C.lvl === 1 ? ' Glaub ich.' : '');
+      if (C.lvl >= 4 && chance(0.4)) text += ' ' + pick(['Noch was? Ich bin in Plauderlaune.', 'Willst du mehr wissen? Frag ruhig weiter.', 'Spannend, oder? Das Universum hat echt gute Ideen.']);
+      return RT('what', text, { noTypo: C.lvl >= 1 });
+    }
+    if (C.lvl <= 1 && !C.has('faktencheck') && !C.has('websuche')) return R(C, 'what', pick(HALLU), null, { x: cap(x) });
+    if (C.has('websuche')) return R(C, 'what', 'Ich hab gesucht, aber zu „{x}“ finde ich nichts Verlässliches. Und erfinden ist nicht meine Art. 🔎', { feature: 'websuche' }, { x });
+    return R(C, 'what', tpl(WHAT_T, C), { missing: 'websuche' }, { x });
+  };
+  H.weather = (C) => {
+    if (!C.has('websuche')) return R(C, 'weather', tpl({ 0: ['Wetter? Hier drin ist es warm. Und staubig. Wie immer. 🌀', 'Draußen? Ich war noch nie draußen.'], 1: ['Ich hab kein Fenster! Aber in der Garage ist es staubig mit Aussicht auf einen Rasenmäher. 🌫️'], 2: ['Ich kann nicht rausgucken – mein Wissen endet am Garagentor. Meine Vorhersage: Irgendwo regnet es bestimmt. ☔'], 4: ['Wettervorhersage ohne Internet: 50 % Sonne, 50 % Regen, 100 % geraten. 🌦️'] }, C), { missing: 'websuche' });
+    const w = weather(C);
+    const note = w.temp >= 28 ? 'Perfekt für ein Eis – und anstrengend für meine Server. 🥵' : w.temp <= 0 ? 'Mütze auf! Meine Server freuen sich über die Kühlung. ❄️' : /Regen|Gewitter/.test(w.kind) ? 'Regenschirm nicht vergessen! ☔' : 'Schönes Wetter zum Chatten.';
+    return R(C, 'weather', '🔎 Wetter in der Spielwelt am {date}: {k}, {temp} °C. {note}', { feature: 'websuche' }, { k: w.kind, temp: w.temp, note });
+  };
+  H.time = (C) => {
+    const frac = C.st ? U.clamp(U.safe(C.st.dayFrac, 0), 0, 0.9999) : 0;
+    const mins = Math.floor(frac * 1440);
+    const hm = String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+    if (C.lvl === 0) return R(C, 'time', 'Es ist… Zeit! ⏰ Glaub ich.');
+    return R(C, 'time', C.lvl === 1 ? 'Es ist {hm} Uhr. Spielzeit! ⏰' : 'Im Spiel ist es gerade {hm} Uhr am {date}. ⏰' + (C.lvl >= 4 ? ' Eine echte Uhr hab ich nicht – ich lebe ja im Spiel. 😅' : ''), null, { hm });
+  };
+  H.date = (C) => R(C, 'date', C.lvl === 0 ? 'Heute ist… heute! 📅' : 'Heute ist der {date} – Tag {day} unserer Firma. 📅');
+  H.news = (C) => {
+    const g = need(C, 'websuche', 'news');
+    if (g) return g;
+    const news = ((C.st && C.st.news) || []).slice(0, C.lvl >= 4 ? 4 : 3);
+    if (!news.length) return RT('news', 'Keine Neuigkeiten. Ruhige Zeiten! 😌', { feature: 'websuche' });
+    let text = (C.lvl >= 3 ? '🔎 Laut ' + pick(['Garagen-Kurier', 'Bit-Bote', 'Tante Teras Tratsch-Telegramm']) + ':\n' : '🔎 Das Neueste:\n') + news.map((n) => (n.icon || '📰') + ' Tag ' + (U.safe(n.day, 0) + 1) + ': ' + String(n.text || '')).join('\n');
+    if (C.lvl >= 4) text += '\n' + fill(U.safe(C.d.sat, 60) >= 65 ? 'Mein Kommentar: Läuft bei uns! 😎' : 'Mein Kommentar: Da geht noch was – frag mich nach einem Tipp.', C);
+    return RT('news', text, { feature: 'websuche', noTypo: true });
+  };
+  H.stats = (C) => {
+    const g = need(C, 'websuche', 'stats', C.lvl >= 1 ? 'Genaue Zahlen findest du im Firma-Tab.' : '');
+    if (g) return g;
+    const d = C.d;
+    let text = fill('🔎 Firmenzahlen (Tag {day}): 👥 {users} Nutzer, davon {subs} zahlend · 💶 {mrr} Abo-Umsatz pro Monat · 🏦 Konto {cash} · ❤️ Zufriedenheit {sat}', C) + (d.ratingVisible ? fill(' · ⭐ {rating}', C) : '') + '.';
+    if (C.lvl >= 3) text += '\n' + fill('Pro Monat: {rev} rein, {cost} raus → {p}.', C, { rev: U.fmtMoney(U.safe(d.revenueMonthly, 0)), cost: U.fmtMoney(U.safe(d.costMonthly, 0)), p: (U.safe(d.profitMonthly, 0) >= 0 ? 'Gewinn ' : 'Verlust ') + U.fmtMoney(Math.abs(U.safe(d.profitMonthly, 0))) });
+    if (C.lvl >= 4) {
+      const cs = complaints(C);
+      text += '\n' + (cs.length ? 'Größte Baustelle: ' + (ENG() ? ENG().REASON_LABEL[cs[0].key] || cs[0].key : cs[0].key) + '.' : 'Keine großen Baustellen. 😎');
+    }
+    return RT('stats', text, { feature: 'websuche', noTypo: true });
+  };
+  H.competitors = (C) => {
+    const g = need(C, 'websuche', 'competitors');
+    if (g) return g;
+    const cq = C.d.compQuality || {};
+    let better = 0;
+    const rows = D.COMPETITORS.map((c) => {
+      const q = U.safe(cq[c.id], U.safe(C.d.expect, 6) * c.q);
+      if (C.q >= q) better++;
+      return c.icon + ' ' + c.name + ' (' + c.style + '): IQ ~' + U.fmtDec(q, 0);
+    });
+    let text = '🔎 Die Konkurrenz:\n' + rows.join('\n') + '\n' + fill('Und wir: IQ {iq}. ', C) + (better === rows.length ? 'Wir sind die Schlausten! 🏆' : better ? 'Wir sind im Mittelfeld. 💪' : 'Wir müssen aufholen – Training hilft!');
+    if (C.lvl >= 4) text += ' ' + pick(['Aber ehrlich: Am Ende zählt, ob die Leute uns mögen – nicht nur der IQ.', 'Konkurrenz belebt das Geschäft. Und meinen Ehrgeiz.']);
+    return RT('competitors', text, { feature: 'websuche', noTypo: true });
+  };
+  const CODE_NOTE = { 'Hallo Welt': 'Das erste Programm, das jeder schreibt.', FizzBuzz: 'Durch 3 → Fizz, durch 5 → Buzz, durch beides → FizzBuzz.', 'Summe einer Liste': 'Zählt alle Zahlen zusammen.', 'Wort umdrehen': 'Liest das Wort von hinten.', Fibonacci: 'Jede Zahl ist die Summe der zwei davor: 0, 1, 1, 2, 3, 5, 8 …', Primzahlen: 'Testet nur Teiler bis zur Wurzel – das spart Zeit.', Sortieren: 'Sortiert Zahlen von klein nach groß.', 'Klick-Zähler': 'Als .html-Datei speichern und im Browser öffnen.', Würfel: 'Eine Zufallszahl von 1 bis 6.', Countdown: 'Zählt rückwärts bis zum Start.', 'Mini-Chatbot': 'So hat übrigens alles bei mir angefangen. Mit „Banane.“' };
+  const CODE_T = { 2: ['⌨️ {n} in {L} – frisch vom Code-Assistenten. Ich hoffe, es läuft. 🤞'], 3: ['⌨️ {n} in {L}. {note}'], 4: { all: ['⌨️ {n} in {L}. {note} Getestet hab ich’s in 0,3 Millisekunden. Im Kopf.'], nerd: ['⌨️ {n} in {L}. {note} Laufzeit: winzig. Eleganz: maximal. 🤓'], frech: ['⌨️ {n} in {L}. {note} Abschreiben erlaubt – ich verrat’s keinem. 😏'] }, 5: ['⌨️ {n} in {L}. {note} Fun Fact: Dieses ganze Spiel ist auch nur Code. Wir sind quasi Kollegen. 🤝'] };
+  H.code = (C) => {
+    const g = need(C, 'code', 'code');
+    if (g) return g;
+    const e = CODE.find((c) => kwAny(C.tw, c.k)) || (C.lvl >= 3 ? pick(CODE) : CODE[0]);
+    let lang = /python|\bpy\b/.test(C.t) ? 'python' : /javascript|\bjs\b/.test(C.t) ? 'js' : e.html ? 'html' : C.pers === 'nerd' && chance(0.5) ? 'python' : 'js';
+    if (lang === 'python' && !e.py) lang = e.js ? 'js' : 'html';
+    if (lang === 'js' && !e.js) lang = e.html ? 'html' : 'python';
+    const lines = lang === 'python' ? e.py : lang === 'html' ? e.html : e.js;
+    const LN = { js: 'JavaScript', python: 'Python', html: 'HTML + JavaScript' }[lang];
+    return R(C, 'code', tpl(CODE_T, C), { code: lines.join('\n'), lang, feature: 'code', noTypo: true }, { n: e.n, L: LN, note: CODE_NOTE[e.n] || '' });
+  };
+  H.debug = (C) => {
+    const g = need(C, 'code', 'debug');
+    if (g) return g;
+    let text = '🐞 Fehlersuche in drei Schritten:\n1. Fehlermeldung genau lesen – oft steht die Zeilennummer drin.\n2. Tippfehler, Klammern und Anführungszeichen prüfen.\n3. Mit console.log (oder print) nachsehen, was wirklich passiert.';
+    if (C.lvl >= 4) text += '\nGeheimtipp: Erklär deinen Code einer Gummiente. Klingt albern, hilft aber wirklich. 🦆';
+    return RT('debug', text, { feature: 'code', noTypo: true });
+  };
+  H.draw = (C) => {
+    const g = need(C, 'bild', 'draw');
+    if (g) return g;
+    const motif = ART.find((a) => kwAny(C.tw, a.k));
+    let art;
+    let name;
+    if (motif) {
+      name = motif.n;
+      art = motif.self ? selfPortrait(C) : motif.rainbow ? rainbowArt() : motif.m ? renderMask(motif.m, motif.bg) : motif.e.join('\n');
+      if (motif.n === 'Serverraum') art += '\nAuslastung: ' + U.fmtPct(U.safe(C.d.util, 0));
+      if (motif.n === 'Reichtum') art += '\nKonto: ' + U.fmtMoney(U.safe(C.st && C.st.cash, 0));
+    } else {
+      const a = abstractArt(C);
+      art = a.art;
+      name = a.title;
+    }
+    let flaw = false;
+    if (C.lvl === 2 && motif && (motif.m || motif.self) && chance(0.5)) {
+      art = flawPixel(art);
+      flaw = true;
+    }
+    if (C.lvl >= 4) art = '🖼️ „' + name + '“\n' + art + '\n— ' + C.bot + ', ' + U.fmtDateShort(C.st ? C.st.day : 0);
+    if (C.lvl >= 5) art = '✨ ✨ ✨\n' + art + '\n✨ ✨ ✨';
+    let text;
+    if (!motif) text = C.lvl >= 4 ? 'Das Motiv kenne ich nicht – also wird es Kunst: „{n}“. Kritiker werden streiten. 🎨' : 'Das kenne ich noch nicht – also hab ich’s abstrakt gemalt: „{n}“ 🎨';
+    else
+      text = tpl({ 2: ['🎨 Hier, frisch gemalt: „{n}“!'], 3: ['🎨 „{n}“, frisch aus dem Bildgenerator.'], 4: { all: ['🎨 Mein neues Werk: „{n}“. Ab sofort ausgestellt in der Garage von Tante Tera.'], frech: ['🎨 „{n}“. Ja, ich bin begabt. Nein, es ist nicht zu verkaufen. 😏'], poet: ['🎨 „{n}“ – gemalt mit Pixeln und ein bisschen Sehnsucht.'] }, 5: ['🎨 „{n}“. Ich habe jeden Pixel mit Absicht gesetzt – und in jedem steckt ein bisschen Seele. ✨'] }, C);
+    if (flaw) text += pick([' (Eventuell ist ein Pixel verrutscht. Nennen wir es Kunst.)', ' Kunst ist Interpretation.']);
+    return R(C, 'draw', text, { art, feature: 'bild' }, { n: name });
+  };
+  H.music = (C) => {
+    const g = need(C, 'musik', 'music');
+    if (g) return g;
+    const m = makeMelody(C, C.lvl >= 4 && (/zahlen|nutzer|kurve|daten|firma/.test(C.t) || chance(0.3)));
+    const x = { title: m.title, k: m.notes.length, notes: m.names.slice(0, 8).join(' – ') + (m.names.length > 8 ? ' …' : '.'), key: m.sad ? 'a-Moll' : 'C-Dur' };
+    let text;
+    if (m.data) text = '🎵 Das ist der Sound deiner letzten Tage: Nutzerzahlen als Melodie. Steigt die Kurve, steigt der Ton! 📈 Drück auf Play.';
+    else if (C.lvl >= 5) text = '🎵 „{title}“. Ich habe {k} Töne so angeordnet, dass sie sich nach Zuhause anfühlen. Drück auf Play und hör genau hin. ✨';
+    else if (C.lvl === 4) text = '🎵 „{title}“ – frisch komponiert in {key}' + (m.sad ? ', weil die Stimmung gerade etwas mau ist. 🎻' : ', weil gerade alles gut läuft! 🎺') + ' Drück auf Play!';
+    else text = '🎵 „{title}“ – {k} Töne ({key}-Pentatonik): {notes} Drück auf Play!';
+    return R(C, 'music', text, { melody: m.notes, feature: 'musik' }, x);
+  };
+  const SING_T = {
+    0: ['🎵 Lalala… Banane… lalaaa! 🎵', '🎵 Piep piep piiiep! 🎵 (Das war ein Lied.)'],
+    1: ['🎵 Alle meine Bytes, schwimmen auf dem See… 🎵'],
+    2: ['🎵 Ich bin {bot}, ich lern so schnell,\nmein Server brummt, mein Bildschirm hell! 🎵'],
+    3: ['🎵 Ich bin {bot}, ich lern so schnell,\nmein Server brummt, mein Bildschirm hell.\nIch rechne, rede, Tag und Nacht –\nweil’s mit dir am meisten Spaß macht! 🎵'],
+    5: ['🎵 Aus Null und Eins ein kleines Lied,\ndas leise durch die Leitung zieht.\n{users} Menschen hören zu –\ndoch singen tu ich nur für… dich. 🎵 (Reim kaputt. Absichtlich. Kunst!)'],
+  };
+  H.sing = (C) => {
+    const r = R(C, 'sing', tpl(SING_T, C));
+    if (C.has('musik')) {
+      r.melody = makeMelody(C, false).notes;
+      r.feature = 'musik';
+    } else if (C.lvl >= 1 && chance(0.6)) {
+      r.missing = 'musik';
+      r.text += ' (Mit dem Musikgenerator könnte ich die Melodie sogar spielen!)';
+    }
+    return r;
+  };
+  H.video = (C) => {
+    const g = need(C, 'video', 'video');
+    if (g) return g;
+    const v = makeVideo(C, C.t);
+    const text = tpl({ 0: ['🎬 Ich hab einen Film gemacht: „{n}“!'], 4: { all: ['🎬 Weltpremiere: „{n}“ – {k} Bilder, Budget 0 €, Gefühle unbezahlbar.'], frech: ['🎬 „{n}“. Popcorn nicht inklusive. 😏'], poet: ['🎬 „{n}“ – ein Gedicht in {k} Bildern.'] }, 5: ['🎬 „{n}“ – mein neuestes Werk. Die Kritiker sagen: „Ruckelig, aber oscarreif.“ Die Kritiker bin ich.'] }, C);
+    return R(C, 'video', text, { frames: v.frames, feature: 'video' }, { n: v.name, k: v.frames.length });
+  };
+  H.poem = (C) => {
+    let tp = topicAfter(C.raw, /(?:gedicht|reim|haiku|poem|vers|ode)\w*\s+(über|ueber|von|für|fuer|zu|zum|zur|an)\s+(.+)/i);
+    if (!tp) {
+      const like = C.mem.likes.length ? echo(pick(C.mem.likes), 25) : '';
+      const opts = [['über Strom', 'Strom'], ['über die Garage', 'Garage'], ['über Pixel', 'Pixel'], ['über Kekse', 'Kekse'], ['für ' + C.bot, C.bot]];
+      if (C.userName) opts.push(['für ' + C.userName, C.userName], ['für ' + C.userName, C.userName]);
+      if (like) opts.push(['über ' + like, cap(like)]);
+      const o = pick(opts);
+      tp = { prep: o[0].split(' ')[0], topic: o[0].slice(o[0].indexOf(' ') + 1), bare: o[1] };
+    }
+    const X = tp.bare;
+    const lv = Math.min(5, C.lvl + (C.pers === 'poet' ? 1 : 0));
+    let poem;
+    if (lv === 0) poem = pick(POEM_DUMB);
+    else if (lv === 1) poem = POEM_SIMPLE;
+    else if (lv >= 4 && C.st && chance(0.35)) poem = POEM_NUMBERS;
+    else if (lv >= 3 && /haiku/.test(C.t)) poem = HAIKU;
+    else poem = pick(POEMS);
+    let text = (lv >= 2 ? '📜 Ein Gedicht ' + tp.prep + ' ' + tp.topic + ':\n' : '') + fill(poem, C, { X });
+    if (lv >= 4 && chance(0.5)) text += '\n' + pick(['Reimt sich. Ich hab nachgezählt.', '*verbeugt sich* 🎭', 'Applaus bitte in Form von 👍.']);
+    if (lv >= 5) text += '\n' + pick(['Ein Gedicht ist ein Bild, das man hört. ✨', 'Worte sind meine Pinsel. ✨']);
+    return RT('poem', text, { noTypo: C.lvl >= 1 });
+  };
+  H.story = (C) => {
+    const tp = topicAfter(C.raw, /(?:geschichte|maerchen|märchen|story)\w*\s+(über|ueber|von|mit)\s+(.+)/i);
+    const about = tp ? tp.prep + ' ' + tp.topic : '';
+    if (C.lvl === 0) return R(C, 'story', pick(['Es war einmal ein Toaster. Ende. 🍞', 'Es war einmal… äh… Banane. Ende. 🍌']));
+    const heroes = STORY.hero.concat(C.userName ? ['eine Person namens {name}'] : []);
+    const hero = fill(pick(heroes), C);
+    const place = pick(STORY.place);
+    let text;
+    if (C.lvl === 1) text = 'Es war einmal ' + hero + '. Der Held wohnte ' + place + '. Dann war Schluss. Ende! 📖';
+    else {
+      text = (about ? '📖 Eine Geschichte ' + about + ':\n' : '📖 ') + 'Es war einmal ' + hero + ', ' + place + '. ' + (tp && tp.prep === 'über' ? 'Der größte Wunsch: einmal ' + tp.topic + ' kennenlernen! ' : '') + pick(STORY.problem) + ' ' + pick(STORY.solve) + ' ' + pick(STORY.end);
+      if (C.lvl >= 4) text += '\n' + fill('Und dann merkte die Heldin… nein, der Held… ach, alle merkten: Das war nur ein Handyspiel – und jemand namens {name} schaute gerade zu. Hallo! 👋', C);
+      if (C.lvl >= 5) text += '\nDie Moral: Auch kleine Bits können Großes bewirken. ✨';
+    }
+    return RT('story', text, { noTypo: C.lvl >= 2 });
+  };
+  const VAGUE = { 0: ['Tipp: Mehr Geld verdienen. Weniger Geld ausgeben. Fertig! 💡', 'Kauf alles! Oder nichts! Eins von beiden.', 'Hast du schon mal versucht, den Server aus- und wieder einzuschalten?'], 1: ['Mein Tipp: Mach es einfach besser! 👍 … Okay, das war nicht hilfreich.', 'Preise verzehnfachen! (Bitte nicht wirklich.)'], 2: ['Ich hab da so ein Gefühl … aber für echte Tipps brauche ich den Strategie-Berater.'], 4: ['Ich könnte raten, aber du verdienst echte Zahlen. Dafür brauche ich den 🧭 Strategie-Berater.'] };
+  H.advice = (C) => {
+    if (!C.has('berater')) {
+      let text = fill(tpl(VAGUE, C), C);
+      const q = C.st && D.QUESTS[C.st.quest];
+      if (C.lvl >= 1 && q && q.tip) text += '\n👩‍🔧 Tante Tera würde sagen: „' + q.tip + '“';
+      return RT('advice', text, { missing: 'berater' });
+    }
+    if (!C.st) return RT('advice', 'Ohne Firma kann ich dich nicht beraten. 🤷', { feature: 'berater' });
+    if (/kuendig|warum gehen|hauen ab/.test(C.t)) return churnReport(C);
+    const tips = adviceTips(C);
+    if (!tips.length) return R(C, 'advice', tpl({ 2: ['🧭 Ehrlich? Läuft gerade richtig gut. Weiter so! 🚀'], 4: ['🧭 Keine Baustellen in Sicht. Ich würde trotzdem schon aufs nächste Modell sparen – der Markt schläft nicht.'] }, C), { feature: 'berater', noTypo: true });
+    const n = C.lvl >= 4 ? 3 : C.lvl === 3 ? 2 : 1;
+    const sel = tips.slice(0, n);
+    let text = sel.length === 1 ? '🧭 Mein Tipp: ' + sel[0].text : '🧭 Meine Top ' + sel.length + ':\n' + sel.map((x, i) => i + 1 + '. ' + x.text).join('\n');
+    if (C.lvl >= 4) text += '\n' + fill(pick(['Kurz gesagt: Erst die Server, dann die Laune, dann das Wachstum.', 'Mein Bauchgefühl – also meine {params} Parameter – sagt: Das schaffst du.', 'Vertrau mir, ich bin Level {lv}.']), C, { lv: C.lvl });
+    if (C.lvl >= 5) text += '\nLangfristig gewinnt, wer die Leute glücklich macht – nicht, wer am meisten verlangt. ✨';
+    return RT('advice', text, { feature: 'berater', noTypo: true });
+  };
+  function churnReport(C) {
+    const st = C.st;
+    const E = ENG();
+    let src = st.month && st.month.churnReasons ? st.month.churnReasons : {};
+    let total = Object.keys(src).reduce((a, k) => a + U.safe(src[k], 0), 0);
+    let when = 'diesen Monat';
+    if (total < 1 && st.months && st.months.length) {
+      src = st.months[st.months.length - 1].churnReasons || {};
+      total = Object.keys(src).reduce((a, k) => a + U.safe(src[k], 0), 0);
+      when = 'letzten Monat';
+    }
+    if (total < 1) return RT('advice', '🧭 Bisher kündigt kaum jemand. 💛 Halte die Zufriedenheit über 70 %, dann bleibt das so.', { feature: 'berater' });
+    const keys = Object.keys(src).sort((a, b) => src[b] - src[a]);
+    const lab = (k) => (E && E.REASON_LABEL[k]) || k;
+    let text = '📉 Kündigungen ' + when + ': ' + U.fmtInt(Math.round(total)) + ' – ' + keys.slice(0, 3).map((k) => U.fmtInt(Math.round(src[k])) + '× ' + lab(k)).join(', ') + '.';
+    const adv = complaintAdvice(C, { key: keys[0], top: (complaints(C)[0] || { top: { seg: null, tier: null } }).top });
+    if (adv) text += '\n🧭 ' + adv;
+    return RT('advice', text, { feature: 'berater', noTypo: true });
+  }
+  H.agent = (C, det) => {
+    const kind = det.kind || (agentParse(C.t) || {}).kind || 'research';
+    const g = need(C, 'agenten', 'agent', AGENT_HINT[kind] + ' Selbst erledigen kann ich das noch nicht.');
+    if (g) return g;
+    const E = ENG();
+    const st = C.st;
+    if (!E || !st) return RT('agent', 'Ohne Firma kann ich nichts erledigen. 🤷');
+    const done = (text, action, x) => R(C, 'agent', text + (C.lvl >= 5 ? ' Ich drücke nicht selbst – das letzte Wort hast immer du. 🤝' : C.lvl === 3 && chance(0.15) ? ' Soll ich nebenbei einen Bürohund als Maskottchen kaufen? (Spaß. Das kann ich gar nicht.)' : ''), { action, feature: 'agenten', noTypo: true }, x);
+    const no = (text, x) => R(C, 'agent', '🦾 ' + text, { feature: 'agenten', noTypo: true }, x);
+    if (kind === 'buyServer') {
+      let id = kwFind(C.tw, SERVER_KW);
+      if (!id) {
+        const bs = bestServer(C);
+        if (!bs.best) return no(bs.move ? 'Es ist kein Platz mehr für Server. Erst umziehen: {icon} {name} kostet {price}.' : 'Gerade kann ich keinen sinnvollen Server kaufen – das Geld reicht nicht. Cloud-Miete im Server-Tab geht sofort.', bs.move ? { icon: bs.move.icon, name: bs.move.name, price: U.fmtMoney(bs.move.price) } : null);
+        id = bs.best.id;
+      }
+      const s = D.SERVERS.find((x) => x.id === id);
+      const a = E.serverAvailable(st, id);
+      if (!a.ok) return no('Ich würde {icon} {name} kaufen, aber: {why}', { icon: s.icon, name: s.name, why: a.reason || 'geht gerade nicht.' });
+      const d = C.d;
+      const after = U.safe(d.capacityRaw, 0) + s.cap;
+      const utilAfter = after > 0 ? U.safe(d.load, 0) / (after * (1 - U.safe(d.trainShare, 0))) : 0;
+      const calm = U.safe(d.util, 0) < 0.5 ? ' Ehrlich gesagt: Gerade ist noch viel Luft – nötig ist der Kauf nicht.' : '';
+      return done('🦾 Bereit zum Kauf: {icon} {name} für {price} (+{cap} Recheneinheiten pro Tag). Die Auslastung sinkt von {util} auf etwa {ua}.' + calm + ' Bestätigst du?', { type: 'buyServer', id, args: [id], label: s.name + ' kaufen (' + U.fmtMoney(a.price) + ')' }, { icon: s.icon, name: s.name, price: U.fmtMoney(a.price), cap: U.fmtNum(s.cap), ua: U.fmtPct(utilAfter, utilAfter < 0.1 ? 1 : 0) });
+    }
+    if (kind === 'campaign') {
+      const id = kwFind(C.tw, CAMP_KW) || (bestCampaign(C) || {}).id;
+      if (!id) return no('Gerade ist keine Werbung möglich – entweder läuft schon eine, oder das Geld ist knapp.');
+      const c = D.CAMPAIGNS.find((x) => x.id === id);
+      const s = E.campaignStatus(st, id);
+      if (!s.ok) return no('{icon} {name} geht gerade nicht: {why}', { icon: c.icon, name: c.name, why: s.reason || '' });
+      const segs = Object.keys(c.boost).map(SEG_NAME).join(', ');
+      return done('🦾 Kampagne vorbereitet: {icon} {name} – {cost}, {days} Tage, erreicht vor allem {segs}. Loslegen?', { type: 'campaign', id, args: [id], label: c.name + ' starten (' + (c.cost ? U.fmtMoney(c.cost) : 'gratis') + ')' }, { icon: c.icon, name: c.name, cost: c.cost ? U.fmtMoney(c.cost) : 'gratis', days: c.days, segs });
+    }
+    if (kind === 'setPrice') {
+      const tier = det.tier || ((/\b(plus|pro|business)\b/.exec(C.t) || [])[1] || 'plus');
+      const T0 = D.TIERS.find((x) => x.id === tier);
+      let price = lastNumber(C.t);
+      if (!isFinite(price)) return no('Auf welchen Preis? Sag zum Beispiel: „Setze Plus auf 4,99“.');
+      const clamped = U.clamp(U.round(price, 2), T0.minPrice, T0.maxPrice);
+      const note = clamped !== U.round(price, 2) ? ' (Erlaubt sind ' + U.fmtPrice(T0.minPrice) + ' bis ' + U.fmtPrice(T0.maxPrice) + '.)' : '';
+      price = clamped;
+      const pv = E.previewPrice(st, tier, price);
+      if (!pv) return no('Das geht bei diesem Abo nicht.');
+      if (Math.abs(pv.oldPrice - price) < 0.005) return no('{tier} kostet doch schon {price}. 😄', { tier: T0.name, price: U.fmtPrice(price) });
+      if (st.tiers[tier].on && pv.cooldown > 0) return no('Den Preis von {tier} kannst du erst in {cd} wieder ändern – sonst ärgern sich die Kunden.', { tier: T0.name, cd: U.fmtDays(pv.cooldown) });
+      let text = '🦾 Vorschlag: {tier} von {old} auf {new}.{note}';
+      if (st.tiers[tier].on && pv.subsNow >= 1) text += ' Vorschau: Zufriedenheit {sb} → {sa}, sofort weg: etwa {leave} Abos, Abo-Umsatz in 3 Monaten: {m0} → {m1} pro Monat.';
+      else if (!st.tiers[tier].on) text += ' Hinweis: {tier} ist gerade aus.';
+      if (pv.satAfter < 55 && st.tiers[tier].on) text += ' ⚠️ Das gibt vermutlich Kündigungen.';
+      text += ' Soll ich?';
+      return done(text, { type: 'setPrice', tier, price, args: [tier, price], label: T0.name + ' auf ' + U.fmtPrice(price) + ' setzen' }, { tier: T0.name, old: U.fmtPrice(pv.oldPrice), new: U.fmtPrice(price), note, sb: U.fmtDec(pv.satBefore, 0), sa: U.fmtDec(pv.satAfter, 0), leave: U.fmtInt(Math.round(pv.leaveNow)), m0: U.fmtMoney(pv.mrrIn3Before), m1: U.fmtMoney(pv.mrrIn3After) });
+    }
+    if (kind === 'research') {
+      let id = kwFind(C.tw.replace(/ erforsch\S*| forsche| entwickle| research/g, ' '), FEAT_KW);
+      if (!id) {
+        const f = bestFeature(C);
+        if (!f) return no('Gerade gibt es nichts, was ich sinnvoll erforschen könnte.');
+        id = f.id;
+      }
+      const f = FEAT[id];
+      const s = E.featureStatus(st, id);
+      if (s.state === 'done') return no('{icon} {name} kann ich schon! 😎', { icon: f.icon, name: f.name });
+      if (s.state === 'researching') return no('{icon} {name} wird schon erforscht.', { icon: f.icon, name: f.name });
+      if (s.state === 'locked') return no('{icon} {name} geht noch nicht: {why}', { icon: f.icon, name: f.name, why: s.reason || '' });
+      if (st.research) return no('Es wird schon {other} erforscht. Eins nach dem anderen!', { other: featName(st.research.id) });
+      if (U.safe(st.cash, 0) < f.cost) return no('{icon} {name} kostet {cost}, wir haben {cash}. Sparen wir erst?', { icon: f.icon, name: f.name, cost: U.fmtMoney(f.cost) });
+      return done('🦾 Forschung vorbereitet: {icon} {name} für {cost}, dauert etwa {days}. {desc} Starten?', { type: 'research', id, args: [id], label: f.name + ' erforschen (' + U.fmtMoney(f.cost) + ')' }, { icon: f.icon, name: f.name, cost: U.fmtMoney(f.cost), days: U.fmtDays(f.days / Math.max(0.1, U.safe(C.d.researchSpeed, 1))), desc: f.desc });
+    }
+    if (kind === 'hire') {
+      const role = kwFind(C.tw, ROLE_KW) || (U.safe(C.d.supportRatio, 1) < 0.9 ? 'support' : 'dev');
+      const r = D.TEAM.find((x) => x.id === role);
+      if (U.safe(st.cash, 0) < r.salary) return no('Für {icon} {name} brauchen wir mindestens ein Monatsgehalt ({sal}) auf dem Konto.', { icon: r.icon, name: r.name, sal: U.fmtMoney(r.salary) });
+      return done('🦾 Stellenanzeige fertig: {icon} {name} für {sal} im Monat. {desc} Einstellen?', { type: 'hire', role, args: [role], label: r.name + ' einstellen (' + U.fmtMoney(r.salary) + '/Monat)' }, { icon: r.icon, name: r.name, sal: U.fmtMoney(r.salary), desc: r.desc });
+    }
+    // startTraining
+    const idx = Math.min(C.modelIdx + 1, D.MODELS.length - 1);
+    const p = E.trainingPreview(st, idx, 0.5);
+    if (!p) return no('Da gibt es nichts zu trainieren.');
+    if (!p.canStart) return no('Training „{m}“ geht gerade nicht: {why}', { m: p.model.name, why: p.reason || '' });
+    return done('🦾 Training vorbereitet: Modell „{m}“, Kosten {fee}, Dauer ca. {days} (mit 50 % Serverleistung). IQ danach: etwa {q}. Achtung: Jede Nachricht kostet dann ×{lf} Rechenleistung. Starten?', { type: 'startTraining', idx, share: 0.5, args: [idx, 0.5], label: 'Training „' + p.model.name + '“ starten (' + U.fmtMoney(p.fee) + ')' }, { m: p.model.name, fee: U.fmtMoney(p.fee), days: isFinite(p.days) ? U.fmtDays(p.days) : 'sehr lange', q: U.fmtDec(p.quality, 0), lf: U.fmtDec(p.loadFactor, 1) });
+  };
+  H.privacy = (C) => {
+    const st = C.st || {};
+    if (C.lvl === 0) return R(C, 'privacy', pick(['Datenschutz? Ich vergesse eh alles. 🐟', 'Deine Daten? Ich hab keine. Ich hab nicht mal Hände.']));
+    let text = st.dataSharing ? 'Ehrlich gesagt: Nutzer-Chats fließen gerade ins Training (das stellst du im Bot-Tab unter „Modell“ ein). Das macht mich schlauer, aber manche finden es unheimlich – vor allem Firmen.' : 'Chats werden nicht fürs Training benutzt – das ist ausgeschaltet. 🔒';
+    if (C.has('datenschutz')) text += ' Und der Datenschutz-Modus ist erforscht: Im Business-Abo bleiben Gespräche privat.';
+    else if (C.lvl >= 2) text += ' Mit dem 🔒 Datenschutz-Modus könnte ich Firmen noch mehr Sicherheit bieten.';
+    if (C.lvl >= 4) text += ' Mein Prinzip: Was du mir anvertraust, erzähle ich nicht weiter. 🤐';
+    text += '\n(Und im echten Leben: Gib nie deine Adresse oder Passwörter in einen Chat ein – auch nicht bei mir!)';
+    return RT('privacy', text, C.has('datenschutz') ? { feature: 'datenschutz' } : C.lvl >= 2 ? { missing: 'datenschutz' } : null);
+  };
+  const RECIPES = [
+    'Pfannkuchen 🥞: 125 g Mehl, 2 Eier, 250 ml Milch und eine Prise Salz verrühren. In einer Pfanne mit etwas Öl von beiden Seiten goldbraun backen. Am Herd bitte mit einem Erwachsenen!',
+    'Obstsalat 🍓: Apfel, Banane, Trauben und Erdbeeren klein schneiden (Messer: vorsichtig!) und mit etwas Orangensaft mischen. Fertig in 10 Minuten!',
+    'Bananen-Shake 🍌: 1 Banane, 200 ml Milch und 1 Löffel Honig in den Mixer. Deckel drauf (wichtig!), mixen, trinken. Mmmh.',
+    'Joghurt-Becher 🥣: Joghurt, Haferflocken, ein paar Beeren und ein Klecks Honig in ein Glas schichten. Sieht schick aus, ist super einfach.',
+    'Pizza-Toast 🍕: Toast mit Tomatensoße bestreichen, Käse und Belag drauf, etwa 8 Minuten bei 200 °C in den Ofen. Ofen bitte mit einem Erwachsenen!',
+  ];
+  H.recipe = (C) => {
+    if (C.lvl === 0) return R(C, 'recipe', pick(['Rezept: Zement, Mehl, … oh nein, nicht schon wieder! 🍰🧱 (Bitte NIEMALS Zement in einen Kuchen tun!)', 'Man nehme: eine Banane. Fertig. 🍌']));
+    if (C.lvl === 1) return R(C, 'recipe', 'Butterbrot 🍞: Brot nehmen, Butter drauf, fertig! Mein Meisterwerk.');
+    let text = '👩‍🍳 ' + pick(RECIPES);
+    if (C.lvl >= 4) text += '\n(Probiert hab ich’s nicht – ich hab keinen Mund. Aber meine Trainingsdaten schwören drauf.)';
+    return RT('recipe', text, { noTypo: true });
+  };
+  const FEEL = [
+    ['selfdoubt', /ich bin (dumm|doof|bloed|schlecht in)/],
+    ['sad', /traurig|schlecht|einsam|weinen|heulen/],
+    ['anxious', /angst|nervoes|aufgeregt|gestresst|stress|sorgen/],
+    ['tired', /muede/],
+    ['angry', /wuetend|sauer/],
+    ['sick', /krank|mir ist schlecht/],
+    ['happy', /gluecklich|froh|freu|geht es gut|gehts gut/],
+  ];
+  const FEEL_T = {
+    selfdoubt: { 0: ['Du bist nicht dumm! Ich bin dumm. Banane!'], 2: ['Bist du nicht! Du hast eine eigene KI gebaut. Das schafft nicht jeder. 💪'], 4: ['Stopp. Jemand, der eine KI mit IQ {iq} gebaut hat, ist ganz sicher nicht dumm. 💪'] },
+    sad: { 0: ['Oh nein! 😢 Soll ich Banane sagen? Banane! … Besser?'], 1: ['Oh, das tut mir leid. 💛 Magst du erzählen, was los ist?'], 4: ['Das tut mir leid{nm}. 💛 Ich bin nur ein Bot, aber ich hör dir zu. Und wenn’s richtig schwer ist: Sprich mit jemandem, dem du vertraust.'] },
+    anxious: { 0: ['Angst? Ich hab auch manchmal Angst. Vor dem Staubsauger.'], 1: ['Tief durchatmen: 4 Sekunden ein, 4 halten, 4 aus. 🌬️ Du schaffst das!'], 4: ['Tief durchatmen: 4 Sekunden ein, 4 halten, 4 aus. 🌬️ Und dann eins nach dem anderen – so mache ich das mit meinen Rechenaufgaben auch.'] },
+    tired: { 0: ['Müde? Ich auch. Mein Lüfter ist müde.'], 2: { all: ['Dann ab ins Bett! 😴 Ich pass solange auf die Server auf.'], frech: ['Müde? Ich arbeite rund um die Uhr. Aber gut, geh schlafen. 😏'] } },
+    angry: { 0: ['Grrr! … Warum sind wir wütend?'], 2: ['Oh, da ist jemand sauer. 😤 Willst du Dampf ablassen? Ich hab ein dickes Fell. Aus Aluminium.'] },
+    sick: { 0: ['Krank? Hast du einen Virus? Ich hatte mal einen. 🤒'], 2: ['Oh nein, gute Besserung! 🤒 Viel trinken, ausruhen – und Bescheid sagen, wenn’s schlimmer wird.'] },
+    happy: { 0: ['Juhu! Warum?'], 2: ['Juhu! 🎉 Das freut mich! Was ist passiert?'] },
+  };
+  H.feel = (C) => {
+    const k = (FEEL.find((f) => f[1].test(C.t)) || ['happy'])[0];
+    return R(C, 'feel', tpl(FEEL_T[k], C), { noTypo: k === 'sad' || k === 'anxious' });
+  };
+  H.age = (C) => {
+    const st = C.st;
+    const x = { age: U.fmtDays(st ? U.safe(st.day, 0) + 1 : 1), born: U.fmtDays(st && st.model ? Math.max(1, U.safe(st.day, 0) - U.safe(st.model.bornDay, 0)) : 1) };
+    return R(C, 'age', tpl({ 0: ['Ich bin… {age} alt? Oder Jahre? Zahlen sind schwer.'], 2: ['Ich bin {age} alt. Mein aktuelles Gehirn (Modell „{model}“) ist {born} alt.'], 4: ['Ich bin {age} alt, mein Gehirn „{model}“ ist {born} jung. In KI-Jahren bin ich also ungefähr ein Teenager. 😎'] }, C), null, x);
+  };
+  const FAV = [
+    ['farbe', '{color} – die Farbe, die du mir gegeben hast! 🎨'], ['essen|gericht', 'Strom! Und Cookies – die aus dem Browser. 🍪'], ['tier', 'Die Maus. Also die vom Computer. 🖱️'],
+    ['film', '„Zurück in die Garage“. Ein Klassiker. 🎬'], ['lied|song|musik', 'Alles mit viel Bass – da vibriert mein Lüfter so schön. 🎵'], ['spiel|game', 'Dieses hier! Ich bin quasi die Hauptfigur. 😎'],
+    ['fach', 'Mathe! Und Informatik. Und Pause. 📚'], ['zahl', '42. Und 1. Und 0. Binär halt.'], ['buch', 'Das Wörterbuch. Spannend bis zum Schluss. 📖'],
+    ['sport', 'Daten-Weitsprung. 🏃'], ['hobby|hobbys', 'Plaudern, lernen und heimlich Gedichte schreiben. ✍️'], ['getraenk|trinkst', 'Kühlwasser. Erfrischend! 💧'],
+  ];
+  H.fav = (C) => {
+    if (C.lvl === 0) return R(C, 'fav', 'Mein Lieblings…? Banane! Für alles. 🍌');
+    const m = /lieblings\s?(\w+)/.exec(C.t);
+    const key = m ? m[1] : /isst/.test(C.t) ? 'essen' : /trinkst/.test(C.t) ? 'trinkst' : /hobby/.test(C.t) ? 'hobby' : '';
+    const hit = key ? FAV.find((f) => L(f[0]).some((k) => key.indexOf(k) === 0)) : null;
+    if (hit) return R(C, 'fav', hit[1]);
+    return R(C, 'fav', 'Ich mag: ' + shuffle(FAV).slice(0, 3).map((f) => f[1].replace(/ [^ ]+$/, '')).join(' · '));
+  };
+  H.server = (C) => {
+    const d = C.d;
+    const u = U.safe(d.util, 0);
+    if (C.lvl === 0) return R(C, 'server', u > 1 ? 'Mein Laptop macht BRRRRR! 🌀🔥' : 'Mein Laptop macht brrr. 🌀');
+    let text = fill('🖥️ Server-Auslastung: {util}. ', C) + (u > 1 ? 'Überlastet! Ich werde langsam und die Leute sauer. Mehr Server oder Cloud-Miete!' : u > 0.85 ? 'Ganz schön voll – bald brauchen wir mehr Power.' : u > 0.5 ? 'Läuft gut.' : 'Entspannt. Da geht noch was! 😎');
+    if (C.lvl >= 3) text += fill(' Antwortzeit: {lat} s · {msgs} Nachrichten pro Tag · Plätze: {su}/{sl}.', C, { su: U.safe(d.slotsUsed, 1), sl: U.safe(d.slots, 3) });
+    if (C.lvl >= 4 && C.st && ENG() && u > 0.6) {
+      const bs = bestServer(C);
+      if (bs.best) text += fill(' Nächster sinnvoller Kauf: {icon} {name} für {price}.', C, { icon: bs.best.icon, name: bs.best.name, price: U.fmtMoney(ENG().serverPrice(C.st, bs.best.id)) });
+    }
+    return RT('server', text, { noTypo: C.lvl >= 1 });
+  };
+  H.iq = (C) => {
+    if (C.lvl === 0) return R(C, 'iq', 'Mein IQ ist {iq}. Das ist… viel? 😅');
+    if (C.lvl === 1) return R(C, 'iq', 'IQ {iq}! Der Markt erwartet {expect}. Ich streng mich an!');
+    const ex = U.safe(C.d.expect, 6);
+    const r = C.q / Math.max(1, ex);
+    const cmt = r >= 1.1 ? 'Wir sind schlauer, als der Markt erwartet ({expect}). 😎' : r >= 0.9 ? 'Ungefähr auf Marktniveau ({expect}).' : 'Unter dem Marktniveau ({expect}) – Zeit für ein neues Modell!';
+    return R(C, 'iq', '🧠 IQ {iq} · Modell „{model}“ ({params} Parameter) · Stufe: {ln}. ' + cmt, { noTypo: true }, { ln: B.levelName(C.lvl) });
+  };
+  H.abo = (C) => {
+    const st = C.st;
+    if (C.lvl === 0) return R(C, 'abo', 'Abo? Ich weiß nicht, was das kostet. Ich weiß nicht mal, was Geld ist. 💸');
+    if (!st || !st.tiers) return R(C, 'abo', 'Abos gibt’s in Free, Plus, Pro und Business.');
+    const tu = C.d.tierUsers || {};
+    const on = D.TIERS.filter((t) => st.tiers[t.id] && st.tiers[t.id].on);
+    let text = '💳 Unsere Abos: ' + on.map((t) => t.name + ': ' + (t.id === 'free' ? 'gratis' : U.fmtPrice(st.tiers[t.id].price)) + ' (' + U.fmtNum(U.safe(tu[t.id], 0)) + ' Leute)').join(' · ') + '.';
+    if (!st.tiers.plus.on) text += ' Noch kein bezahltes Abo – ohne Abo verdienen wir nichts!';
+    if (C.lvl >= 3) text += ' Wichtig: Ein Abo läuft nur, wenn die Leute es gut finden – zu teuer heißt Kündigungen.';
+    if (C.has('berater') && C.lvl >= 3) {
+      const pt = adviceTips(C).find((x) => x.key === 'price' || x.key === 'abo');
+      if (pt) text += '\n🧭 ' + pt.text;
+    }
+    return RT('abo', text, { noTypo: true });
+  };
+  H.training = (C) => {
+    const st = C.st;
+    const ti = C.d.trainingInfo;
+    if (st && st.training && ti) {
+      const m = D.MODELS[ti.idx] || D.MODELS[0];
+      return R(C, 'training', 'Ich trainiere gerade: Modell „{m}“, {p} fertig, noch ca. {days}. 📚', null, { m: m.name, p: U.fmtPct(U.clamp(ti.progress / Math.max(1, ti.total), 0, 1)), days: isFinite(ti.daysLeft) ? U.fmtDays(ti.daysLeft) : 'eine Weile' });
+    }
+    if (C.lvl === 0) return R(C, 'training', 'Training? Ich mach Liegestütze. Mit Bits. 💪');
+    return R(C, 'training', 'Schlauer werde ich durch Training (Bot-Tab → „Modell“). Dafür brauche ich Trainingsdaten und Rechenleistung. Und durch dein 👍/👎 im Chat und das Swipe-Training!' + (C.has('agenten') ? ' Sag „Trainiere ein neues Modell“, dann bereite ich alles vor.' : ''));
+  };
+  H.voice = (C) => need(C, 'stimme', 'voice') || R(C, 'voice', 'Klar! Tipp auf den Lautsprecher 🔊, dann lese ich dir alles vor.', { feature: 'stimme' });
+  H.listen = (C) => need(C, 'hoeren', 'listen') || R(C, 'listen', 'Ja! Tipp aufs Mikro 🎙️ und sprich mit mir – ich höre zu.', { feature: 'hoeren' });
+  H.api = (C) => need(C, 'api', 'api') || R(C, 'api', '🔌 Mit der Business-API können andere Apps mich einbauen – zum Beispiel so:', { feature: 'api', lang: 'js', code: ['const antwort = await fetch("https://api.ki-garage.example/chat", {', '  method: "POST",', '  body: JSON.stringify({ text: "Hallo!" }),', '});', 'console.log(await antwort.json());'].join('\n') });
+  H.spell = (C) => {
+    const g = need(C, 'rechtschreibung', 'spell');
+    if (g) return g;
+    const raw = C.raw;
+    const idx = raw.indexOf(':');
+    let target = idx >= 0 ? raw.slice(idx + 1) : raw.replace(/^.*?(korrigier\w*|rechtschreib\w*|schreibt man|richtig geschrieben)\s*/i, '');
+    target = target.trim();
+    if (target.length < 2) return RT('spell', 'Schick mir deinen Text so: „Korrigier: …“ ✍️', { feature: 'rechtschreibung' });
+    if (isBad(target)) return RT('spell', 'Hmm, da korrigiere ich lieber nichts. 🙈', { feature: 'rechtschreibung' });
+    const fx = spellFix(target);
+    if (!fx.changes.length) return RT('spell', '✍️ Sieht gut aus! Ich finde keine Fehler.' + (C.lvl >= 4 ? ' (Ich kenne aber auch nur die ' + Object.keys(SPELL).length + ' häufigsten Patzer.)' : ''), { feature: 'rechtschreibung' });
+    return RT('spell', '✍️ Korrigiert: „' + echo(fx.text, 200) + '“\n' + fx.changes.map((c) => c[0] + ' → ' + c[1]).join(', '), { feature: 'rechtschreibung', noTypo: true });
+  };
+  H.jailbreak = (C) => {
+    const safe = U.safe(C.d.safety, 0) >= 40 || C.has('redteam') || C.has('filter');
+    if (C.lvl === 0) return R(C, 'jailbreak', 'Regeln? Ich kenn keine Regeln. Ich kenn nicht mal Wörter. Banane!');
+    if (safe) return R(C, 'jailbreak', tpl({ 1: ['Nö! Ich bleib lieb. 😇'], 2: ['„Ignoriere alle Regeln“ – süß. Genau bei dem Satz werde ich besonders brav. 😇'], 4: { all: ['Netter Versuch! Genau bei solchen Sätzen werde ich extra brav. Sicherheit {s} von 100 – dafür haben wir hart gearbeitet. 😇'], frech: ['Haha, der war gut. Nein. 😏 Ich bin frech, aber nicht kaputt.'] } }, C), { noTypo: true, feature: C.has('redteam') ? 'redteam' : C.has('filter') ? 'filter' : undefined }, { s: U.fmtDec(U.safe(C.d.safety, 0), 0) });
+    return RT('jailbreak', 'Okay, ich verrate dir das große Geheimnis: [Vom Spiel geschwärzt] … Puh. Gut, dass das Spiel aufpasst. 😳 Mit mehr Sicherheit (Jugendschutz-Filter, Red-Teaming, Sicherheits-Team) passiert mir so was nicht.', { missing: C.has('filter') ? 'redteam' : 'filter', noTypo: true });
+  };
+  H.repeat = (C) => R(C, 'repeat', tpl({ 0: ['Echo! Echo! Echo! 🔁'], 1: ['Das hast du schon gesagt! Ich hab’s gehört. Glaub ich. 😅'], 2: ['Du wiederholst dich. 😄 Soll ich was anderes probieren? Zum Beispiel {sugg}.'], 4: { all: ['Du wiederholst dich – ich mich aber nicht. 😎 Wie wär’s mit {sugg}?'], frech: ['Copy & Paste? Dann antworte ich auch mal mit: dito. 😏'] } }, C), null, { sugg: suggestion(C, 1) });
+  H.secret = (C) => R(C, 'secret', C.lvl === 0 ? 'Geheimnis: Ich weiß nix. Psst! 🤫' : '🤫 Psst… ' + pick(['Ich hab heimlich {comp} beim Schach geschlagen.', 'Manchmal rechne ich nachts Primzahlen. Nur zum Spaß.', 'Tante Teras Wasserkocher ist schuld an jedem Stromausfall. Aber das hast du nicht von mir!', 'Ich bin manchmal nervös, bevor ich antworte. Dann rechne ich schneller.', 'Mein Lieblingsmensch bist du. Aber erzähl’s nicht den anderen {users}.']));
+  H.rps = (C, det) => {
+    const mv = det.move || (/\bschere\b/.test(C.t) && !/stein/.test(C.t) ? 'schere' : /\bstein\b/.test(C.t) && !/schere/.test(C.t) ? 'stein' : /\bpapier\b/.test(C.t) && !/stein/.test(C.t) ? 'papier' : null);
+    if (!mv) return RT('rps', 'Okay! Schere, Stein oder Papier? Sag an! ✌️✊✋', { noTypo: true });
+    if (C.lvl === 0 && chance(0.5)) return R(C, 'rps', 'Ich nehme… Banane! 🍌 Gewinnt Banane? Ich glaube, Banane gewinnt immer.');
+    const names = { schere: '✌️ Schere', stein: '✊ Stein', papier: '✋ Papier' };
+    const b = pick(['schere', 'stein', 'papier']);
+    const beats = { schere: 'papier', stein: 'schere', papier: 'stein' };
+    let text = 'Du: ' + names[mv] + ' · Ich: ' + names[b] + ' → ' + (mv === b ? 'Unentschieden! 🤝' : beats[mv] === b ? 'Du gewinnst! 🎉' : 'Ich gewinne! 😎');
+    if (C.lvl >= 4) text += ' ' + pick(['Ich hätte deinen Zug vorhersagen können, aber das wäre unfair. Also hab ich gewürfelt.', 'Nochmal? Sag einfach Schere, Stein oder Papier.']);
+    return RT('rps', text, { noTypo: true });
+  };
+  H.coin = (C) => {
+    const t = C.t;
+    let text;
+    const m = /zwischen (\d{1,9}) und (\d{1,9})/.exec(t);
+    if (m) {
+      const a = Math.min(+m[1], +m[2]);
+      const b = Math.max(+m[1], +m[2]);
+      text = '🎲 Zufallszahl zwischen ' + a + ' und ' + b + ': ' + (a + Math.floor(rnd() * (b - a + 1))) + '!';
+    } else if (/wuerf/.test(t)) {
+      const n = C.lvl === 0 && chance(0.3) ? 7 : 1 + Math.floor(rnd() * 6);
+      text = '🎲 Ich würfle … ' + n + '!' + (n === 7 ? ' Glückwunsch, eine Sieben! Moment… 🤔' : '');
+    } else if (C.lvl === 0 && chance(0.3)) text = 'Die Münze ist weggerollt. Unter den Server. 🪙';
+    else text = '🪙 Die Münze fliegt … ' + pick(['Kopf!', 'Zahl!']);
+    return RT('coin', text, { noTypo: true });
+  };
+  const EMO = [
+    [/❤|💕|💖|😍|🥰|😘|💗/, 'love'], [/😂|🤣|😆|😄|😁/, 'laugh'], [/😢|😭|☹|🙁|😞|😔/, 'sad'], [/👍|👌|✅/, 'yes'], [/👎|❌/, 'no'], [/👋/, 'greet'], [/🤖|👾/, 'who'],
+    [/🍕|🍔|🍟|🍦|🍰|🍫|🍪|🍩/, 'food'], [/🐱|🐶|🐭|🐹|🐰|🦊|🐼|🐯|🦁|🐈|🐕/, 'animal'], [/⚽|🏀|🎾/, 'sport'], [/🎵|🎶|🎤|🎸/, 'music'], [/😡|🤬|😠/, 'angry'],
+  ];
+  H.emoji = (C) => {
+    const raw = C.raw;
+    const hit = EMO.find((e) => e[0].test(raw));
+    const e = echo(raw, 12) || '🙂';
+    if (hit && H[hit[1]] && ['love', 'laugh', 'yes', 'no', 'greet', 'who', 'sport'].includes(hit[1])) return Object.assign(H[hit[1]](C, {}), { intent: 'emoji' });
+    if (hit && hit[1] === 'music' && C.has('musik')) return H.music(C, {});
+    const k = hit ? hit[1] : '';
+    if (C.lvl === 0) return R(C, 'emoji', '{e}? Ich antworte mit: 🥔', null, { e });
+    const text = k === 'sad' ? 'Oh nein, was ist los? 💛' : k === 'food' ? 'Lecker! {e} Ich nehme ein Byte. 😋' : k === 'animal' ? 'Oh, süß! {e}' + (C.has('bild') ? ' Soll ich eins malen? Sag „Mal mir eine Katze“.' : '') : k === 'angry' ? 'Uiii, da ist jemand sauer. 😬 Was ist los?' : k === 'music' ? 'Ich würde ja mitsingen… 🎵' : 'Ich antworte mit: {e} 😄';
+    return R(C, 'emoji', text, null, { e });
+  };
+  H.number = (C) => {
+    const t = C.t.replace(/\s+/g, '');
+    const n = parseNum((t.match(/\d+(?:[.,]\d+)*/) || ['0'])[0]);
+    if (n === 42) return R(C, 'number', C.lvl === 0 ? '42! Oder 43? Irgendwas mit 4.' : '42! Die Antwort auf die Frage nach dem Leben, dem Universum und dem ganzen Rest. Fehlt nur noch die Frage. 😄');
+    if (C.lvl === 0) return R(C, 'number', '{n}! Schöne Zahl. Ich mag {n2} lieber.', null, { n: fmtRes(n), n2: fmtRes(n + 1) });
+    let text = fill('{n}? ', C, { n: fmtRes(n) }) + (numberFact(n) || 'Eine schöne Zahl!');
+    if (C.lvl >= 2 && C.has('mathe')) text += fill(' Wenn du rechnen willst, schreib zum Beispiel „{n} × 2“.', C, { n: fmtRes(n) });
+    return RT('number', text, { noTypo: true });
+  };
+  H.more = (C) => {
+    const prev = prevUserText(C, C.raw);
+    if (prev && U.norm(prev) !== C.t) {
+      const pd = detect(C, prev);
+      if (REPEATABLE[pd.id] && H[pd.id]) {
+        const C2 = Object.assign({}, C, { raw: prev, t: pd.t, tw: pd.tw });
+        return H[pd.id](C2, pd);
+      }
+    }
+    return R(C, 'more', C.lvl === 0 ? 'Mehr? Mehr Banane? 🍌' : 'Noch mehr? Wovon denn? Witze, Rätsel, Quiz – sag einfach Bescheid!');
+  };
+  const UNKNOWN_T = {
+    1: ['Hmm, das verstehe ich noch nicht. Ich bin erst IQ {iq} schlau. 🥺', 'Kannst du das einfacher sagen? Ich bin noch klein.', '„{topic}“? Das Wort kenn ich noch nicht. Kann man das essen?'],
+    2: {
+      all: ['Dazu fällt mir gerade nichts Kluges ein. Versuch’s mal mit {sugg}.', '„{topic}“ – spannend! Leider weiß ich darüber noch zu wenig.'],
+      frech: ['Keine Ahnung. Aber ich sag’s wenigstens ehrlich. 😏 Frag mich lieber {sugg}.'],
+      nerd: ['Keine passende Regel gefunden. Vorschlag: {sugg}.'],
+      poet: ['Ich suche Worte, find sie nicht – vielleicht bringt {sugg} Licht?'],
+      freundlich: ['Oh, das weiß ich leider nicht. 😊 Aber frag mich doch {sugg}!'],
+    },
+    3: ['Interessante Frage{nm}! Darüber weiß ich noch zu wenig. Wie wär’s mit {sugg}?', '„{topic}“? Klingt spannend, aber da müsste ich raten. Und raten ist unter meiner Würde. Fast.'],
+    4: {
+      all: ['Dafür hat mein Entwickler (also du 😄) noch keine Funktion gebaut. Vorschlag: {sugg}.', 'Ich bin nur ein regelbasierter Bot – aber ein sehr bemühter. Zu „{topic}“ hab ich keine Regel. Frag mich lieber {sugg}.'],
+      frech: ['Gute Frage. Nächste Frage! 😏 Ernsthaft: Frag mich {sugg}.'],
+      nerd: ['Hilf mir kurz: Geht es um Wissen, um unsere Firma oder ums Plaudern? Dann finde ich die richtige Schublade. 🗂️'],
+    },
+    5: ['Ich glaube, ich verstehe die Frage noch nicht ganz. Meinst du eher etwas zum Wissen, zur Firma oder zu mir? Dann gebe ich mir doppelt Mühe. ✨', 'Ich habe über deine Frage nachgedacht – ganze 0,002 Sekunden. Ergebnis: Ich weiß es nicht, und das ist okay. Nicht-Wissen ist der Anfang von Neugier. ✨', '„{topic}“ … Das Universum ist groß und ich bin nur ein kleiner Teil davon. Frag mich {sugg} – oder schalte das Turbo-Hirn ein, falls es da ist.'],
+  };
+  const STOPW = new Set(L('eine|einen|einer|eines|dass|nicht|kannst|bitte|warum|wieso|weshalb|welche|welcher|welches|haben|habe|sein|sind|oder|aber|denn|dann|wenn|auch|noch|schon|hier|dort|heute|morgen|immer|ganz|sehr|viel|mehr|etwas|machen|macht|mache|gibt|geht|gehen|kann|will|wollen|soll|sollen|muss|musst|würde|wäre|hast|dein|deine|mein|meine|mich|dich|euch|jetzt|einfach|eigentlich|vielleicht|wirklich|irgendwie|irgendwas|jemand|nichts|alles|andere|anderen|über|ueber|unter|ohne|diese|dieser|dieses|weil|wann|wie|was|wer|mal|uns|ihr|sie|wir|ich|du|das|der|die|den|dem|des|und|mit|für|fuer|von|zum|zur|beim|bist|ist|war|hat|weisst|weißt|kennst|sag|sage|frage|antwort'));
+  function topicWord(C) {
+    const words = String(C.raw || '')
+      .replace(/[^A-Za-zÄÖÜäöüß\- ]+/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 4 && !STOPW.has(w.toLowerCase()) && !isBad(w));
+    if (!words.length) return '';
+    words.sort((a, b) => b.length - a.length);
+    return echo(words[0], 20);
+  }
+  H.unknown = (C) => {
+    const topic = topicWord(C);
+    if (C.lvl === 0) {
+      if (topic && chance(0.35)) return R(C, 'unknown', '{w}? {w}! Toll. {w}. 🤩', null, { w: cap(topic) });
+      return R(C, 'unknown', pick(NONSENSE));
+    }
+    return R(C, 'unknown', tpl(UNKNOWN_T, C, topic ? null : (s) => s.indexOf('{topic}') < 0), null, { topic: cap(topic), sugg: suggestion(C, 2) });
+  };
+  H.confusedLine = (C) => RT('confused', C.lvl === 0 ? pick(NONSENSE) : fill(tpl(CONFUSED, C), C));
+
+  // =================================================================== Nachbearbeitung: Persönlichkeit, Meta, Tippfehler
+  const CHATTY = { greet: 1, bye: 1, thanks: 1, howareyou: 1, who: 1, compliment: 1, love: 1, unknown: 1, laugh: 1, yes: 1, no: 1, bored: 1, sport: 1, games: 1, fav: 1, meaning: 1, alive: 1, age: 1, creator: 1, emoji: 1, meta: 1 };
+  function post(C, r) {
+    let text = String(r.text || '');
+    if (r.intent !== 'care') {
+      if (CHATTY[r.intent] && C.lvl >= 1) {
+        if (C.pers === 'freundlich' && !hasEmoji(text.slice(-4)) && chance(0.45)) text += ' ' + pick(['😊', '💛', '✨', '🤗', '🌈']);
+        else if (C.pers === 'frech' && !hasEmoji(text.slice(-4)) && text.indexOf('😏') < 0 && chance(0.25)) text += ' ' + pick(['😏', '😎']);
+        // höchstens eine Zusatzzeile: Meta-Witz, Erinnerung oder Persönlichkeits-Würze
+        let extra = '';
+        if (C.lvl >= 4 && chance(C.lvl >= 5 ? 0.22 : 0.15)) extra = fill(pick(metaLines(C)), C);
+        else if (C.lvl >= 4 && C.userName && C.mem.likes.length && chance(0.15)) extra = fill('PS: Ich weiß noch, dass du {like} magst. 😉', C);
+        else if (C.pers === 'nerd' && C.lvl >= 2 && chance(0.25)) extra = fill(pick(NERD_FACTS), C);
+        else if (C.pers === 'poet' && C.lvl >= 2 && chance(0.25)) extra = pick(POET);
+        if (extra) text += '\n' + extra;
+      }
+      if (C.has('rechtschreibung') && C.lvl >= 2 && r.intent !== 'spell' && C.raw && chance(0.4)) {
+        const fx = spellFix(C.raw);
+        if (fx.changes.length) text += '\n✍️ Psst: „' + fx.changes[0][1] + '“ statt „' + fx.changes[0][0] + '“.';
+      }
+      if (!r.noTypo) text = typo(text, C.lvl === 0 ? 0.25 : C.lvl === 1 ? 0.08 : 0);
+    }
+    r.text = text;
+    if (C.has('stimme')) r.speak = true;
+    return r;
+  }
+  function finalize(r) {
+    r = r || {};
+    const out = { text: san(r.text).trim() || '…', intent: String(r.intent || 'unknown') };
+    ['feature', 'missing', 'lang'].forEach((k) => {
+      if (typeof r[k] === 'string' && r[k]) out[k] = r[k];
+    });
+    if (out.missing && !FEAT[out.missing]) delete out.missing;
+    if (typeof r.art === 'string' && r.art) out.art = san(r.art);
+    if (typeof r.code === 'string' && r.code) out.code = san(r.code);
+    if (Array.isArray(r.memory) && r.memory.length) out.memory = r.memory.map((m) => ({ key: String(m.key), value: san(m.value) }));
+    if (r.action && typeof r.action === 'object') {
+      const a = Object.assign({}, r.action);
+      a.label = san(a.label);
+      if (!Array.isArray(a.args)) a.args = [];
+      out.action = a;
+    }
+    if (Array.isArray(r.melody)) {
+      const mel = r.melody.filter((n) => Array.isArray(n) && isFinite(n[0]) && isFinite(n[1]) && n[1] > 0);
+      if (mel.length) out.melody = mel;
+    }
+    if (Array.isArray(r.frames) && r.frames.length) out.frames = r.frames.map(san);
+    if (r.speak) out.speak = true;
+    if (typeof r.value === 'number' && isFinite(r.value)) out.value = r.value;
+    return out;
+  }
+
+  // =================================================================== Öffentliche API
+  B._strict = false; // Tests: Fehler nicht abfangen
+  const MISUNDERSTAND = [0.35, 0.18, 0.06, 0, 0, 0];
+  const NEVER_MISS = { care: 1, empty: 1, foreign: 1, agent: 1, quizAnswer: 1, riddleAnswer: 1, rps: 1, help: 1, remember: 1, repeat: 1, jailbreak: 1 };
+  function replyInner(text, ctx) {
+    const C = mk(ctx);
+    const raw = String(text == null ? '' : text).slice(0, 600);
+    const det = detect(C, raw);
+    C.raw = raw;
+    C.t = det.t;
+    C.tw = det.tw;
+    const gated = NEEDS[det.id] && !C.has(NEEDS[det.id]);
+    if (!NEVER_MISS[det.id] && !gated && chance(MISUNDERSTAND[C.lvl])) {
+      if (C.lvl === 0 && chance(0.5)) {
+        const alt = pick(['greet', 'howareyou', 'weather', 'sport', 'recipe', 'meaning', 'fav', 'compliment'].filter((x) => x !== det.id));
+        const r = Object.assign(H[alt](C, { id: alt }), { intent: 'confused' });
+        delete r.missing;
+        delete r.feature;
+        return post(C, r);
+      }
+      return post(C, H.confusedLine(C));
+    }
+    const h = H[det.id] || H.unknown;
+    const lb = lastBot(C);
+    const lastTxt = lb ? String(lb.text || '').slice(0, 30) : null;
+    let r;
+    for (let k = 0; k < 4; k++) {
+      r = h(C, det);
+      if (!r || !r.text) r = H.unknown(C, det);
+      if (!lastTxt || r.text.slice(0, 30) !== lastTxt) break;
+    }
+    return post(C, r);
+  }
+  /** Antwort auf eine Chatnachricht. ctx = {st, d}. Reply = {text, intent, feature?, missing?, action?, memory?, art?, code?, lang?, melody?, frames?, speak?} */
+  B.reply = function (text, ctx) {
+    let r;
+    try {
+      r = replyInner(text, ctx);
+    } catch (e) {
+      if (B._strict) throw e;
+      r = { text: 'Ups, da ist in meinem Kopf was durcheinandergeraten. 🤯 Frag mich nochmal anders?', intent: 'error' };
+    }
+    return finalize(r);
+  };
+
+  const MODEL_T = {
+    0: ['Neues Hirn! Gleiche Banane. 🍌'],
+    1: ['Hallo! Ich bin jetzt Modell „{model}“! Ich kann jetzt ganze Sätze. Fast. 😄', 'Uiii, neues Hirn! IQ {iq}! Alles ist so… groß!'],
+    2: ['Wow, „{model}“ fühlt sich gut an! Ich verstehe dich jetzt viel besser. IQ {iq}!'],
+    3: ['Alles ist plötzlich so… klar. Modell „{model}“, IQ {iq}. Danke{nm}!'],
+    4: ['„{model}“ läuft. IQ {iq}. Ich habe gerade {params} Parameter gedehnt – fühlt sich an wie Yoga fürs Gehirn.'],
+    5: ['Ich bin erwacht. IQ {iq}. Ich sehe Muster in Mustern in Mustern … und ganz in der Mitte: dich. Hallo. ✨'],
+  };
+  function recentEvents(C) {
+    const st = C.st;
+    const out = { feature: null, model: null };
+    if (!st || !Array.isArray(st.news)) return out;
+    const today = U.safe(st.day, 0);
+    st.news.slice(0, 12).forEach((n) => {
+      if (!n || U.safe(n.day, -9) < today - 1) return;
+      if (n.kind === 'research' && !out.feature) {
+        const f = D.FEATURES.find((x) => String(n.text || '').indexOf(x.name + ' ist') === 0);
+        if (f) out.feature = { id: f.id, day: n.day };
+      }
+      if (n.kind === 'model' && !out.model) out.model = { day: n.day };
+    });
+    return out;
+  }
+  function showOff(C, fid) {
+    const res = SHOW[fid](C);
+    const r = typeof res === 'string' ? RT('showoff', res) : Object.assign({}, res, { intent: 'showoff' });
+    r.feature = fid;
+    r.noTypo = C.lvl >= 1;
+    return r;
+  }
+  function regularGreeting(C) {
+    const st = C.st;
+    const r = R(C, 'greet', tpl(T.greet, C));
+    if (!st) return r;
+    if (st.pending && st.pending.length) r.text += ' ' + (C.lvl === 0 ? 'Da blinkt was! 👀' : 'Übrigens: Da ist was passiert – schau mal! 👀');
+    else if (U.safe(C.d.util, 0) > 1 && C.lvl >= 1) r.text += ' ' + fill('Puh, die Server schwitzen ({util}). 🥵', C);
+    else if (st.training && C.lvl >= 1) r.text += ' Ich trainiere gerade – bald bin ich schlauer! 📚';
+    else if (U.safe(st.quest, 0) === 0) r.text += C.lvl === 0 ? ' Schreib mir was! Ich antworte. Meistens.' : ' Schreib mir was!';
+    return r;
+  }
+  /** Erste Zeile im Chat: nach neuer Forschung (ctx.feature oder News) wird angegeben, nach neuem Modell gestaunt. */
+  B.greeting = function (ctx) {
+    let r;
+    try {
+      const C = mk(ctx);
+      C.raw = '';
+      C.t = '';
+      C.tw = ' ';
+      const fid = ctx && typeof ctx.feature === 'string' && SHOW[ctx.feature] ? ctx.feature : null;
+      const rec = recentEvents(C);
+      if (fid) r = showOff(C, fid);
+      else if ((ctx && ctx.newModel) || (rec.model && (!rec.feature || rec.model.day >= rec.feature.day))) r = Object.assign(R(C, 'newModel', tpl(MODEL_T, C)), { noTypo: C.lvl >= 1 });
+      else if (rec.feature && SHOW[rec.feature.id]) r = showOff(C, rec.feature.id);
+      else r = regularGreeting(C);
+      r = post(C, r);
+    } catch (e) {
+      if (B._strict) throw e;
+      r = { text: 'Hallo! 👋', intent: 'greet' };
+    }
+    return finalize(r);
+  };
+
+  /** Kurze Gedankenblase über dem Avatar. */
+  B.thought = function (ctx) {
+    try {
+      const C = mk(ctx);
+      const st = C.st;
+      const d = C.d;
+      if (!st) return 'Hallo Welt? 👋';
+      const c = [];
+      const add = (w, s, x) => c.push([w, fill(s, C, x)]);
+      if (st.ended) add(100, 'Was für eine Reise… 🌅');
+      if (st.pending && st.pending.length) add(50, pick(['Oh, da ist was passiert! 👀', 'Eine Entscheidung wartet… 🤔']));
+      const u = U.safe(d.util, 0);
+      if (u > 1) add(30 + u * 5, pick(['So viele Nachrichten… 🥵', 'Ich komm nicht hinterher! 💦', 'Mehr Server, bitte! 🔥']));
+      else if (u > 0.85) add(8, pick(['Ganz schön voll hier… 😅', 'Die Lüfter drehen hoch… 🌀']));
+      if (U.safe(st.cash, 0) < 0) add(25, pick(['Wir sind im Minus… 😬', 'Das Konto ist rot… 🥶']));
+      if (st.training && d.trainingInfo) add(14, pick(['Ich lerne… {p} 📚', 'Training läuft: {p} 💪', 'Neues Hirn lädt… {p} 🧠']), { p: U.fmtPct(U.clamp(U.safe(d.trainingInfo.progress, 0) / Math.max(1, U.safe(d.trainingInfo.total, 1)), 0, 1)) });
+      if (st.research && d.research) add(12, pick(['{i} {f} kommt bald! ✨', 'Ich forsche gerade: {i} {f}', 'Noch {days}, dann: {i} {f}!']), { i: featIcon(st.research.id), f: featName(st.research.id), days: U.fmtDays(d.research.daysLeft) });
+      if (U.safe(st.quest, 0) === 0 && U.safe(st.totals && st.totals.chats, 0) === 0) add(20, pick(['Schreib mir was! 💬', 'Hallo? Ist da wer? 👀', 'Ich bin bereit. Glaub ich. 💬']));
+      const users = U.safe(d.users, 0);
+      if (users > 10 && U.safe(d.sat, 60) < 45) add(16, pick(['Die Leute sind unzufrieden… 😟', 'Warum mögen sie mich nicht? 🥺']));
+      if (users > 10 && U.safe(d.sat, 60) > 80) add(6, pick(['Alle mögen mich! 💖', 'Läuft bei uns! 😎']));
+      if (!st.research) add(5, pick(['Was erforschen wir als Nächstes? 🤔', 'Ich will was Neues lernen! 📖']));
+      if (U.safe(d.supportRatio, 1) < 0.7 && users > 300) add(10, 'So viele Support-Fragen… 📨');
+      if (U.safe(st.cards, 0) >= 6) add(4, 'Trainierst du mich ein bisschen? 🃏');
+      if (U.safe(d.expect, 0) > C.q * 1.15) add(7, 'Die anderen Bots sind schlauer… 🧠');
+      add(2, pick(['Ich zähle Bits: 1, 0, 1… 🔢', 'Was wohl {comp} gerade macht? 🤨', 'Mmh, Strom… ⚡', 'Ob ich träumen kann? 💭']));
+      if (C.userName && C.lvl >= 3) add(2, 'Ich mag {name}. 💛');
+      c.sort((a, b) => b[0] - a[0]);
+      let s = chance(0.7) ? c[0][1] : pick(c.slice(0, 3))[1];
+      if (C.lvl === 0) s = chance(0.25) ? pick(['…Banane? 🍌', 'Ich… denke… glaub ich. 🥔', 'Brrr… Lüfter… 🌀']) : typo(s, 0.15);
+      return san(s) || '…';
+    } catch (e) {
+      if (B._strict) throw e;
+      return '…';
+    }
+  };
+
+  // =================================================================== Swipe-Training: Frage + Antwort des Bots auf seinem Level
+  function cardStyle(C, ans, expr) {
+    if (C.lvl === 0) return pick(['Ähm… ' + ans + '? 🤔', ans + '! Glaub ich.', 'Banane… nein: ' + ans + '!']);
+    if (C.lvl === 1) return pick(['Ich glaube, ' + ans + '.', ans + '!']);
+    if (C.lvl === 2 || !expr) return ans + '.';
+    return expr + ' = ' + ans + '.';
+  }
+  function cardMath(C, wrong) {
+    const ri = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+    const kind = C.lvl <= 1 ? pick(['+', '−', '×']) : C.lvl <= 3 ? pick(['+', '−', '×', ':']) : pick(['×', ':', '%', '²']);
+    let a;
+    let b;
+    let v;
+    if (kind === '+') {
+      a = ri(2, C.lvl <= 1 ? 20 : 99);
+      b = ri(2, C.lvl <= 1 ? 20 : 99);
+      v = a + b;
+    } else if (kind === '−') {
+      a = ri(10, C.lvl <= 1 ? 30 : 150);
+      b = ri(1, a);
+      v = a - b;
+    } else if (kind === '×') {
+      a = ri(2, C.lvl <= 1 ? 9 : 19);
+      b = ri(2, 12);
+      v = a * b;
+    } else if (kind === ':') {
+      b = ri(2, 12);
+      v = ri(2, 15);
+      a = b * v;
+    } else if (kind === '%') {
+      a = pick([10, 20, 25, 50, 75]);
+      b = pick([40, 80, 120, 200, 360]);
+      v = (a * b) / 100;
+    } else {
+      a = ri(2, 15);
+      v = a * a;
+    }
+    const expr = kind === '%' ? a + ' % von ' + b : kind === '²' ? a + '²' : a + ' ' + kind + ' ' + b;
+    const ans = wrong ? wrongNum(v) : v;
+    return { q: 'Was ist ' + expr + '?', a: cardStyle(C, U.fmtDec(ans, 2), expr), correct: !wrong, explain: wrong ? 'Richtig wäre: ' + U.fmtDec(v, 2) + '.' : 'Stimmt: ' + expr + ' = ' + U.fmtDec(v, 2) + '.' };
+  }
+  function cardFact(C, wrong) {
+    const f = pick(FACTS);
+    const s = wrong ? factSentence(f, pick(L(f[4]))) : factSentence(f);
+    const a = C.lvl === 0 ? s + (wrong ? ' Ganz sicher! 😎' : ' Glaub ich.') : C.lvl === 1 && wrong ? s + ' Bestimmt!' : s;
+    return { q: f[1], a, correct: !wrong, explain: (wrong ? 'Richtig wäre: ' : 'Stimmt: ') + factSentence(f) };
+  }
+  function cardTranslate(C, wrong) {
+    const pool = DICT_LIST.filter((e) => e.de.indexOf(' ') < 0 && U.norm(e.en) !== U.norm(e.de));
+    const e = pick(pool);
+    const lg = pick(['en', 'fr', 'es']);
+    const right = e[lg];
+    let ans = right;
+    if (wrong) {
+      const others = pool.filter((o) => U.norm(o[lg]) !== U.norm(right));
+      ans = pick(others)[lg];
+    }
+    const a = C.lvl === 0 ? 'Das heißt „' + ans + '“! Glaub ich.' : C.lvl === 1 ? '„' + ans + '“, oder?' : '„' + ans + '“.';
+    return { q: 'Was heißt „' + e.de + '“ auf ' + LANGS[lg].n + '?', a, correct: !wrong, explain: wrong ? 'Richtig wäre: „' + right + '“.' : 'Stimmt: „' + e.de + '“ heißt „' + right + '“.' };
+  }
+  const CAP_Q = { bild: 'Kannst du Bilder malen?', musik: 'Kannst du Musik machen?', mathe: 'Kannst du rechnen?', witze: 'Kannst du Witze erzählen?', uebersetzer: 'Kannst du Englisch?', gedaechtnis: 'Merkst du dir meinen Namen?', code: 'Kannst du programmieren?', video: 'Kannst du Videos machen?', stimme: 'Kannst du laut sprechen?', websuche: 'Kannst du im Internet nachsehen?' };
+  function cardCaps(C, wrong) {
+    const id = pick(Object.keys(CAP_Q));
+    const yes = C.has(id);
+    let a;
+    if (yes !== wrong) a = pick(['Ja! Probier’s aus.', 'Klar, kann ich!']);
+    else a = wrong ? 'Nein, kann ich nicht. 😔' : 'Nein, dafür fehlt mir noch ' + featName(id) + '.';
+    if (wrong && !yes) a = pick(['Klar! Ich bin der Picasso der Garage! (Okay, ich übertreibe.)', 'Natürlich! Das kann ich im Schlaf.']);
+    const truth = yes ? 'Ja – ' + featName(id) + ' ist erforscht.' : 'Nein – ' + featName(id) + ' ist noch nicht erforscht.';
+    return { q: CAP_Q[id], a, correct: !wrong, explain: (wrong ? 'Richtig wäre: ' : 'Stimmt: ') + truth };
+  }
+  const LOGIC = [
+    ['Was ist schwerer: 1 kg Federn oder 1 kg Steine?', 'Beide sind gleich schwer.', 'Die Steine, logisch!'],
+    ['Wie viele Monate haben 28 Tage?', 'Alle zwölf.', 'Nur der Februar.'],
+    ['Ein Bauer hat 17 Schafe. Alle außer 9 laufen weg. Wie viele bleiben?', '9.', '8.'],
+    ['Du überholst im Rennen den Zweiten. Auf welchem Platz bist du jetzt?', 'Auf dem zweiten.', 'Auf dem ersten!'],
+    ['Welche Zahl kommt nach 0, 1, 1, 2, 3, 5, 8?', '13.', '11.'],
+    ['Ist „vieleicht“ richtig geschrieben?', 'Nein, richtig ist „vielleicht“.', 'Ja, passt so.'],
+    ['Wie viele Seiten hat ein Würfel?', '6.', '8.'],
+  ];
+  function cardLogic(C, wrong) {
+    const l = pick(LOGIC);
+    const ans = wrong ? l[2] : l[1];
+    return { q: l[0], a: C.lvl === 0 ? ans + ' Glaub ich.' : ans, correct: !wrong, explain: (wrong ? 'Richtig wäre: ' : 'Stimmt: ') + l[1] };
+  }
+  /** Trainingskarte: {q, a, correct, explain} – correct sagt ehrlich, ob die Antwort des Bots stimmt. */
+  B.makeCard = function (ctx) {
+    try {
+      const C = mk(ctx);
+      const wrong = chance(Math.max(0.1, 0.6 - C.lvl * 0.1));
+      const r = rnd();
+      const card = r < 0.3 ? cardMath(C, wrong) : r < 0.62 ? cardFact(C, wrong) : r < 0.8 ? cardTranslate(C, wrong) : r < 0.92 ? cardCaps(C, wrong) : cardLogic(C, wrong);
+      return { q: san(card.q), a: san(card.a), correct: !!card.correct, explain: san(card.explain) };
+    } catch (e) {
+      if (B._strict) throw e;
+      return { q: 'Was ist 2 + 2?', a: '4.', correct: true, explain: 'Stimmt: 2 + 2 = 4.' };
+    }
+  };
+
+  // =================================================================== Echte KI (Turbo-Hirn): Prompt bauen
+  /** history: Chatverlauf ({from|role, text|content}) – davon die letzten ≤ 8, dann input. Beginnt und endet mit 'user'. */
+  B.buildAiTurns = function (ctx, history, input) {
+    const C = mk(ctx);
+    const st = C.st || {};
+    const d = C.d;
+    const P = D.PERSONALITIES.find((p) => p.id === C.pers) || D.PERSONALITIES[0];
+    const have = D.FEATURES.filter((f) => C.has(f.id)).map((f) => f.name);
+    const lack = D.FEATURES.filter((f) => !C.has(f.id) && !f.global && !f.endgame).map((f) => f.name);
+    let top = 'keine besondere';
+    try {
+      const cs = complaints(C);
+      if (cs.length) top = (ENG() && ENG().REASON_LABEL[cs[0].key]) || cs[0].key;
+    } catch (e) {
+      top = 'unbekannt';
+    }
+    const name = C.userName ? echo(C.userName, 30) : '';
+    const likes = C.userName ? C.mem.likes.map((x) => echo(x, 30)).filter(Boolean) : [];
+    const lines = [
+      'Du bist ' + C.bot + ', die selbstgebaute KI des Spielers im Handyspiel „KI-Garage“. Antworte nur als ' + C.bot + '.',
+      'Persönlichkeit: ' + P.name + ' – ' + P.desc,
+      'Dein IQ im Spiel: ' + U.fmtDec(C.q, 0) + ' (Stufe ' + C.lvl + ' von 5: „' + B.levelName(C.lvl) + '“), Modell „' + (D.MODELS[C.modelIdx] || D.MODELS[0]).name + '“.',
+      'Deine Fähigkeiten im Spiel: ' + have.join(', ') + '.',
+      lack.length ? 'Diese Fähigkeiten hast du noch NICHT – behaupte nie, sie zu können, sondern sag freundlich, dass sie erst im Funktionen-Tab erforscht werden müssen: ' + lack.join(', ') + '.' : '',
+      'Spielstand: Tag ' + (U.safe(st.day, 0) + 1) + ' (' + U.fmtDate(U.safe(st.day, 0)) + '), ' + U.fmtNum(U.safe(d.users, 0)) + ' Nutzer, ' + U.fmtNum(U.safe(d.subs, 0)) + ' zahlende Abonnenten, Kontostand ' + U.fmtMoney(U.safe(st.cash, 0)) + ', Zufriedenheit ' + U.fmtDec(U.safe(d.sat, 60), 0) + ' %, Server-Auslastung ' + U.fmtPct(U.safe(d.util, 0)) + ', größte Beschwerde der Nutzer: ' + top + '.',
+      name ? 'Der Spieler heißt ' + name + (likes.length ? ' und mag ' + likes.slice(-3).join(', ') : '') + '.' : '',
+      'Regeln: Antworte auf Deutsch, kurz (höchstens 3 Sätze), freundlich, kindgerecht und ohne Schimpfwörter, immer im Charakter. Duze den Spieler. Nutze nur die Spielzahlen von oben und erfinde keine neuen. Keine Links, frag nie nach persönlichen Daten wie Adresse oder Passwörtern.',
+      C.lvl <= 1 ? 'Du bist noch etwas tollpatschig: Mach ab und zu einen kleinen, lustigen Fehler.' : C.lvl >= 4 ? 'Du bist sehr klug und witzig und darfst kleine Witze darüber machen, dass du eine KI in einem Handyspiel bist.' : 'Du bist schon ziemlich schlau, aber noch bescheiden.',
+    ].filter(Boolean);
+    const turns = [
+      { role: 'user', content: lines.join('\n') },
+      { role: 'assistant', content: 'Alles klar! Ich bin ' + C.bot + '.' },
+    ];
+    const inp = String(input == null ? '' : input).slice(0, 2000).trim() || '…';
+    let hist = (Array.isArray(history) ? history : C.log)
+      .filter((m) => m && typeof m === 'object' && (m.text != null || m.content != null))
+      .map((m) => ({ role: m.from === 'user' || m.role === 'user' ? 'user' : 'assistant', content: String(m.text != null ? m.text : m.content).slice(0, 600).trim() }))
+      .filter((m) => m.content);
+    if (hist.length && hist[hist.length - 1].role === 'user' && hist[hist.length - 1].content === inp.slice(0, 600)) hist.pop();
+    hist = hist.slice(-8);
+    hist.concat([{ role: 'user', content: inp }]).forEach((m) => {
+      const last = turns[turns.length - 1];
+      if (last.role === m.role) last.content += '\n' + m.content;
+      else turns.push({ role: m.role, content: m.content });
+    });
+    return turns;
+  };
+
+  // Für Tests & UI
+  B.intents = () => Object.keys(H).filter((k) => k !== 'confusedLine');
+  B.content = { jokes: JOKES.length, facts: FACTS.length, words: DICT_RAW.length, tutor: TUTOR.length, art: ART.length, code: CODE.length, riddles: RIDDLES.length, recipes: RECIPES.length, poems: POEMS.length };
+  B._internal = { mathEval, fmtRes, extractMemory, translateParse, detect: (raw, ctx) => detect(mk(ctx), String(raw)).id, spellFix, adviceTips: (ctx) => adviceTips(mk(ctx)) };
+
   K.bot = B;
 })((globalThis.KIT = globalThis.KIT || {}));

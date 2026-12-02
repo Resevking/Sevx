@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- artifact:head-start -->
+<title>KI-Garage</title>
+<meta name="description" content="Bau deine eigene KI – von der Garage bis zum Superhirn. Ein Handyspiel über Chatbots, Server und faire Abo-Preise.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=VT323&display=swap">
+<!-- build:css --><link rel="stylesheet" href="style.css"><!-- /build:css -->
+<!-- artifact:head-end -->
+<!-- pwa:start -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2F54FF">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-192.png">
+<!-- pwa:end -->
+</head>
+<body>
+<!-- artifact:body-start -->
+<div id="app" class="app">
+  <div class="boot" id="boot">KI-Garage startet…</div>
+  <noscript><p class="boot">KI-Garage braucht JavaScript. Bitte schalte es ein.</p></noscript>
+</div>
+<!-- build:js -->
+<script src="js/util.js"></script>
+<script src="js/platform.js"></script>
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+<!-- /build:js -->
+<!-- artifact:body-end -->
+<!-- pwa:start -->
+<script>
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && window.top === window.self) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+</script>
+<!-- pwa:end -->
+</body>
+</html>

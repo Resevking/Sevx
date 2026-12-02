@@ -1708,7 +1708,7 @@
     price = U.clamp(U.round(price, 2), TIER[id].minPrice, TIER[id].maxPrice);
     if (Math.abs(price - t.price) < 0.005) return ok();
     const cd = C.priceChangeCooldown - (st.day - t.lastChange);
-    if (t.on && cd > 0) return no('Preise erst in ' + U.fmtDays(cd) + ' wieder ändern. Ständige Änderungen verärgern Kunden.');
+    if (t.on && cd > 0) return no('Preis erst ' + U.fmtInDays(cd) + ' wieder änderbar. Ständige Änderungen verärgern Kunden.');
     const old = t.price;
     if (t.on) {
       const st2 = Object.assign({}, st, { tiers: Object.assign({}, st.tiers, { [id]: Object.assign({}, t, { price }) }) });
@@ -1785,7 +1785,7 @@
     if (c.req && c.req !== 'weltmarkt' && !has(st, c.req)) return { ok: false, reason: 'Braucht ' + FEAT[c.req].name + '.' };
     if (st.campaigns.some((x) => x.id === id)) return { ok: false, reason: 'Läuft gerade.', running: true };
     const ready = st.campaignReady[id] || 0;
-    if (st.day < ready) return { ok: false, reason: 'Wieder möglich in ' + U.fmtDays(ready - st.day) + '.' };
+    if (st.day < ready) return { ok: false, reason: 'Wieder möglich ' + U.fmtInDays(ready - st.day) + '.' };
     if (st.cash < c.cost) return { ok: false, reason: 'Nicht genug Geld.' };
     return { ok: true };
   };

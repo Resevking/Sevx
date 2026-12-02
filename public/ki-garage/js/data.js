@@ -42,7 +42,7 @@
     startQuality: 5,
     trainShares: [0.25, 0.5, 0.75, 1],
     cloudTrainPricePerRE: 0.04, // € pro gemieteter Trainings-RE
-    supportPerFounder: 2000, // so viele Nutzer betreust du am Anfang selbst
+    supportPerFounder: 3000, // so viele Nutzer betreust du am Anfang selbst
     priceShockK: 0.55, // Zufriedenheitsverlust pro 100 % Preiserhöhung (× 100 Punkte)
     churnBase: 0.02, // Grundkündigungsrate pro Monat bei hoher Zufriedenheit
     churnMax: 0.7, // zusätzliche Kündigungsrate pro Monat bei Zufriedenheit 0
@@ -477,10 +477,10 @@
     { id: 'feedback', title: 'Feinschliff', goal: 'Bewerte 5 Antworten deines Bots mit 👍 oder 👎.', check: { feedback: 5 }, reward: { data: 40 }, tab: 'bot', tip: 'Jede Bewertung macht deinen Bot ein kleines bisschen besser.' },
     { id: 'profit', title: 'Schwarze Zahlen', goal: 'Schaffe einen Monat mit Gewinn.', check: { profitMonth: 1 }, reward: { cash: 1000 }, tab: 'firma', tip: 'Einnahmen müssen höher sein als Server, Miete und Gehälter.' },
     { id: 'users1k', title: 'Tausend!', goal: 'Erreiche 1.000 Nutzer.', check: { users: 1000 }, reward: { cash: 2000 }, tab: 'firma', tip: 'Zufriedene Nutzer erzählen es weiter. Halte die Laune hoch.' },
+    { id: 'team', title: 'Nicht mehr allein', goal: 'Stelle jemanden ein, am besten für den Support.', check: { team: 1 }, reward: { cash: 2000 }, tab: 'firma', tip: 'Ab etwa 3.000 Nutzern schaffst du den Support nicht mehr allein. Unbeantwortete Fragen sind ein häufiger Kündigungsgrund!' },
     { id: 'umzug', title: 'Raus aus der Garage', goal: 'Zieh ins Hinterhof-Büro.', check: { location: 'buero' }, reward: { cash: 1500 }, tab: 'server', tip: 'In der Garage ist kein Platz mehr. Zeit für ein Büro!' },
     { id: 'subs100', title: 'Hundert Abos', goal: 'Erreiche 100 Abonnenten.', check: { subs: 100 }, reward: { cash: 3000 }, tab: 'abos', tip: 'Schau dir die Bewertungen an: Dort steht, was die Leute stört.' },
     { id: 'mittel', title: 'Mittelgroß', goal: 'Trainiere das Modell "Mittel".', check: { modelIdx: 2 }, reward: { cash: 5000 }, tab: 'bot', tip: 'Größere Modelle sind klüger, brauchen aber mehr Rechenleistung pro Nachricht.' },
-    { id: 'team', title: 'Nicht mehr allein', goal: 'Stelle jemanden ein.', check: { team: 1 }, reward: { cash: 2000 }, tab: 'firma', tip: 'Support hält Nutzer bei Laune, Entwickler forschen schneller.' },
     { id: 'stars4', title: 'Vier Sterne', goal: 'Erreiche eine Bewertung von 4,0 Sternen bei mindestens 500 Nutzern.', check: { rating: 4.0, users: 500 }, reward: { cash: 6000 }, tab: 'abos', tip: 'Sterne kommen von Zufriedenheit: Preis, Qualität, Tempo, Vertrauen.' },
     { id: 'users10k', title: 'Zehntausend', goal: 'Erreiche 10.000 Nutzer.', check: { users: 10000 }, reward: { cash: 15000 }, tab: 'firma' },
     { id: 'subs1k', title: 'Tausend Abos', goal: 'Erreiche 1.000 Abonnenten.', check: { subs: 1000 }, reward: { cash: 20000 }, tab: 'abos' },
