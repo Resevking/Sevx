@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>if(!/\/$|\.html$/.test(location.pathname))location.replace(location.pathname+"/"+location.search+location.hash)</script>
 <title>Puls live</title>
 <meta name="description" content="Zeigt deinen Live-Puls von der Fitbit Air (oder jedem Bluetooth-Pulsmesser) direkt im Browser.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -22,7 +23,7 @@
 :root{color-scheme:light dark;
   --bg:light-dark(#ffffff,#16070a);--panel:light-dark(#fbf3f3,#230d11);--line:light-dark(#efdfe0,#3a1a20);
   --ink:light-dark(#2a0b11,#ffeef0);--soft:light-dark(#7a5a60,#c9a3a9);
-  --red:light-dark(#d81e3a,#ff4d63);--red-ink:#ffffff;
+  --red:light-dark(#d81e3a,#ff4d63);--red-ink:light-dark(#ffffff,#2a0b11);
   --z0:light-dark(#d9cfd0,#4b3a3d);--z1:light-dark(#f5c9cf,#5a2630);--z2:light-dark(#f09ba7,#7d2a39);
   --z3:light-dark(#e66a7d,#a83148);--z4:light-dark(#d63a54,#d63a54);--z5:light-dark(#a90f2c,#ff6b7f);
   --z4t:#ffffff;--z5t:light-dark(#ffffff,#2a0b11);
@@ -30,6 +31,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
+html,body{overscroll-behavior-y:contain}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .band{padding:clamp(18px,3vw,40px) max(5vw,16px)}
@@ -74,7 +76,8 @@ button,input,select{font:inherit;color:inherit}
 .fig{position:relative;min-height:260px;height:clamp(260px,38vw,360px)}
 .fig>canvas{position:absolute;inset:0;width:100%;height:100%}
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--soft);text-align:center;padding:20px;pointer-events:none}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin:14px 0 0}
+.empty span{max-width:30ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:10px;margin:14px 0 0}
 .stats div{padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--line)}
 .stats dt{font-size:13px;color:var(--soft)}
 .stats dd{margin:0;font:600 28px/1.1 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -90,9 +93,9 @@ button,input,select{font:inherit;color:inherit}
 .tool{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--panel);min-height:64px}
 .tool p{margin:0;font-weight:600}.tool p small{display:block;font-weight:400;color:var(--soft);font-size:13px;line-height:1.35}
 .tool input[type=number]{width:88px;min-height:44px;padding:6px 10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:16px;text-align:right}
-.switch{position:relative;width:52px;height:32px;flex:none;border-radius:99px;border:0;background:var(--z0);cursor:pointer}
+.switch{position:relative;width:52px;height:32px;flex:none;border-radius:99px;border:0;background:var(--z0);box-shadow:inset 0 0 0 2px var(--soft);cursor:pointer}
 .switch::after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
-.switch[aria-checked=true]{background:var(--red)}.switch[aria-checked=true]::after{transform:translateX(20px)}
+.switch[aria-checked=true]{background:var(--red);box-shadow:none}.switch[aria-checked=true]::after{transform:translateX(20px)}
 .help{margin-top:clamp(18px,3vw,36px);display:grid;gap:clamp(18px,3vw,36px);grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
 .help ol{margin:12px 0 0;padding-left:22px}.help li{margin:6px 0}
 .help p{margin:10px 0 0;max-width:68ch}
@@ -104,7 +107,7 @@ summary{cursor:pointer;font-weight:600;min-height:32px}
 body.pip{display:grid;place-items:center;height:100vh;margin:0;padding:0;background:var(--bg)}
 .mini{display:flex;align-items:center;gap:10px;font-family:var(--num);font-weight:600}
 .mini svg{width:40px;fill:var(--z0)}.live .mini svg{fill:var(--red);animation:beat var(--beat) infinite}
-.mini b{font-size:72px;line-height:1;font-variant-numeric:tabular-nums}.mini small{font-size:20px;color:var(--soft)}
+.mini b{font-size:72px;line-height:1;font-variant-numeric:tabular-nums}.stale .mini b,.none .mini b{opacity:.35}.mini small{font-size:20px;color:var(--soft)}
 @media(prefers-reduced-motion:reduce){.live .heart,.live .mini svg,.chip.wait::before{animation:none}}
 </style>
 </head>
@@ -118,15 +121,14 @@ body.pip{display:grid;place-items:center;height:100vh;margin:0;padding:0;backgro
 
 <main class="band wrap">
   <div class="main">
-    <section class="readout" aria-labelledby="bpmlabel">
-      <h2 id="bpmlabel" class="sr" hidden>Aktueller Puls</h2>
+    <section class="readout" aria-label="Aktueller Puls">
       <svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><use href="#hp"/></svg>
-      <div class="num" aria-live="off"><span id="bpm">–</span><span class="unit">bpm</span></div>
+      <div class="num"><span id="bpm">–</span><span class="unit">bpm</span></div>
       <p id="zone" class="zone">Noch keine Daten</p>
-      <p id="sub" class="sub">Verbinde deine Fitbit Air, um deinen Puls live zu sehen.</p>
+      <p id="sub" class="sub">Schalte zuerst in der Google Health App „Herzfrequenz teilen“ ein, dann tipp auf „Fitbit Air verbinden“.</p>
       <div class="actions">
-        <button id="connect" class="btn primary" type="button">Fitbit Air verbinden</button>
         <button id="again" class="btn" type="button" hidden>Wieder verbinden</button>
+        <button id="connect" class="btn primary" type="button">Fitbit Air verbinden</button>
         <button id="stop" class="btn" type="button" hidden>Trennen</button>
       </div>
       <div id="msg" class="msg" role="alert" hidden></div>
@@ -142,7 +144,7 @@ body.pip{display:grid;place-items:center;height:100vh;margin:0;padding:0;backgro
           <button type="button" data-win="60" aria-pressed="false">60 Min</button>
         </div>
       </div>
-      <div class="fig"><canvas id="cv" role="img" aria-label="Pulskurve"></canvas><div id="empty" class="empty">Hier erscheint deine Pulskurve, sobald Werte kommen.</div></div>
+      <div class="fig"><canvas id="cv" role="img" aria-label="Pulskurve"></canvas><div id="empty" class="empty"><span id="emptytxt">Hier erscheint deine Pulskurve, sobald Werte kommen.</span></div></div>
       <dl class="stats">
         <div><dt>Tiefster</dt><dd id="smin">–</dd></div>
         <div><dt>Durchschnitt</dt><dd id="savg">–</dd></div>
@@ -152,75 +154,102 @@ body.pip{display:grid;place-items:center;height:100vh;margin:0;padding:0;backgro
       </dl>
       <div class="zbar" id="zbar" aria-hidden="true"></div>
       <ul class="zleg" id="zleg"></ul>
-      <div class="foot"><span id="ncount">0 Messwerte</span><span><button id="csv" class="btn" type="button">Als CSV speichern</button><button id="reset" class="btn" type="button">Neu starten</button></span></div>
+      <div class="foot"><span id="ncount">0 Messwerte</span><span><button id="csv" class="btn" type="button">Als CSV speichern</button><button id="reset" class="btn" type="button">Verlauf löschen</button></span></div>
     </section>
   </div>
 
   <section class="tools" aria-label="Einstellungen">
-    <div class="tool"><p>Bildschirm anlassen<small>Damit der Puls weiterläuft</small></p><button id="wake" class="switch" role="switch" aria-checked="false" aria-label="Bildschirm anlassen"></button></div>
+    <div class="tool"><p>Bildschirm anlassen<small id="wakehint">Sonst pausiert Chrome die Seite, wenn das Handy sperrt</small></p><button id="wake" class="switch" role="switch" aria-checked="true" aria-label="Bildschirm anlassen"></button></div>
     <div class="tool" id="piptool" hidden><p>Mini-Fenster<small>Puls schwebt über anderen Fenstern</small></p><button id="pip" class="btn" type="button">Öffnen</button></div>
     <div class="tool"><p>Max. Puls<small>Für die Zonen. Faustregel: 208 − 0,7 × Alter</small></p><input id="maxhr" type="number" inputmode="numeric" min="120" max="230" step="1" value="190" aria-label="Maximaler Puls"></div>
     <div class="tool"><p>Demo<small>Ausprobieren ohne Fitbit</small></p><button id="demo" class="switch" role="switch" aria-checked="false" aria-label="Demo-Modus"></button></div>
   </section>
 
   <section class="help">
-    <div class="card">
+    <div class="card" id="hilfe">
       <h2>So verbindest du die Fitbit Air</h2>
       <ol>
         <li>Öffne auf dem Handy die <b>Google Health App</b>, tippe oben links auf <b>Verbindungen</b> und dann auf deine <b>Fitbit Air</b>.</li>
-        <li>Tippe auf <b>Herzfrequenz teilen</b> und dann auf <b>Los gehts</b>. Gibt es den Schalter <b>Immer sichtbar</b>, schalte ihn ein: Dann sendet die Air auch, wenn die App zu ist (kostet etwas Akku).</li>
+        <li>Tippe auf <b>Herzfrequenz teilen</b> und dann auf <b>Los geht’s</b>. Schalte dort auch <b>Immer sichtbar</b> ein: Sonst hört die Air auf zu senden, sobald du die Google Health App verlässt (kostet etwas Akku).</li>
         <li>Tippe hier auf <b>Fitbit Air verbinden</b> und wähle <b>Google Fitbit Air</b> aus der Liste.</li>
-        <li>Fragt die Google Health App, ob du deinen Puls teilen willst, stimm zu. Fragt Android oder Windows nach dem <b>Koppeln</b>, tippe auf Koppeln. Der erste Wert kann bis zu 30 Sekunden dauern.</li>
+        <li>Schau dann auf dein Handy: Fragt die Google Health App, ob du deinen Puls teilen willst, stimm zu. Fragt Android nach dem <b>Koppeln</b>, tipp auf „Koppeln“. Der erste Wert kommt meist nach 20 bis 30 Sekunden.</li>
       </ol>
       <p>Auf Englisch heissen die Punkte <i>Connections</i>, <i>Share heart rate</i>, <i>Get started</i> und <i>Always visible</i>. Je nach App-Version kann es leicht anders heissen.</p>
       <p>Die Air sendet ihren Puls immer nur an <b>ein</b> Gerät. Schliess also Peloton, Zwift und andere Puls-Apps. Mit „Trennen“ gibst du sie wieder frei. Die Seite klappt auch mit Charge 6, Pixel Watch und Brustgurten.</p>
     </div>
     <div class="card">
       <h2>Welcher Browser?</h2>
-      <p><b>Android:</b> Chrome. <b>Computer:</b> Chrome oder Edge (Windows, Mac, ChromeOS).</p>
-      <p><b>iPhone/iPad:</b> Safari und die anderen iPhone-Browser können kein Bluetooth. Nimm die kostenlose App <b>Bluefy</b> und öffne diese Seite darin.</p>
+      <p><b>Android:</b> Chrome (oder Samsung Internet). Öffne den Link nicht im Mini-Browser von WhatsApp, Instagram &amp; Co., die können kein Bluetooth.</p>
+      <p><b>Computer:</b> Chrome oder Edge. Am Computer klappt es nicht immer, vor allem unter Windows. Am zuverlässigsten ist Chrome auf dem Android-Handy.</p>
+      <p><b>iPhone/iPad:</b> Kein iPhone-Browser kann Bluetooth, auch Chrome nicht. Nimm die kostenlose App <b>Bluefy</b> und öffne diese Seite darin.</p>
       <details><summary>Die Air taucht nicht in der Liste auf</summary>
-        <p>Prüf, ob „Herzfrequenz teilen“ noch an ist, und schalte es einmal aus und wieder ein. Ist eine andere App mit der Air verbunden, trenn sie dort. Unter Windows hilft es oft, eine alte „Fitbit“-Kopplung in den Bluetooth-Einstellungen zu entfernen. Oder: <button id="all" class="linkbtn" type="button">alle Bluetooth-Geräte anzeigen</button>.</p></details>
+        <p>Prüf, ob „Herzfrequenz teilen“ und „Immer sichtbar“ an sind, und schalte das Teilen einmal aus und wieder ein. Ist eine andere App mit der Air verbunden, trenn sie dort. Oder: <button id="all" class="linkbtn" type="button">alle Bluetooth-Geräte anzeigen</button>.</p></details>
       <details><summary>Verbunden, aber keine Werte</summary>
         <p>Schau in die Google Health App: Dort musst du das Teilen bestätigen. Kommt nach einer Minute nichts, tippe auf „Trennen“, schalte „Herzfrequenz teilen“ aus und ein und verbinde neu.</p></details>
       <details><summary>Die Verbindung bricht ab</summary>
-        <p>Die Seite verbindet sich von selbst wieder. Schalte „Bildschirm anlassen“ ein: Wenn das Handy sperrt, stoppt der Browser oft Bluetooth.</p></details>
+        <p>Die Seite verbindet sich von selbst wieder. Lass sie im Vordergrund und den Bildschirm an: Ist die Seite versteckt oder das Handy gesperrt, pausiert Chrome sie nach etwa einer Minute.</p></details>
       <details><summary>Als App auf den Startbildschirm</summary>
-        <p>In Chrome: Menü ⋮ → „Zum Startbildschirm hinzufügen“ bzw. „App installieren“. Dann öffnet sich Puls wie eine eigene App. Am Computer zeigt „Mini-Fenster“ den Puls schwebend über allen Fenstern.</p></details>
+        <p>In Chrome: Menü ⋮ → „Zum Startbildschirm hinzufügen“ → „Installieren“. Dann öffnet sich Puls wie eine eigene App. Ein echtes Widget kann eine Web-App leider nicht sein, dafür bräuchte es eine eigene Android-App. Am Computer zeigt „Mini-Fenster“ den Puls schwebend über allen Fenstern.</p></details>
     </div>
   </section>
-  <p class="fine">Kein Medizinprodukt. Pulswerte vom Handgelenk können bei harter Belastung hinterherhinken. Die Werte bleiben auf diesem Gerät, nichts wird hochgeladen.</p>
+  <p class="fine">Kein Medizinprodukt. Pulswerte vom Handgelenk können bei harter Belastung hinterherhinken. Der Verlauf wird nur in diesem Browser gespeichert, nichts wird hochgeladen.</p>
 </main>
 
 <script>
 {
 const $ = id => document.getElementById(id);
 const el = {chip:$('chip'),bpm:$('bpm'),zone:$('zone'),sub:$('sub'),msg:$('msg'),connect:$('connect'),again:$('again'),stop:$('stop'),
-  cv:$('cv'),empty:$('empty'),smin:$('smin'),savg:$('savg'),smax:$('smax'),sdur:$('sdur'),hrvbox:$('hrvbox'),shrv:$('shrv'),
-  zbar:$('zbar'),zleg:$('zleg'),wake:$('wake'),pip:$('pip'),piptool:$('piptool'),maxhr:$('maxhr'),demo:$('demo'),csv:$('csv'),reset:$('reset'),ncount:$('ncount'),all:$('all')};
-const store = {get(k,d){try{const v=localStorage.getItem('puls.'+k);return v==null?d:v}catch{return d}},set(k,v){try{localStorage.setItem('puls.'+k,v)}catch{}}};
+  cv:$('cv'),empty:$('empty'),emptytxt:$('emptytxt'),smin:$('smin'),savg:$('savg'),smax:$('smax'),sdur:$('sdur'),hrvbox:$('hrvbox'),shrv:$('shrv'),
+  zbar:$('zbar'),zleg:$('zleg'),wake:$('wake'),wakehint:$('wakehint'),pip:$('pip'),piptool:$('piptool'),maxhr:$('maxhr'),demo:$('demo'),csv:$('csv'),reset:$('reset'),ncount:$('ncount'),all:$('all')};
+const store = {get(k,d){try{const v=localStorage.getItem('puls.'+k);return v==null?d:v}catch{return d}},set(k,v){try{localStorage.setItem('puls.'+k,v)}catch{}},del(k){try{localStorage.removeItem('puls.'+k)}catch{}}};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const clock = t => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
 /* ---------- Zonen ---------- */
 const ZONES = [
   {n:'Ruhe',lo:0,c:'--z0'},{n:'Erholung',lo:.5,c:'--z1'},{n:'Grundlage',lo:.6,c:'--z2'},
   {n:'Aerob',lo:.7,c:'--z3'},{n:'Schwelle',lo:.8,c:'--z4'},{n:'Maximal',lo:.9,c:'--z5'}];
-let maxHr = clampMax(+store.get('max',190));
+const clampMax = v => Number.isFinite(v) && v > 0 ? Math.min(230, Math.max(120, Math.round(v))) : 190;
+let maxHr = clampMax(+store.get('max', 190));
 el.maxhr.value = maxHr;
-function clampMax(v){return Number.isFinite(v)?Math.min(230,Math.max(120,Math.round(v))):190}
-function zoneOf(b){let z=0;for(let i=0;i<ZONES.length;i++)if(b>=ZONES[i].lo*maxHr)z=i;return z}
+const zoneOf = b => { let z = 0; for (let i = 0; i < ZONES.length; i++) if (b >= ZONES[i].lo * maxHr) z = i; return z; };
 const probe = document.createElement('i'); probe.hidden = true; document.body.append(probe);
-function cssVar(n){probe.style.color = `var(${n})`; return getComputedStyle(probe).color}  // löst light-dark() auf
+const cssVar = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };   // löst light-dark() auf
 
 /* ---------- Daten ---------- */
-const S = [];             // {t, bpm}
-let rrAll = [];           // RR-Intervalle in ms (für HRV)
-let last = null, lastAt = 0, contact = null, battery = null;
-const STALE_MS = 6000;
+let S = [];               // {t, bpm} – der Verlauf
+let rrAll = [];           // RR-Intervalle in ms (nur Brustgurte; die Air sendet keine)
+let last = null, lastAt = 0, lastMsgAt = 0, contact = null, battery = null, dirty = false, savedAt = 0, demoSaved = null;
+const STALE_MS = 6000, KEEP_MS = 12 * 3600e3, MAX_N = 30000;
 
-function add(bpm, rr, c, t = Date.now()){
+// gespeicherten Verlauf zurückholen (nur wenn er jünger als 12 h ist)
+try {
+  const j = JSON.parse(localStorage.getItem('puls.hist') || 'null');
+  if (j && Number.isFinite(j.t0) && Array.isArray(j.d) && Array.isArray(j.b) && j.d.length === j.b.length){
+    let t = j.t0; const out = [];
+    for (let i = 0; i < j.d.length; i++){ t += +j.d[i]; const b = +j.b[i]; if (b > 0 && b < 255) out.push({t, bpm: b}); }
+    if (out.length && Date.now() - out[out.length - 1].t < KEEP_MS){ S = out; last = out[out.length - 1].bpm; lastAt = out[out.length - 1].t; } else store.del('hist');
+  }
+} catch {}
+const realData = () => demoSaved ? demoSaved.s : S;
+function save(){
+  const r = realData(); dirty = false; savedAt = Date.now();
+  if (!r.length) return store.del('hist');
+  let p = r[0].t; const d = [], b = [];
+  for (const x of r){ d.push(Math.round(x.t - p)); b.push(x.bpm); p = x.t; }
+  store.set('hist', JSON.stringify({t0: r[0].t, d, b}));
+}
+
+function add(bpm, rr, c){
+  const t = Date.now(); lastMsgAt = t;
+  if (bpm === 0 && c == null) c = false;          // die Air sendet 0, wenn sie nicht am Handgelenk ist
   contact = c;
-  if (bpm > 0 && bpm < 255){ S.push({t, bpm}); last = bpm; lastAt = t; if (S.length > 30000) S.splice(0, S.length - 30000); }
-  if (rr && rr.length){ rrAll.push(...rr); if (rrAll.length > 600) rrAll = rrAll.slice(-600); }
+  if (bpm > 0 && bpm < 255 && c !== false){
+    S.push({t, bpm}); last = bpm; lastAt = t; dirty = true;
+    if (S.length > MAX_N) S.splice(0, S.length - MAX_N);
+    if (rr && rr.length){ rrAll.push(...rr); if (rrAll.length > 600) rrAll = rrAll.slice(-600); }
+  }
   render(); draw();
 }
 
@@ -237,52 +266,62 @@ function parseHR(dv){
 
 /* ---------- Anzeige ---------- */
 let state = 'idle', pipWin = null;
-const fmtDur = ms => {const s=Math.round(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')} h`:`${m}:${String(x).padStart(2,'0')} min`};
-function setChip(text, cls){el.chip.textContent = text; el.chip.className = 'chip ' + (cls||'');}
-function say(html){el.msg.hidden = !html; el.msg.innerHTML = html || '';}
+const fmtDur = ms => { const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${pad(m)} h` : `${m}:${pad(x)} min`; };
+const unitSmall = txt => esc(txt).replace(/ (min|h)$/, ' <small>$1</small>');
+function setChip(text, cls){ if (el.chip.textContent !== text) el.chip.textContent = text; el.chip.className = 'chip ' + (cls || ''); }
+function say(html){ el.msg.hidden = !html; el.msg.innerHTML = html || ''; }
+const running = () => state === 'connected' || state === 'demo';
 
 function render(){
   const now = Date.now(), fresh = last != null && now - lastAt < STALE_MS;
-  const running = state === 'connected' || state === 'demo';
-  document.body.classList.toggle('live', running && fresh && contact !== false);
-  document.body.classList.toggle('stale', last != null && !fresh);
-  el.bpm.textContent = last == null ? '–' : last;
+  const offWrist = running() && contact === false && now - lastMsgAt < STALE_MS;
+  const live = running() && fresh && !offWrist;
+  document.body.classList.toggle('live', live);
+  document.body.classList.toggle('stale', last != null && !live);
   document.body.classList.toggle('none', last == null);
+  el.bpm.textContent = last == null ? '–' : last;
   if (last != null) document.documentElement.style.setProperty('--beat', (60 / Math.max(30, Math.min(220, last))).toFixed(3) + 's');
   if (last != null){
-    const z = zoneOf(last);
+    const z = zoneOf(last), pc = Math.round(last / maxHr * 100);
     el.zone.style.setProperty('--zc', `var(${ZONES[z].c})`); el.zone.style.setProperty('--zt', z >= 4 ? `var(--z${z}t)` : 'var(--ink)');
-    el.zone.textContent = z ? `Zone ${z} · ${ZONES[z].n} · ${Math.round(last / maxHr * 100)} %` : `${ZONES[0].n} · ${Math.round(last / maxHr * 100)} %`;
+    el.zone.textContent = z ? `Zone ${z} · ${ZONES[z].n} · ${pc} %` : `${ZONES[0].n} · ${pc} %`;
   } else { el.zone.textContent = 'Noch keine Daten'; el.zone.style.removeProperty('--zc'); el.zone.style.removeProperty('--zt'); }
-  let sub = '';
-  if (state === 'connected' || state === 'demo'){
-    if (contact === false) sub = 'Kein Hautkontakt: Sitzt die Air fest am Handgelenk?';
-    else if (state === 'connected' && !gotData) sub = now - linkAt < 60000
-      ? 'Verbunden. Tippe in der Google Health App auf „Teilen“, falls sie fragt. Der erste Wert kann bis zu 30 Sekunden dauern.'
-      : 'Noch keine Werte. Ist „Herzfrequenz teilen“ an? Sonst: Trennen, Teilen in der Google Health App aus- und einschalten, neu verbinden.';
-    else if (!fresh) sub = 'Warte auf neue Werte…';
-    else sub = (state === 'demo' ? 'Demo: ausgedachte Werte' : `Live von ${devName()}`) + (battery != null ? ` · Akku ${battery} %` : '');
-  } else if (state === 'reconnecting') sub = 'Verbindung weg, ich versuche es weiter…';
-  else if (state === 'connecting') sub = 'Verbinde…';
-  else sub = last == null ? 'Verbinde deine Fitbit Air, um deinen Puls live zu sehen.' : 'Nicht verbunden. Der Verlauf bleibt, bis du „Neu starten“ tippst.';
-  el.sub.textContent = sub;
-  document.title = running && fresh ? `${last} bpm · Puls` : 'Puls live';
+
+  let sub = '', chip = ['Nicht verbunden', ''];
+  if (offWrist){ chip = ['Kein Hautkontakt', 'wait']; sub = 'Kein Hautkontakt: Sitzt die Air fest am Handgelenk?'; }
+  else if (state === 'connected' && !gotData){
+    chip = ['Warte auf Freigabe', 'wait'];
+    sub = now - linkAt < 60000
+      ? 'Verbunden. Schau auf dein Handy: Fragt die Google Health App, ob du deinen Puls teilen willst, stimm zu. Der erste Wert kann bis zu 30 Sekunden dauern.'
+      : 'Noch keine Werte. Hast du das Teilen in der Google Health App bestätigt und ist „Immer sichtbar“ an? Sonst: „Trennen“, „Herzfrequenz teilen“ aus- und einschalten, neu verbinden.';
+  } else if (running()){
+    if (!fresh){ chip = ['Keine Werte', 'wait']; sub = now - lastAt < 20000 ? 'Warte auf neue Werte…' : 'Seit einer Weile keine Werte. Sitzt die Air am Handgelenk und ist „Herzfrequenz teilen“ noch an? Sonst: „Trennen“ und neu verbinden.'; }
+    else if (state === 'demo'){ chip = ['Demo', 'on']; sub = 'Demo: ausgedachte Werte. Tipp auf „Fitbit Air verbinden“, um echt zu messen.'; }
+    else { chip = ['Live', 'on']; sub = `Live von ${devName()}` + (battery != null ? ` · Akku ${battery} %` : ''); }
+  } else if (state === 'reconnecting'){ chip = ['Suche Verbindung…', 'wait']; sub = everLinked ? 'Verbindung weg, ich versuche es weiter…' : 'Klappt noch nicht, ich versuche es nochmal…'; }
+  else if (state === 'connecting'){ chip = ['Verbinde…', 'wait']; sub = 'Verbinde… Fragt dein Handy oder Computer nach dem Koppeln, tipp auf „Koppeln“.'; }
+  else sub = !S.length ? 'Schalte zuerst in der Google Health App „Herzfrequenz teilen“ ein, dann tipp auf „Fitbit Air verbinden“.' : 'Nicht verbunden. Dein Verlauf bleibt gespeichert, bis du „Verlauf löschen“ tippst.';
+  if (el.sub.textContent !== sub) el.sub.textContent = sub;
+  setChip(chip[0], chip[1]);
+  document.title = live ? `${last} bpm · Puls` : 'Puls live';
   stats();
-  if (pipWin){ const b = pipWin.document.getElementById('pb'); if (b){ b.textContent = last == null ? '–' : last; pipWin.document.body.classList.toggle('live', document.body.classList.contains('live')); pipWin.document.documentElement.style.setProperty('--beat', getComputedStyle(document.documentElement).getPropertyValue('--beat')); } }
+  if (pipWin){ const b = pipWin.document.getElementById('pb'); if (b){ b.textContent = last == null ? '–' : last;
+    for (const k of ['live', 'stale', 'none']) pipWin.document.body.classList.toggle(k, document.body.classList.contains(k));
+    pipWin.document.documentElement.style.setProperty('--beat', getComputedStyle(document.documentElement).getPropertyValue('--beat')); } }
 }
 
 function stats(){
   el.ncount.textContent = S.length === 1 ? '1 Messwert' : `${S.length.toLocaleString('de-DE')} Messwerte`;
   if (!S.length){ ['smin','savg','smax','sdur'].forEach(k => el[k].textContent = '–'); el.zbar.innerHTML = ''; el.zleg.innerHTML = ''; el.hrvbox.hidden = true; return; }
-  let mn = Infinity, mx = 0, sum = 0; const zt = ZONES.map(() => 0);
+  let mn = Infinity, mx = 0, sum = 0, dur = 0; const zt = ZONES.map(() => 0);
   for (let i = 0; i < S.length; i++){
     const b = S[i].bpm; mn = Math.min(mn, b); mx = Math.max(mx, b); sum += b;
-    const dt = i + 1 < S.length ? Math.min(5000, S[i + 1].t - S[i].t) : 1000; zt[zoneOf(b)] += dt;
+    const dt = i + 1 < S.length ? Math.min(5000, S[i + 1].t - S[i].t) : 1000; zt[zoneOf(b)] += dt; dur += dt;
   }
   const u = ' <small>bpm</small>';
   el.smin.innerHTML = mn + u; el.smax.innerHTML = mx + u; el.savg.innerHTML = Math.round(sum / S.length) + u;
-  el.sdur.textContent = fmtDur(S[S.length - 1].t - S[0].t);
-  const tot = zt.reduce((a, b) => a + b, 0) || 1;
+  el.sdur.innerHTML = unitSmall(fmtDur(dur));        // gemessene Zeit, Pausen über 5 s zählen nicht
+  const tot = dur || 1;
   el.zbar.innerHTML = zt.map((v, i) => v ? `<i style="width:${(v / tot * 100).toFixed(2)}%;background:var(${ZONES[i].c})"></i>` : '').join('');
   el.zleg.innerHTML = zt.map((v, i) => v ? `<li style="--c:var(${ZONES[i].c})">${i ? 'Z' + i + ' ' : ''}${ZONES[i].n} ${fmtDur(v)}</li>` : '').join('');
   if (rrAll.length >= 10){
@@ -294,9 +333,10 @@ function stats(){
 
 /* ---------- Kurve ---------- */
 let winMin = +store.get('win', 5); if (![1,5,15,60].includes(winMin)) winMin = 5;
-document.querySelectorAll('.seg button').forEach(b => {
+const segs = document.querySelectorAll('.seg button');
+segs.forEach(b => {
   b.setAttribute('aria-pressed', +b.dataset.win === winMin);
-  b.addEventListener('click', () => { winMin = +b.dataset.win; store.set('win', winMin); document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
+  b.addEventListener('click', () => { winMin = +b.dataset.win; store.set('win', winMin); segs.forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); });
 });
 const ctx = el.cv.getContext('2d');
 function draw(){
@@ -304,184 +344,219 @@ function draw(){
   if (!W || !H) return;
   if (el.cv.width !== Math.round(W * dpr) || el.cv.height !== Math.round(H * dpr)){ el.cv.width = Math.round(W * dpr); el.cv.height = Math.round(H * dpr); }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-  const now = Date.now(), t0 = now - winMin * 60000;
-  const pts = S.filter(p => p.t >= t0 - 5000);
+  const active = state !== 'idle';
+  const now = active || !S.length ? Date.now() : S[S.length - 1].t + 1000;   // getrennt: Kurve bleibt beim letzten Wert stehen
+  const t0 = now - winMin * 60000;
+  let a0 = S.length; while (a0 > 0 && S[a0 - 1].t >= t0 - 5000) a0--;
+  const pts = S.slice(a0);
   el.empty.hidden = pts.length > 1;
-  if (pts.length < 2) return;   // leer: nur der Hinweis, kein leeres Raster
+  if (pts.length < 2){ el.emptytxt.textContent = S.length ? `Keine Werte in den letzten ${winMin} Min.` : 'Hier erscheint deine Pulskurve, sobald Werte kommen.'; return; }
   const ink = cssVar('--soft'), line = cssVar('--line'), red = cssVar('--red');
-  let lo = 50, hi = 110;
-  if (pts.length){ let a = Infinity, b = 0; for (const p of pts){ a = Math.min(a, p.bpm); b = Math.max(b, p.bpm); } lo = Math.floor((a - 8) / 10) * 10; hi = Math.ceil((b + 8) / 10) * 10; if (hi - lo < 40){ const m = (hi + lo) / 2; lo = Math.floor((m - 20) / 10) * 10; hi = lo + 40; } }
+  let lo = Infinity, hi = 0; for (const p of pts){ lo = Math.min(lo, p.bpm); hi = Math.max(hi, p.bpm); }
+  lo = Math.floor((lo - 8) / 10) * 10; hi = Math.ceil((hi + 8) / 10) * 10;
+  if (hi - lo < 40){ const m = (hi + lo) / 2; lo = Math.floor((m - 20) / 10) * 10; hi = lo + 40; }
   const L = W < 520 ? 30 : 38, R = 8, T = 10, B = 24, pw = W - L - R, ph = H - T - B;
   const X = t => L + (t - t0) / (now - t0) * pw, Y = b => T + (hi - b) / (hi - lo) * ph;
-  // Zonenbänder
-  ctx.save(); ctx.globalAlpha = .28;
+  ctx.save(); ctx.globalAlpha = .28;                                   // Zonenbänder
   for (let i = 1; i < ZONES.length; i++){
     const a = ZONES[i].lo * maxHr, b = i + 1 < ZONES.length ? ZONES[i + 1].lo * maxHr : 999;
     const y1 = Y(Math.min(hi, b)), y2 = Y(Math.max(lo, a)); if (y2 > y1){ ctx.fillStyle = cssVar(ZONES[i].c); ctx.fillRect(L, y1, pw, y2 - y1); }
   }
   ctx.restore();
-  // Raster
   ctx.font = `${W < 520 ? 12 : 13}px Barlow, system-ui, sans-serif`; ctx.fillStyle = ink; ctx.strokeStyle = line; ctx.lineWidth = 1;
   const step = hi - lo > 80 ? 20 : 10; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step){ const y = Math.round(Y(v)) + .5; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(W - R, y); ctx.stroke(); ctx.fillText(v, L - 6, y); }
-  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillText(`−${winMin} min`, L, H - 6);
-  ctx.textAlign = 'right'; ctx.fillText('jetzt', W - R, H - 6);
-  // Linie (Lücken > 5 s unterbrechen)
-  ctx.save(); ctx.beginPath(); ctx.rect(L, 0, pw, H); ctx.clip();
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillText(active ? `−${winMin} min` : clock(t0), L, H - 6);
+  ctx.textAlign = 'right'; ctx.fillText(active ? 'jetzt' : clock(now), W - R, H - 6);
+  ctx.save(); ctx.beginPath(); ctx.rect(L, 0, pw, H); ctx.clip();      // Linie, Lücken über 5 s bleiben offen
   ctx.strokeStyle = red; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
   for (let i = 0; i < pts.length; i++){ const p = pts[i], x = X(p.t), y = Y(p.bpm); if (!i || p.t - pts[i - 1].t > 5000) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
   ctx.stroke();
-  if (pts.length && now - lastAt < STALE_MS){ const p = pts[pts.length - 1]; ctx.fillStyle = red; ctx.beginPath(); ctx.arc(X(p.t), Y(p.bpm), 5, 0, Math.PI * 2); ctx.fill(); }
+  if (running() && Date.now() - lastAt < STALE_MS){ const p = pts[pts.length - 1]; ctx.fillStyle = red; ctx.beginPath(); ctx.arc(X(p.t), Y(p.bpm), 5, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
 const ro = new ResizeObserver(draw); ro.observe(el.cv);
 
 /* ---------- Bluetooth ---------- */
-let device = null, chr = null, want = false, tries = 0, timer = null, busy = false, savedDev = null, linkAt = 0, gotData = false;
+let device = null, chr = null, want = false, tries = 0, timer = null, busy = false, savedDev = null, linkAt = 0, gotData = false, everLinked = false;
+const watched = new WeakSet();
 const devName = () => (device && device.name) || 'deiner Fitbit Air';
+const drop = d => { try { d.gatt.disconnect(); } catch {} };   // bricht auch einen hängenden Verbindungsversuch ab
+// Jeder Schritt bekommt eine Frist: Chrome bleibt beim Verbinden mit Uhren manchmal hängen.
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('Zeitüberschreitung'), {name: 'TimeoutError'})), ms))]);
 
 function why(){
   if (!window.isSecureContext) return 'Bluetooth geht nur über eine sichere Adresse (https://). Öffne die Seite über ihren https-Link.';
   const fp = document.permissionsPolicy || document.featurePolicy;
   if (window.top !== window && fp && fp.allowsFeature && !fp.allowsFeature('bluetooth')) return 'Bluetooth ist in dieser eingebetteten Ansicht gesperrt. Öffne die Seite direkt im Browser über ihren eigenen Link.';
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if (ios) return 'Auf dem iPhone/iPad kann kein Browser von Apple Bluetooth. Lade die kostenlose App <b>Bluefy – Web BLE Browser</b> aus dem App Store und öffne diese Seite darin.';
+  const ua = navigator.userAgent;
+  if (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) return 'Auf iPhone und iPad kann kein Browser Bluetooth, auch Chrome nicht. Lade die kostenlose App <b>Bluefy – Web BLE Browser</b> aus dem App Store und öffne diese Seite darin.';
+  if (/Android/.test(ua) && /; wv\)|FBAN|FBAV|Instagram|Line\//.test(ua)) return 'Du bist im Mini-Browser einer App (z. B. WhatsApp oder Instagram), der kein Bluetooth kann. Öffne den Link in <b>Chrome</b>: Menü ⋮ → „In Chrome öffnen“.';
   return 'Dein Browser kann kein Web-Bluetooth. Öffne die Seite in <b>Chrome</b> (Android, Windows, Mac) oder <b>Edge</b>.';
 }
 
 async function pick(all){
   say('');
   if (!navigator.bluetooth) return say(why());
-  if (state === 'demo') stopDemo();
   try {
-    if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability())) return say('Bluetooth scheint aus zu sein. Schalte es ein und versuch es nochmal.');
+    if (navigator.bluetooth.getAvailability && !(await navigator.bluetooth.getAvailability()))
+      return say('Bluetooth fehlt oder ist für diese Seite gesperrt. Schalte Bluetooth ein. In Chrome: Schloss-Symbol links neben der Adresse → Website-Einstellungen → „Bluetooth-Geräte“ erlauben.');
     const opts = all ? {acceptAllDevices: true, optionalServices: ['heart_rate', 'battery_service']}
-      : {filters: [{services: ['heart_rate']}, {namePrefix: 'Fitbit'}, {namePrefix: 'Google'}, {namePrefix: 'Air'}, {namePrefix: 'Charge'}], optionalServices: ['heart_rate', 'battery_service']};
+      : {filters: [{services: ['heart_rate']}, {namePrefix: 'Google Fitbit'}, {namePrefix: 'Fitbit'}], optionalServices: ['heart_rate', 'battery_service']};
     const d = await navigator.bluetooth.requestDevice(opts);
     await use(d);
   } catch (e) {
-    if (e.name === 'NotFoundError' && /cancel/i.test(e.message)) return;          // Auswahl abgebrochen
-    if (e.name === 'NotFoundError' && /adapter|bluetooth.*(off|disabled|not available)/i.test(e.message)) return say('Bluetooth scheint aus zu sein. Schalte es ein und versuch es nochmal.');
+    const m = e.message || '';
+    if (e.name === 'NotFoundError' && /cancel/i.test(m)) return say('Deine Air war nicht in der Liste? Schalte in der Google Health App bei deiner Fitbit Air „Herzfrequenz teilen“ und „Immer sichtbar“ ein und schliess andere Puls-Apps wie Peloton oder Zwift. Hilft das nicht, schalte das Teilen einmal aus und wieder ein. <a href="#hilfe">Anleitung</a>');
+    if (/permission to scan/i.test(m)) return say('Chrome darf nicht nach Geräten suchen. Erlaube Chrome in den Android-Einstellungen „Geräte in der Nähe“ (ältere Android-Versionen: „Standort“) und versuch es nochmal.');
+    if (/policy|globally disabled|disabled Web Bluetooth/i.test(m)) return say('Bluetooth ist in diesem Browser für die Seite gesperrt. In Chrome: Schloss-Symbol links neben der Adresse → Website-Einstellungen → „Bluetooth-Geräte“ erlauben.');
+    if (e.name === 'NotFoundError' && /adapter|not available|powered/i.test(m)) return say('Bluetooth ist aus. Schalte es ein und versuch es nochmal.');
     if (e.name === 'NotFoundError') return say('Kein passendes Gerät gefunden. Ist „Herzfrequenz teilen“ in der Google Health App an?');
     if (e.name === 'SecurityError' || e.name === 'NotAllowedError') return say('Bluetooth ist hier gesperrt (z. B. in einer eingebetteten Vorschau). Öffne die Seite direkt im Browser über ihren eigenen Link.');
-    say('Das hat nicht geklappt: ' + esc(e.message || e.name));
+    say('Das hat nicht geklappt: ' + esc(m || e.name));
   }
 }
 
 async function use(d){
-  if (device && device !== d){ want = false; clearTimeout(timer); try { device.gatt.disconnect(); } catch {} }
-  if (device !== d) d.addEventListener('gattserverdisconnected', onGone);
-  device = d; want = true; tries = 0; clearTimeout(timer);
+  say('');
+  if (state === 'demo') stopDemo();
+  const old = device;
+  if (old && old !== d){ want = false; clearTimeout(timer); drop(old); }
+  if (!watched.has(d)){ d.addEventListener('gattserverdisconnected', onGone); watched.add(d); }
+  device = d; want = true; tries = 0; everLinked = false; clearTimeout(timer);
   store.set('dev', d.name || '');
   await link();
 }
 
-// Jeder Schritt bekommt eine Frist: Chrome bleibt beim ersten Verbinden mit Uhren gern hängen.
-const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('Zeitüberschreitung'), {name: 'TimeoutError'})), ms))]);
-
 async function link(){
-  if (busy || !device || !want) return; busy = true;
+  if (busy || !device || !want) return;
+  busy = true;
+  const d = device, gone = () => !want || d !== device;
   state = tries ? 'reconnecting' : 'connecting'; ui();
   try {
-    const srv = await within(device.gatt.connect(), 20000);
+    const srv = await within(d.gatt.connect(), 30000);
+    if (gone()) return drop(d);
     let svc;
     try { svc = await within(srv.getPrimaryService('heart_rate'), 15000); }
     catch (e) {
-      if (e.name === 'TimeoutError') throw e;
-      want = false; clearTimeout(timer); try { device.gatt.disconnect(); } catch {} state = 'idle'; ui();
-      say(`${esc(device.name || 'Das Gerät')} teilt gerade keinen Puls. Schalte in der Google Health App bei deiner Fitbit Air <b>Herzfrequenz teilen</b> ein und verbinde dann nochmal.`); return;
+      if (e.name !== 'NotFoundError' || gone()) throw e;       // nur ein fehlender Puls-Dienst ist endgültig
+      want = false; clearTimeout(timer); drop(d); state = 'idle'; ui();
+      return say(`${esc(d.name || 'Das Gerät')} teilt gerade keinen Puls. Schalte in der Google Health App bei deiner Fitbit Air <b>Herzfrequenz teilen</b> ein und verbinde dann nochmal.`);
     }
+    if (gone()) return drop(d);
     if (chr) chr.removeEventListener('characteristicvaluechanged', onValue);
     gotData = false;
-    chr = await within(svc.getCharacteristic('heart_rate_measurement'), 15000);
-    chr.addEventListener('characteristicvaluechanged', onValue);
-    // Hier kann Android/Windows nach dem Koppeln fragen: darum viel Zeit lassen.
-    await within(chr.startNotifications(), 60000);
-    if (!want){ try { device.gatt.disconnect(); } catch {} return; }
-    tries = 0; linkAt = Date.now(); state = 'connected'; say(''); savedDev = device; ui();
+    const c = await within(svc.getCharacteristic('heart_rate_measurement'), 15000);
+    if (gone()) return drop(d);
+    chr = c; c.addEventListener('characteristicvaluechanged', onValue);
+    await within(c.startNotifications(), 60000);                // hier fragt Android/Windows evtl. nach dem Koppeln
+    if (gone()) return drop(d);
+    linkAt = Date.now(); everLinked = true; savedDev = d; state = 'connected'; say(''); ui();
     readBattery(srv);
   } catch (e) {
-    if (want){ try { if (device.gatt.connected) device.gatt.disconnect(); } catch {} again(e); }
-  } finally { busy = false; }
+    drop(d);
+    if (gone()) return;
+    if (/^Authentication|not paired/i.test(e.message || '')){
+      want = false; clearTimeout(timer); state = 'idle'; ui();
+      return say('Koppeln hat nicht geklappt. Tippe nochmal auf verbinden und bestätige das Koppeln (und das Teilen in der Google Health App). Am Windows-PC hilft es, die Air vorher in den Bluetooth-Einstellungen zu koppeln.');
+    }
+    again(e);
+  } finally {
+    busy = false;
+    if (want && device && device !== d) link();                 // inzwischen wurde ein anderes Gerät gewählt
+  }
 }
 
-function again(e){
+function again(){
   clearTimeout(timer);
   if (!want) return;
   state = 'reconnecting'; ui();
-  if (tries >= 3) say('Ich erreiche die Air gerade nicht. Ist sie in der Nähe, „Herzfrequenz teilen“ noch an und keine andere App (z. B. Peloton, Zwift) mit ihr verbunden? Notfalls: Teilen aus- und wieder einschalten.');
+  if (tries >= 3) say('Ich erreiche die Air gerade nicht. Ist sie in der Nähe, „Herzfrequenz teilen“ noch an und keine andere App (z. B. Peloton, Zwift) mit ihr verbunden? Notfalls: „Trennen“, das Teilen aus- und wieder einschalten und mit „Gerät neu suchen“ verbinden.');
   const wait = Math.min(30000, 1000 * 2 ** tries++);
   timer = setTimeout(link, wait);
 }
 
 function onGone(e){ if (e && e.target !== device) return; chr = null; if (busy) return; if (want) again(); else if (state !== 'demo'){ state = 'idle'; ui(); } }
-function onValue(e){ const r = parseHR(e.target.value); if (r.bpm > 0) gotData = true; add(r.bpm, r.rr, r.c); if (state === 'connected' && el.chip.textContent !== 'Live') ui(); }
+function onValue(e){ const r = parseHR(e.target.value); if (r.bpm > 0 && !gotData){ gotData = true; tries = 0; } add(r.bpm, r.rr, r.c); }
 
 async function readBattery(srv){
-  try { const s = await within(srv.getPrimaryService('battery_service'), 5000); const c = await s.getCharacteristic('battery_level'); battery = (await c.readValue()).getUint8(0); render(); } catch { battery = null; }
+  try { const s = await within(srv.getPrimaryService('battery_service'), 5000); const c = await within(s.getCharacteristic('battery_level'), 5000); battery = (await within(c.readValue(), 5000)).getUint8(0); render(); } catch { battery = null; }
 }
 
 function stop(){
   want = false; clearTimeout(timer);
-  if (state === 'demo') stopDemo();
   const c = chr, d = device; chr = null;
-  state = 'idle'; ui();
-  (async () => {   // Abmelden und trennen gibt die Air für andere Apps frei
-    if (c){ c.removeEventListener('characteristicvaluechanged', onValue); try { await within(c.stopNotifications(), 2000); } catch {} }
-    if (d && d.gatt.connected && !want){ try { d.gatt.disconnect(); } catch {} }
-  })();
+  if (state === 'demo') stopDemo(); else { state = 'idle'; ui(); }
+  if (c){ c.removeEventListener('characteristicvaluechanged', onValue); within(c.stopNotifications(), 2000).catch(() => {}).then(() => { if (!want && d) drop(d); }); }
+  else if (d) drop(d);                                        // auch einen laufenden Verbindungsversuch abbrechen
 }
 
-async function remembered(){
+async function remembered(){   // nur mit Chrome-Flag verfügbar; sonst wählt man nach dem Neuladen neu
   if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
   try { const list = await navigator.bluetooth.getDevices(); const name = store.get('dev', '');
-    savedDev = list.find(d => d.name && d.name === name) || list[0] || null; ui(); } catch {}
+    if (!savedDev) savedDev = list.find(d => d.name && d.name === name) || null; ui(); } catch {}
 }
 
 function ui(){
   const on = state === 'connected' || state === 'connecting' || state === 'reconnecting';
-  el.connect.hidden = on || state === 'demo';
+  el.connect.hidden = on;
   el.stop.hidden = !on;
-  el.again.hidden = !savedDev || on || state === 'demo';
-  if (savedDev){ el.again.textContent = `Mit „${savedDev.name || 'Gerät'}“ verbinden`; }
-  el.connect.textContent = savedDev ? 'Anderes Gerät wählen' : 'Fitbit Air verbinden';
+  el.again.hidden = !savedDev || on;
+  if (savedDev) el.again.textContent = `Mit „${savedDev.name || 'Gerät'}“ verbinden`;
+  el.connect.textContent = savedDev ? 'Gerät neu suchen' : 'Fitbit Air verbinden';
   el.connect.classList.toggle('primary', !savedDev); el.again.classList.toggle('primary', !!savedDev);
   el.demo.setAttribute('aria-checked', state === 'demo');
-  const map = {idle: ['Nicht verbunden', ''], connecting: ['Verbinde…', 'wait'], reconnecting: ['Suche Verbindung…', 'wait'], connected: ['Live', 'on'], demo: ['Demo', 'on']};
-  if (state === 'connected' && !gotData) map.connected = ['Warte auf Freigabe', 'wait'];
-  const [t, c] = map[state] || map.idle; setChip(t, c);
-  render();
+  const a = document.activeElement;                            // Fokus nicht verlieren, wenn ein Knopf verschwindet
+  if ([el.connect, el.again, el.stop].includes(a) && a.hidden) (on ? el.stop : (!el.again.hidden ? el.again : el.connect)).focus();
+  syncLock(); render(); draw();
 }
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
-/* ---------- Demo ---------- */
+/* ---------- Demo (eigener Verlauf, der echte bleibt unberührt) ---------- */
 let demoT = null, demoV = 72, demoGoal = 72, demoN = 0;
 function startDemo(){
-  if (state === 'connected' || state === 'connecting' || state === 'reconnecting') stop();
-  say(''); state = 'demo'; ui(); contact = true;
+  if (state !== 'idle') stop();
+  clearInterval(demoT); say('');
+  demoSaved = {s: S, rr: rrAll, last, lastAt, contact};
+  S = []; rrAll = []; last = null; contact = null; demoN = 0; demoV = 72;
+  state = 'demo'; ui();
   demoT = setInterval(() => {
     if (demoN++ % 40 === 0) demoGoal = [64, 78, 112, 138, 156, 92, 70][Math.floor(demoN / 40) % 7];
     demoV += (demoGoal - demoV) * .12 + (Math.random() - .5) * 3;
-    const b = Math.round(demoV), rr = [60000 / b + (Math.random() - .5) * 40];
-    add(b, rr, true);
+    const b = Math.round(demoV);
+    add(b, [60000 / b + (Math.random() - .5) * 40], true);
   }, 1000);
 }
-function stopDemo(){ clearInterval(demoT); demoT = null; if (state === 'demo'){ state = 'idle'; ui(); } }
+function stopDemo(){
+  clearInterval(demoT); demoT = null;
+  if (demoSaved){ ({s: S, rr: rrAll, last, lastAt, contact} = demoSaved); demoSaved = null; dirty = false; }
+  if (state === 'demo'){ state = 'idle'; ui(); }
+}
 
 /* ---------- Bildschirm anlassen ---------- */
-let lock = null, wantLock = false;
-async function setLock(on){
-  wantLock = on; el.wake.setAttribute('aria-checked', on);
-  if (!('wakeLock' in navigator)){ if (on){ say('Dein Browser kann den Bildschirm nicht wach halten. Stell die automatische Sperre in den Handy-Einstellungen länger ein.'); wantLock = false; el.wake.setAttribute('aria-checked', false); } return; }
-  try {
-    if (on && !lock){ lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); }
-    if (!on && lock){ await lock.release(); lock = null; }
-  } catch { wantLock = false; el.wake.setAttribute('aria-checked', false); }
+let lock = null, lockBusy = false, wakePref = store.get('wake', '1') === '1';
+async function syncLock(){
+  el.wake.setAttribute('aria-checked', wakePref);
+  if (!('wakeLock' in navigator)) return;
+  const need = wakePref && state !== 'idle' && document.visibilityState === 'visible';
+  if (need && !lock && !lockBusy){
+    lockBusy = true;
+    try {
+      const l = await navigator.wakeLock.request('screen');
+      if (!(wakePref && state !== 'idle')) l.release().catch(() => {});
+      else { lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; }); }
+      el.wakehint.textContent = 'Sonst pausiert Chrome die Seite, wenn das Handy sperrt';
+    } catch { el.wakehint.textContent = 'Klappt gerade nicht (Energiesparmodus?). Stell die automatische Sperre in den Handy-Einstellungen länger ein.'; }
+    finally { lockBusy = false; }
+  } else if (!need && lock){ const l = lock; lock = null; l.release().catch(() => {}); }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && wantLock && !lock) setLock(true); if (document.visibilityState === 'visible') draw(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible'){ syncLock(); render(); draw(); }
+  else if (dirty) save();
+});
+window.addEventListener('pagehide', () => { if (dirty) save(); });
 
 /* ---------- Mini-Fenster (Document Picture-in-Picture) ---------- */
-if ('documentPictureInPicture' in window){ el.piptool.hidden = false; }
+if ('documentPictureInPicture' in window) el.piptool.hidden = false;
 async function openPip(){
   if (pipWin){ pipWin.close(); pipWin = null; el.pip.textContent = 'Öffnen'; return; }
   try {
@@ -493,7 +568,7 @@ async function openPip(){
     const th = document.documentElement.dataset.theme; if (th) w.document.documentElement.dataset.theme = th;
     w.document.title = 'Puls';
     w.document.body.className = 'pip';
-    w.document.body.innerHTML = '<div class="mini"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + document.querySelector('#hp').getAttribute('d') + '"/></svg><b id="pb">–</b><small>bpm</small></div>';
+    w.document.body.innerHTML = '<div class="mini"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + document.getElementById('hp').getAttribute('d') + '"/></svg><b id="pb">–</b><small>bpm</small></div>';
     pipWin = w; el.pip.textContent = 'Schliessen';
     w.addEventListener('pagehide', () => { pipWin = null; el.pip.textContent = 'Öffnen'; });
     render();
@@ -502,32 +577,45 @@ async function openPip(){
 
 /* ---------- CSV ---------- */
 function csv(){
-  if (!S.length) return say('Noch keine Messwerte zum Speichern.');
-  const p = n => String(n).padStart(2, '0');
-  const rows = S.map(s => { const d = new Date(s.t); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())};${s.bpm}`; });
-  const blob = new Blob(['Zeit;Puls (bpm)\n' + rows.join('\n') + '\n'], {type: 'text/csv;charset=utf-8'});
-  const a = document.createElement('a'), d = new Date(S[0].t);
-  a.href = URL.createObjectURL(blob); a.download = `puls-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.csv`;
+  const r = realData();
+  if (!r.length) return say(state === 'demo' ? 'Im Demo-Modus gibt es nichts Echtes zu speichern.' : 'Noch keine Messwerte zum Speichern.');
+  const stamp = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const blob = new Blob(['\uFEFFZeit;Puls (bpm)\n' + r.map(s => `${stamp(s.t)};${s.bpm}`).join('\n') + '\n'], {type: 'text/csv;charset=utf-8'});
+  const a = document.createElement('a'), d = new Date(r[0].t);
+  a.href = URL.createObjectURL(blob); a.download = `puls-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
 /* ---------- Ereignisse ---------- */
 el.connect.addEventListener('click', () => pick(false));
 el.all.addEventListener('click', () => pick(true));
-el.again.addEventListener('click', () => { say(''); if (savedDev) use(savedDev).catch(e => say('Das hat nicht geklappt: ' + esc(e.message || e.name))); });
+el.again.addEventListener('click', () => { if (savedDev) use(savedDev); });
 el.stop.addEventListener('click', stop);
 el.demo.addEventListener('click', () => state === 'demo' ? stopDemo() : startDemo());
-el.wake.addEventListener('click', () => setLock(!wantLock));
+el.wake.addEventListener('click', () => {
+  wakePref = !wakePref; store.set('wake', wakePref ? '1' : '0');
+  if (!('wakeLock' in navigator)) el.wakehint.textContent = 'Dein Browser kann das nicht. Stell die automatische Sperre in den Handy-Einstellungen länger ein.';
+  syncLock();
+});
 el.pip.addEventListener('click', openPip);
 el.csv.addEventListener('click', csv);
-el.reset.addEventListener('click', () => { S.length = 0; rrAll = []; if (state !== 'connected' && state !== 'demo') last = null; render(); draw(); });
-el.maxhr.addEventListener('change', () => { maxHr = clampMax(+el.maxhr.value); el.maxhr.value = maxHr; store.set('max', maxHr); render(); draw(); });
-setInterval(() => { render(); draw(); }, 1000);
+el.reset.addEventListener('click', () => {
+  if (S.length > 60 && !confirm('Verlauf wirklich löschen? Speichere ihn vorher als CSV, wenn du ihn behalten willst.')) return;
+  S = []; rrAll = []; if (!running()) last = null;
+  if (state !== 'demo') save();
+  render(); draw();
+});
+el.maxhr.addEventListener('change', () => {
+  const raw = el.maxhr.value.trim(), v = raw === '' ? NaN : +raw;
+  if (!Number.isFinite(v) || v <= 0){ el.maxhr.value = maxHr; return; }
+  maxHr = clampMax(v); el.maxhr.value = maxHr; store.set('max', maxHr); render(); draw();
+});
+setInterval(() => { render(); draw(); if (dirty && state !== 'demo' && Date.now() - savedAt > 15000) save(); }, 1000);
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { render(); draw(); });
 new MutationObserver(() => { render(); draw(); }).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
 
 if (!navigator.bluetooth) say(why());
-remembered(); ui(); draw();
+remembered(); ui();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

@@ -1,5 +1,6 @@
 // Puls live – Service Worker: macht die Seite installierbar und offline startbar.
-const CACHE = 'puls-v1';
+// Jede Änderung an dieser Datei lädt Seite, Manifest und Icons beim nächsten Besuch neu.
+const CACHE = 'puls-v2';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -12,6 +13,8 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
+const isHtml = res => res.ok && (res.headers.get('content-type') || '').includes('text/html');
+
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -19,16 +22,25 @@ self.addEventListener('fetch', e => {
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (url.origin !== location.origin && !font) return;
   if (url.origin === location.origin && !url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
-  // Seite selbst: zuerst Netz (für Updates), sonst Cache. Rest: zuerst Cache.
+
+  // Seite: Netz zuerst (für Updates), aber nach 3 s die gespeicherte Kopie – Bluetooth braucht kein Internet.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); }
-      return res;
-    }).catch(() => caches.match('./index.html')));
+    const net = fetch(req);
+    e.waitUntil(net.then(res => {
+      if (isHtml(res)) { const copy = res.clone(); return caches.open(CACHE).then(c => c.put('./index.html', copy)); }
+    }).catch(() => {}));
+    e.respondWith(Promise.race([net.catch(() => null), new Promise(r => setTimeout(r, 3000, null))])
+      .then(res => res || caches.match('./index.html').then(hit => hit || net)));
     return;
   }
-  e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => {
-    if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-    return res;
-  })));
+
+  // Rest: sofort aus dem Cache, im Hintergrund auffrischen.
+  e.respondWith(caches.match(req).then(hit => {
+    const net = fetch(req).then(res => {
+      if (res.ok || (font && res.type === 'opaque')) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(req, copy))); }
+      return res;
+    });
+    if (hit) { e.waitUntil(net.catch(() => {})); return hit; }
+    return net;
+  }));
 });
