@@ -5,6 +5,12 @@ const nextConfig = {
     },
     trailingSlash: true,
     reactStrictMode: true,
+    async rewrites() {
+        // Puls-App (statische Seite in public/puls/) auch unter /puls/ erreichbar machen
+        return {
+            beforeFiles: [{ source: '/puls', destination: '/puls/index.html' }]
+        };
+    },
     swcMinify: true
 };
 
