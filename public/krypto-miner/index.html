@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Krypto-Miner</title>
+<meta name="claude:search" content="Ein Krypto-Mining-Simulator als Idle- und Klickspiel auf Deutsch. Du hashst per Klick, kaufst Laptops, Gaming-PCs, Grafikkarten-Rigs, ASICs bis zum Rechenzentrum, zahlst Strom und handelst die erfundene Währung KupferCoin bei schwankendem Kurs. Gezeichnet wie ein Mining-Regal auf einer grünen Platine mit Kupferleiterbahnen, mit Kurschart, Halvings und Nachrichten-Ereignissen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, lively but readable
+   IDEA a mining rig on a green circuit board, copper traces, silkscreen lettering
+   PICTURE the rack: six compartments that fill with laptops, PCs, GPU rigs, ASICs, a container farm and a data centre, fans spinning
+   COLOUR PCB green ground, copper buttons and frame, coin gold for money, LED green and red for state
+   TYPE Chakra Petch for titles and figures + IBM Plex Sans for text
+   LAYOUT laptop: stats strip, rack + hash button and market left, shop right; phone: stats, rack, button, shop, market */
+:root{color-scheme:dark;--bg:#0c3a2b;--bg2:#082a1f;--cell:#0f4433;--line:#22604a;--ink:#f1eee2;--mute:#a9c8b8;--cu:#d4893f;--cu2:#f3b77c;--gold:#ffd04a;--red:#ff6a55;--led:#62f5b1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num,button{font-family:"Chakra Petch","IBM Plex Sans",sans-serif}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0}
+h2{font-size:20px;margin:0 0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding:18px max(16px,3vw) 40px}
+header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.sub{color:var(--mute);margin:4px 0 0;font-size:15px}
+.goal{flex:1 1 260px;max-width:420px}
+.goal .lbl{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute)}
+.bar{height:10px;border-radius:5px;background:var(--bg2);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cu),var(--gold))}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:8px;margin-bottom:14px}
+.st{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.st span{display:block;font-size:13px;color:var(--mute)}
+.st b{font-family:"Chakra Petch",sans-serif;font-size:21px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.st small{display:block;font-size:13px;color:var(--mute);white-space:nowrap}
+.up{color:var(--led)!important}.dn{color:var(--red)!important}.gd{color:var(--gold)}
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
+.panel{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px}
+.col{display:grid;gap:14px}
+#rig{display:block;width:100%;height:auto;border-radius:8px}
+#rig text{font-family:"Chakra Petch",sans-serif}
+.blade{transform-box:fill-box;transform-origin:center}
+.on .blade{animation:spin .5s linear infinite}
+.on .blink{animation:blink 1.1s steps(2) infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes blink{50%{opacity:.25}}
+.hashrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;margin-top:12px}
+#hash{position:relative;width:118px;height:118px;border-radius:50%;border:4px solid var(--cu2);background:radial-gradient(circle at 35% 30%,#ffe08a,var(--gold) 45%,#c98d14);color:#3a2300;font-size:22px;font-weight:700;cursor:pointer;box-shadow:0 6px 0 #8a5a12;transition:transform .06s}
+#hash:active{transform:translateY(4px);box-shadow:0 2px 0 #8a5a12}
+#hash small{display:block;font-size:13px;font-weight:500}
+.pop{position:absolute;left:50%;top:-6px;transform:translateX(-50%);color:var(--gold);font-size:15px;white-space:nowrap;pointer-events:none;animation:pop .9s ease-out forwards}
+@keyframes pop{to{transform:translate(-50%,-46px);opacity:0}}
+.blk{font-size:15px;color:var(--mute)}
+.blk b{color:var(--ink)}
+.blk .bar{margin:6px 0 8px}
+.alert{display:none;margin-top:10px;padding:10px 12px;border-radius:8px;background:#5a1a12;border:1px solid var(--red)}
+.alert.show{display:block}
+button{font-size:15px;font-weight:700;border:0;border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer;background:var(--cu);color:#1d0f03}
+button:hover{background:var(--cu2)}
+button:focus-visible,#hash:focus-visible{outline:3px solid var(--led);outline-offset:3px}
+button:disabled{background:#2d4a3f;color:#7c978a;cursor:not-allowed}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.ghost:hover{border-color:var(--cu2)}
+button.off{background:#3a1d18;color:var(--red);border:1px solid #7a3328}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}
+.item b{font-family:"Chakra Petch",sans-serif;font-size:17px}
+.item p{margin:0;font-size:14px;color:var(--mute)}
+.item .spec{font-size:13px;color:var(--cu2);white-space:nowrap}
+.item .btns{grid-row:1/span 3;grid-column:2;display:flex;flex-direction:column;gap:6px;align-self:center}
+.item .btns button{min-width:120px;white-space:nowrap}
+.item.done{opacity:.55}
+.fig{position:relative;height:210px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px "Chakra Petch",sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg2);stroke-width:4px}
+.trade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.trade div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.trade span{flex-basis:100%;font-size:14px;color:var(--mute)}
+.trade button{flex:1}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#log{list-style:none;margin:0;padding:0;font-size:14px}
+#log li{padding:7px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:7.2em minmax(0,1fr);gap:8px}
+#log li:first-child{border-top:0}
+#log time{color:var(--mute);white-space:nowrap}
+#log .good{color:var(--led)}#log .bad{color:var(--red)}
+.foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:18px;font-size:13px;color:var(--mute)}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.st b{font-size:18px}.trade{grid-template-columns:minmax(0,1fr)}#hash{width:100px;height:100px;font-size:19px}.item .btns button{min-width:104px}}
+@media(prefers-reduced-motion:reduce){.on .blade,.on .blink,.pop{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><h1>Krypto-Miner</h1><p class="sub">Schürfe KupferCoin, bezahl deinen Strom und werde Millionär. <span id="clock" class="num"></span></p></div>
+  <div class="goal"><div class="lbl"><span>Vermögen</span><span id="worth" class="num"></span></div><div class="bar"><i id="goalbar"></i></div><div class="lbl"><span>Ziel: 1 Mio. €</span><span id="goalpct"></span></div></div>
+</header>
+
+<section class="stats" aria-label="Kennzahlen">
+  <div class="st"><span>Guthaben</span><b id="sEur" class="gd"></b><small>Euro auf dem Konto</small></div>
+  <div class="st"><span>KupferCoin</span><b id="sKpf"></b><small id="sKpfE"></small></div>
+  <div class="st"><span>Kurs pro KPF</span><b id="sPrice"></b><small id="sChg"></small></div>
+  <div class="st"><span>Hashrate</span><b id="sHash"></b><small id="sShare"></small></div>
+  <div class="st"><span>Strom</span><b id="sWatt"></b><small id="sCost"></small></div>
+  <div class="st"><span>Gewinn pro Stunde</span><b id="sProfit"></b><small id="sInc"></small></div>
+</section>
+
+<div class="grid">
+  <div class="col">
+    <section class="panel" aria-label="Mining-Regal">
+      <svg id="rig" viewBox="0 0 600 316" role="img" aria-label="Dein Mining-Regal"></svg>
+      <div class="hashrow">
+        <button id="hash" aria-label="Von Hand hashen">Hashen<small id="clickPow"></small></button>
+        <div class="blk">
+          <div>Nächster Block in <b id="bNext" class="num"></b> · Belohnung <b id="bRew" class="num"></b></div>
+          <div class="bar"><i id="bBar"></i></div>
+          <div id="bLast">Noch kein Block seit dem Start.</div>
+          <div id="bHalv"></div>
+        </div>
+      </div>
+      <div class="alert" id="alert">Strom abgestellt: Du konntest die Rechnung nicht bezahlen. Schalte deine Geräte im Shop wieder an, sobald du Geld hast.</div>
+    </section>
+
+    <section class="panel" aria-label="Börse">
+      <h2>KupferCoin-Börse</h2>
+      <div class="fig"><svg id="chart"></svg></div>
+      <div class="trade">
+        <div><span>Coins verkaufen (1 % Gebühr)</span><button data-s=".25">25 %</button><button data-s=".5">50 %</button><button data-s="1">Alles</button></div>
+        <div><span>Coins kaufen mit Guthaben</span><button class="ghost" data-b=".25">25 %</button><button class="ghost" data-b=".5">50 %</button><button class="ghost" data-b="1">Alles</button></div>
+      </div>
+      <p class="note">1 Sekunde ist eine Spielstunde. Fehlt Geld für Strom, verkauft das Spiel automatisch Coins. KupferCoin ist erfunden: alles Spielgeld.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="panel"><h2>Hardware</h2><div id="shop"></div></section>
+    <section class="panel"><h2>Upgrades</h2><div id="ups"></div></section>
+    <section class="panel"><h2>Nachrichten</h2><ul id="log"></ul></section>
+  </div>
+</div>
+
+<div class="foot"><span>Spielstand wird in diesem Browser gespeichert.</span><button class="ghost" id="reset">Neues Spiel</button></div>
+</div>
+
+<script>
+{
+const HW=[
+ {n:'Alter Laptop',d:'Der Lüfter heult, aber er rechnet.',c:15,h:4,w:45},
+ {n:'Gaming-PC',d:'Eine Grafikkarte und viel buntes Licht.',c:120,h:30,w:300},
+ {n:'Grafikkarten-Rig',d:'Drei Karten im offenen Rahmen.',c:900,h:220,w:1200},
+ {n:'ASIC-Miner',d:'Kann nur eines: hashen. Das aber schnell.',c:6500,h:1800,w:3200},
+ {n:'Container-Farm',d:'Ein Schiffscontainer voller ASICs.',c:50000,h:15000,w:40000},
+ {n:'Rechenzentrum',d:'Eigene Halle, eigene Trafostation.',c:400000,h:130000,w:300000}];
+const UP=[
+ {id:'k1',n:'Mechanische Tastatur',d:'Klicks hashen 3-mal so viel.',c:40},
+ {id:'uv',n:'Undervolting',d:'Alle Geräte brauchen 15 % weniger Strom.',c:150},
+ {id:'oc',n:'Übertakten',d:'25 % mehr Hashrate, aber 20 % mehr Strom.',c:450},
+ {id:'k2',n:'Makro-Maus',d:'Klicks 5-mal stärker, plus 3 Sekunden deiner Hashrate pro Klick.',c:1500},
+ {id:'wk',n:'Wasserkühlung',d:'Noch einmal 20 % weniger Strom.',c:4000},
+ {id:'so',n:'Solardach',d:'Strompreis sinkt von 0,30 € auf 0,18 € pro kWh.',c:25000},
+ {id:'po',n:'Eigener Mining-Pool',d:'Du sparst die 2 % Pool-Gebühr.',c:60000},
+ {id:'tk',n:'Tauchkühlung',d:'30 % mehr Hashrate und 10 % weniger Strom.',c:150000},
+ {id:'wa',n:'Wasserkraft-Vertrag',d:'Strom kostet nur noch 0,07 € pro kWh.',c:600000}];
+const EV=[
+ {m:'Ein Tech-Milliardär schwärmt online von KupferCoin. Der Kurs springt.',k:'good',f:()=>S.price*=1.25},
+ {m:'Eine Krypto-Börse wurde gehackt. Panikverkäufe!',k:'bad',f:()=>S.price*=.7},
+ {m:'Neue Regeln für Kryptowährungen angekündigt.',k:'bad',f:()=>S.price*=.85},
+ {m:'Eine große Bank akzeptiert jetzt KupferCoin.',k:'good',f:()=>S.price*=1.15},
+ {m:'Hitzewelle: Strom kostet einen Tag lang 50 % mehr.',k:'bad',f:()=>{S.sm=1.5;S.smUntil=S.t+24}},
+ {m:'Windiger Tag: Strom ist einen Tag lang 40 % günstiger.',k:'good',f:()=>{S.sm=.6;S.smUntil=S.t+24}},
+ {m:'Eine riesige Mining-Farm geht vom Netz. Mehr Coins für alle anderen.',k:'good',f:()=>S.N*=.8},
+ {m:'Neue ASIC-Generation erschienen: Das Netzwerk wird stärker.',k:'bad',f:()=>S.N*=1.2}];
+const KEY='krypto-miner-v1',BT=10,HALV=210,GOAL=1e6;
+let S;
+
+function fresh(){
+  let p=20,h=[];
+  for(let i=0;i<168;i++){h.push(p);p*=Math.exp(.03*gauss())}
+  const k=20/h[h.length-1];
+  return {eur:25,kpf:.5,price:20,N:2000,t:8,acc:0,bp:.4,blocks:0,own:[1,0,0,0,0,0],on:[1,1,1,1,1,1],up:[],
+    hist:h.map(x=>x*k),log:[{t:8,m:'Dein erster Laptop läuft. Klick auf Hashen, um schneller Coins zu bekommen.',k:''}],
+    sm:1,smUntil:0,lastEv:0,off:false,won:false,last:null};
+}
+function gauss(){return Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random())}
+const has=id=>S.up.includes(id);
+const hashMult=()=>(has('oc')?1.25:1)*(has('tk')?1.3:1);
+const powMult=()=>(has('uv')?.85:1)*(has('oc')?1.2:1)*(has('wk')?.8:1)*(has('tk')?.9:1);
+const strom=()=>(has('wa')?.07:has('so')?.18:.3)*S.sm;
+const fee=()=>has('po')?0:.02;
+const reward=()=>50/2**Math.floor(S.blocks/HALV);
+const hash=()=>HW.reduce((a,x,i)=>a+S.own[i]*S.on[i]*x.h,0)*hashMult();
+const power=()=>HW.reduce((a,x,i)=>a+S.own[i]*S.on[i]*x.w,0)*powMult();
+const cost=i=>Math.ceil(HW[i].c*1.15**S.own[i]);
+const clickH=()=>10*(has('k1')?3:1)*(has('k2')?5:1)+(has('k2')?hash()*3:0);
+const perHash=()=>reward()/(BT*(S.N+hash()))*(1-fee());
+
+const nf=(x,d=2)=>x.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+const eur=x=>{const a=Math.abs(x),s=x<0?'−':'';return s+(a>=1e6?nf(a/1e6,2)+' Mio. €':a>=1e4?nf(a,0)+' €':nf(a,2)+' €')};
+const kpf=x=>(x>=1e4?nf(x,0):x>=10?nf(x,2):nf(x,4))+' KPF';
+const hs=x=>{const u=['H/s','kH/s','MH/s','GH/s'];let i=0;while(x>=1000&&i<3){x/=1000;i++}return nf(x,i&&x<100?1:0)+' '+u[i]};
+const watt=x=>x>=1e6?nf(x/1e6,2)+' MW':x>=1000?nf(x/1000,1)+' kW':nf(x,0)+' W';
+const clock=t=>'Tag '+(Math.floor(t/24)+1)+', '+String(Math.floor(t%24)).padStart(2,'0')+':00 Uhr';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+function log(m,k=''){S.log.unshift({t:S.t,m,k});S.log.length=Math.min(S.log.length,9);renderLog()}
+function renderLog(){$('log').innerHTML=S.log.map(e=>`<li><time>${esc(clock(e.t).replace(' Uhr',''))}</time><span class="${esc(e.k)}">${esc(e.m)}</span></li>`).join('')}
+
+/* --- rack drawing --- */
+const fan=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#0a1a14" stroke="#58707a" stroke-width="2"/><g class="blade">${[0,90,180,270].map(a=>`<ellipse cx="${x}" cy="${y-r*.45}" rx="${r*.28}" ry="${r*.45}" fill="#7d8f98" transform="rotate(${a} ${x} ${y})"/>`).join('')}</g><circle cx="${x}" cy="${y}" r="${r*.2}" fill="#d4893f"/>`;
+const ART=[
+ ()=>`<rect x="48" y="14" width="84" height="60" rx="4" fill="#26333c" stroke="#5c7380" stroke-width="2"/><rect x="54" y="20" width="72" height="48" fill="#06281b"/><path class="blink" d="M60 29h36M60 37h52M60 45h26M60 53h44M60 61h18" stroke="#62f5b1" stroke-width="3"/><path d="M30 78h120l-12 14H42z" fill="#9aa8b0"/><path d="M30 78h120l-2 3H32z" fill="#c9d3d8"/><rect x="80" y="84" width="20" height="3" rx="1" fill="#66757d"/>`,
+ ()=>`<rect x="56" y="6" width="68" height="92" rx="5" fill="#1a1e24" stroke="#d4893f" stroke-width="2"/><rect x="62" y="14" width="56" height="76" rx="3" fill="#2b1f3a" opacity=".9"/>${fan(90,34,14)}${fan(90,70,14)}<rect class="blink" x="62" y="90" width="56" height="3" fill="#ff5fb0"/><rect x="40" y="96" width="100" height="4" rx="2" fill="#000" opacity=".3"/>`,
+ ()=>`<rect x="18" y="6" width="144" height="6" rx="2" fill="#d4893f"/><rect x="18" y="6" width="5" height="94" fill="#b06f2f"/><rect x="157" y="6" width="5" height="94" fill="#b06f2f"/>${[0,1,2].map(i=>{const x=28+i*44;return `<rect x="${x}" y="16" width="38" height="80" rx="3" fill="#2a3038" stroke="#4d5a63"/><rect x="${x}" y="16" width="38" height="5" fill="#f3b77c"/>${fan(x+19,42,12)}${fan(x+19,74,12)}`}).join('')}`,
+ ()=>`<rect x="32" y="16" width="118" height="78" rx="6" fill="#aeb9bf"/><rect x="32" y="16" width="118" height="10" rx="5" fill="#d3dbdf"/><rect x="32" y="84" width="118" height="10" rx="0" fill="#87959c"/>${fan(72,55,26)}${[0,1,2,3,4,5].map(i=>`<rect x="110" y="${34+i*8}" width="30" height="4" rx="2" fill="#6d7b82"/>`).join('')}<circle class="blink" cx="140" cy="86" r="3" fill="#62f5b1"/><circle cx="130" cy="86" r="3" fill="#ffd04a"/>`,
+ ()=>`<rect x="10" y="30" width="160" height="66" rx="2" fill="#c45330"/>${Array.from({length:15},(_,i)=>`<rect x="${16+i*10}" y="34" width="4" height="58" fill="#9b3c20"/>`).join('')}<rect x="10" y="30" width="160" height="5" fill="#e0754f"/><rect x="18" y="16" width="144" height="12" fill="#26333c"/>${fan(42,20,9)}${fan(90,20,9)}${fan(138,20,9)}<rect x="130" y="58" width="28" height="12" rx="2" fill="#f1eee2"/><text x="144" y="68" font-size="9" text-anchor="middle" fill="#1b1b1b">KPF</text>`,
+ ()=>`<rect x="12" y="20" width="156" height="78" fill="#2b3943"/><rect x="12" y="14" width="156" height="8" fill="#41525d"/>${fan(48,10,8)}${fan(132,10,8)}${Array.from({length:12},(_,i)=>{const x=20+(i%6)*24,y=30+Math.floor(i/6)*32;return `<rect x="${x}" y="${y}" width="18" height="26" fill="#11191f"/><circle class="blink" cx="${x+5}" cy="${y+6}" r="2" fill="${i%3?'#62f5b1':'#ffd04a'}" style="animation-delay:${(i*.17)%1}s"/><circle cx="${x+5}" cy="${y+14}" r="2" fill="#62f5b1"/><rect x="${x+9}" y="${y+4}" width="6" height="18" fill="#26333c"/>`}).join('')}<rect x="80" y="84" width="20" height="14" fill="#11191f"/>`];
+let rigKey='';
+function drawRig(){
+  const cols=$('rig').clientWidth&&$('rig').clientWidth<520?2:3,VW=12+cols*196,VH=12+6/cols*150+4;
+  const k=cols+'|'+S.own.join()+'|'+S.on.join();if(k===rigKey)return;rigKey=k;
+  $('rig').setAttribute('viewBox',`0 0 ${VW} ${VH}`);
+  let o=`<rect width="${VW}" height="${VH}" rx="10" fill="#0a3125"/>`;
+  o+=`<rect x="4" y="4" width="${VW-8}" height="${VH-8}" rx="9" fill="none" stroke="#d4893f" stroke-width="3"/>`;
+  HW.forEach((h,i)=>{
+    const x=12+(i%cols)*196,y=12+Math.floor(i/cols)*150,n=S.own[i],on=S.on[i]&&n;
+    o+=`<g transform="translate(${x} ${y})" class="${on?'on':''}"><rect width="184" height="142" rx="7" fill="#0f4433"/><rect y="118" width="184" height="24" rx="0" fill="#0b3527"/><path d="M0 118h184" stroke="#d4893f" stroke-width="2"/>`;
+    if(n){o+=`<g transform="translate(2 8)">${ART[i]()}</g><circle cx="170" cy="14" r="5" fill="${on?'#62f5b1':'#ff6a55'}"/><text x="10" y="135" font-size="15" fill="#f1eee2">${esc(h.n)}</text><text x="174" y="135" font-size="15" fill="#ffd04a" text-anchor="end">×${n}</text>`}
+    else o+=`<rect x="20" y="16" width="144" height="92" rx="6" fill="none" stroke="#2f7058" stroke-dasharray="6 6" stroke-width="2"/><text x="92" y="58" font-size="14" fill="#7fb39d" text-anchor="middle">Platz frei</text><text x="92" y="78" font-size="13" fill="#7fb39d" text-anchor="middle">${esc(eur(HW[i].c))}</text><text x="10" y="135" font-size="14" fill="#7fb39d">${esc(h.n)}</text>`;
+    o+=`</g>`});
+  $('rig').innerHTML=o;
+}
+
+/* --- shop --- */
+function buildShop(){
+  $('shop').innerHTML=HW.map((h,i)=>`<div class="item"><div><b>${esc(h.n)}</b> <span class="gd num" id="own${i}"></span></div><p>${esc(h.d)}</p><div class="spec">${hs(h.h)} · ${watt(h.w)}</div><div class="btns"><button data-buy="${i}" id="buy${i}"></button><button class="ghost" data-tog="${i}" id="tog${i}"></button></div></div>`).join('');
+  $('ups').innerHTML=UP.map(u=>`<div class="item" id="ui${u.id}"><div><b>${esc(u.n)}</b></div><p>${esc(u.d)}</p><div class="btns"><button data-up="${u.id}" id="up${u.id}"></button></div></div>`).join('');
+}
+function buy(i){const c=cost(i);if(S.eur<c)return;S.eur-=c;S.own[i]++;if(S.own[i]===1)log(`${HW[i].n} gekauft und angeschlossen.`,'good')}
+function buyUp(id){const u=UP.find(x=>x.id===id);if(!u||has(id)||S.eur<u.c)return;S.eur-=u.c;S.up.push(id);log(`Upgrade: ${u.n}.`,'good')}
+function toggle(i){S.on[i]=S.on[i]?0:1;if(S.on[i])S.off=false}
+function sell(f){const q=S.kpf*f;if(q<1e-6)return;const g=q*S.price*.99;S.kpf-=q;S.eur+=g;log(`${kpf(q)} für ${eur(g)} verkauft.`)}
+function buyC(f){const e=S.eur*f;if(e<.01)return;const q=e*.99/S.price;S.eur-=e;S.kpf+=q;log(`${kpf(q)} für ${eur(e)} gekauft.`)}
+
+/* --- simulation --- */
+function second(){
+  S.t++;
+  const halv=Math.floor(S.blocks/HALV);
+  const fair=20*(1+S.t/600)**1.3*1.5**halv;
+  S.price*=Math.exp(.0003+.028*gauss());
+  S.price+=(fair-S.price)*.01;
+  S.price=Math.max(.5,S.price);
+  const target=2000*(S.price/20)**1.2*(1+S.t/900);
+  S.N+=(target-S.N)*.02;
+  S.hist.push(S.price);if(S.hist.length>168)S.hist.shift();
+  if(S.sm!==1&&S.t>=S.smUntil){S.sm=1;log('Der Strompreis ist wieder normal.')}
+  if(S.t-S.lastEv>30&&Math.random()<.035){const e=EV[Math.floor(Math.random()*EV.length)];S.lastEv=S.t;e.f();log(e.m,e.k)}
+  if(S.t%5===0)save();
+  drawChart();
+}
+function block(){
+  const mine=hash()*BT*perHash();
+  S.blocks++;
+  S.last={n:S.blocks,q:mine};
+  if(S.blocks%HALV===0)log(`Halving! Ab jetzt gibt es nur noch ${nf(reward(),reward()<1?3:2)} KPF pro Block. Knappe Coins lassen den Kurs oft steigen.`,'good');
+}
+function cover(){
+  const p=S.price*.99,q=Math.min(S.kpf,-S.eur/p);
+  S.kpf-=q;S.eur+=q*p;
+  if(S.eur<-1e-9){S.eur=0;S.on=S.on.map(()=>0);S.off=true;log('Strom abgestellt! Rechnung nicht bezahlt, alle Geräte sind aus.','bad')}
+}
+function tick(dt){
+  const H=hash();
+  S.kpf+=H*perHash()*dt;
+  S.eur-=power()/1000*strom()*dt;
+  if(S.eur<0)cover();
+  S.bp+=dt/BT;if(S.bp>=1){S.bp-=1;block()}
+  S.acc+=dt;while(S.acc>=1){S.acc--;second()}
+  const w=S.eur+S.kpf*S.price;
+  if(!S.won&&w>=GOAL){S.won=true;log('Du bist KupferCoin-Millionär! Spiel ruhig weiter.','good')}
+  ui();
+}
+
+/* --- ui --- */
+function set(id,v){const e=$(id);if(e.textContent!==v)e.textContent=v}
+function ui(){
+  const H=hash(),W=power(),inc=H*BT*perHash()/BT,cst=W/1000*strom(),pr=inc*S.price-cst;
+  const old=S.hist[Math.max(0,S.hist.length-25)],chg=(S.price/old-1)*100,w=S.eur+S.kpf*S.price;
+  set('clock',clock(S.t));
+  set('worth',eur(w));set('goalpct',nf(Math.min(100,w/GOAL*100),1)+' %');$('goalbar').style.width=Math.min(100,w/GOAL*100)+'%';
+  set('sEur',eur(S.eur));set('sKpf',kpf(S.kpf));set('sKpfE','wert '+eur(S.kpf*S.price));
+  set('sPrice',eur(S.price));set('sChg',(chg>=0?'+':'−')+nf(Math.abs(chg),1)+' % in 24 h');$('sChg').className=chg>=0?'up':'dn';
+  set('sHash',hs(H));set('sShare',nf(H/(H+S.N)*100,H/(H+S.N)<.01?3:1)+' % vom Netz ('+hs(S.N)+')');
+  set('sWatt',watt(W));set('sCost',eur(cst)+' pro h · '+nf(strom(),2)+' €/kWh'+(S.sm>1?' (Hitze)':S.sm<1?' (Wind)':''));
+  set('sProfit',(pr>=0?'+':'')+eur(pr));$('sProfit').className=pr>=0?'up':'dn';set('sInc','+'+kpf(inc)+' pro h');
+  set('clickPow','+'+kpf(clickH()*perHash()).replace(' KPF',''));
+  set('bNext',Math.ceil((1-S.bp)*BT)+' h');set('bRew',nf(reward(),reward()<1?3:2)+' KPF');$('bBar').style.width=S.bp*100+'%';
+  if(S.last)set('bLast',`Letzter Block #${S.last.n}: dein Anteil ${kpf(S.last.q)}`);
+  set('bHalv',`Halving in ${HALV-S.blocks%HALV} Blöcken`);
+  $('alert').classList.toggle('show',S.off);
+  HW.forEach((h,i)=>{const c=cost(i),b=$('buy'+i),t=$('tog'+i);
+    set('own'+i,S.own[i]?'×'+S.own[i]:'');set('buy'+i,'Kaufen '+eur(c));b.disabled=S.eur<c;
+    t.hidden=!S.own[i];set('tog'+i,S.on[i]?'Läuft':'Aus');t.className=S.on[i]?'ghost':'off';t.setAttribute('aria-pressed',S.on[i]?'true':'false')});
+  UP.forEach(u=>{const b=$('up'+u.id),d=has(u.id);set('up'+u.id,d?'Gekauft':eur(u.c));b.disabled=d||S.eur<u.c;$('ui'+u.id).classList.toggle('done',d)});
+  drawRig();
+}
+const cs=$('chart');
+function drawChart(){
+  const W=cs.clientWidth,H=cs.clientHeight;if(!W||!H)return;
+  const d=S.hist,mn=Math.min(...d),mx=Math.max(...d),pad=(mx-mn)*.08||1,lo=mn-pad,hi=mx+pad;
+  const R=W<520?58:76,X=i=>i/(d.length-1)*(W-R),Y=v=>8+(1-(v-lo)/(hi-lo))*(H-34);
+  const pts=d.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' L');
+  const last=d[d.length-1],grid=[hi-pad,(hi+lo)/2,lo+pad];
+  cs.innerHTML=`<defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d4893f" stop-opacity=".45"/><stop offset="1" stop-color="#d4893f" stop-opacity="0"/></linearGradient></defs>`+
+    grid.map(g=>`<path d="M0 ${Y(g)}H${W-R}" stroke="#22604a"/><text x="${W-R+8}" y="${Y(g)+4}">${esc(eur(g))}</text>`).join('')+
+    `<path d="M${pts} L${X(d.length-1)},${H-26} L0,${H-26}Z" fill="url(#cg)"/><path d="M${pts}" fill="none" stroke="#f3b77c" stroke-width="2.5" stroke-linejoin="round"/>`+
+    `<circle cx="${X(d.length-1)}" cy="${Y(last)}" r="5" fill="#ffd04a"/>`+
+    `<text x="0" y="${H-6}">vor 7 Tagen</text><text x="${W-R}" y="${H-6}" text-anchor="end">jetzt</text>`;
+}
+const ro=new ResizeObserver(drawChart);ro.observe(cs);
+const ro2=new ResizeObserver(()=>{if(S)drawRig()});ro2.observe($('rig'));
+
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!S)return;
+  if(b.dataset.buy)buy(+b.dataset.buy);
+  else if(b.dataset.tog)toggle(+b.dataset.tog);
+  else if(b.dataset.up)buyUp(b.dataset.up);
+  else if(b.dataset.s)sell(+b.dataset.s);
+  else if(b.dataset.b)buyC(+b.dataset.b);
+  else return;
+  ui();save();
+});
+$('hash').addEventListener('click',()=>{
+  const q=clickH()*perHash();S.kpf+=q;
+  const p=document.createElement('span');p.className='pop';p.textContent='+'+kpf(q);$('hash').appendChild(p);setTimeout(()=>p.remove(),900);
+  ui();
+});
+let armed=0;
+$('reset').addEventListener('click',()=>{
+  if(Date.now()-armed<4000){S=fresh();rigKey='';save();renderLog();drawChart();ui();set('reset','Neues Spiel');armed=0;return}
+  armed=Date.now();set('reset','Wirklich? Nochmal klicken');setTimeout(()=>{if(armed&&Date.now()-armed>=4000)set('reset','Neues Spiel')},4100);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)save()});
+
+function start(data){
+  let d=data&&Array.isArray(data.own)?data:null;
+  if(!d){try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}}
+  S=Object.assign(fresh(),d&&Array.isArray(d.own)?d:{});
+  buildShop();renderLog();drawChart();ui();
+  let prev=performance.now();
+  setInterval(()=>{const n=performance.now(),dt=Math.min(1,(n-prev)/1000);prev=n;tick(dt)},100);
+}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
