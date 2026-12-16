@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fokuswald</title>
+<meta name="claude:search" content="Fokuswald ist ein Fokus-Timer: Du stellst eine Zeit ein, und während sie abläuft, wächst ein gezeichneter Baum vom Samen bis zur Krone. Ist die Zeit um, kommt der Baum in deinen Wald, der mit jeder geschafften Runde dichter wird; wer vorher aufgibt, lässt den Baum verwelken. Mit Baumarten, Statistik, Wochenbalken und Verlauf, ähnlich wie Pomodoro- und Fokus-Baum-Apps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf4,#0f1d16);--ink:light-dark(#1b3326,#eaf1e4);--muted:light-dark(#566b5d,#a3b8a9);
+--card:light-dark(#edf3e3,#172b21);--line:light-dark(#d6e1cc,#29432f);
+--acc:light-dark(#2b7a4b,#8fdb9c);--acc-ink:light-dark(#ffffff,#0f1d16);
+--sun:light-dark(#f0ab14,#ffd35a);--rot:light-dark(#a3462b,#ec9c7f);
+--sky1:light-dark(#6cc0ea,#0a1a2b);--sky2:light-dark(#d5f0f4,#26465c);
+--berg1:light-dark(#b5dcc1,#1d3a3e);--berg2:light-dark(#90ca96,#18342b);
+--wiese:light-dark(#7dbb5e,#1d4a2f);--huegel:light-dark(#5f9f48,#163c24);--gras:light-dark(#4b8c37,#123420);
+--sonne:light-dark(#ffd65a,#efe9cf);--mondloch:light-dark(#0000,#132c40);--stern:light-dark(#0000,#ffffffd0);
+--wolke:light-dark(#ffffffde,#ffffff12);--blume1:light-dark(#ffffff,#b9c7b2);--blume2:light-dark(#ffd24a,#a3955a);--blume3:light-dark(#f59ac0,#8a5f74);
+--schatten:light-dark(#1d3a1a2e,#0000005c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-modus=hell]{color-scheme:light}:root[data-modus=dunkel]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;display:flex;flex-direction:column}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,.zeit,.marke,.btn,.zahl b,.phase{font-family:Fredoka,Nunito,system-ui,sans-serif}
+[hidden]{display:none!important}
+
+.top{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:max(10px,env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}
+.marke{display:flex;align-items:center;gap:8px;font-weight:600;font-size:23px;color:var(--ink);text-decoration:none;margin-right:auto;line-height:1}
+.marke svg{width:32px;height:32px;flex:none}
+.tabs{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:999px}
+.tabs a{padding:0 16px;min-height:42px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:800;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.tabs a[aria-current=page]{background:var(--acc);color:var(--acc-ink)}
+.tabs .n{font-size:13px;font-weight:800;background:var(--bg);color:var(--ink);border-radius:99px;padding:0 7px;line-height:20px;font-variant-numeric:tabular-nums}
+.tabs .uhr{font-variant-numeric:tabular-nums}
+.icon{width:44px;height:44px;flex:none;border-radius:50%;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;padding:0}
+.icon svg{width:22px;height:22px}
+.icon .mond{display:none}
+:root.ist-hell .icon .mond{display:block}:root.ist-hell .icon .sonnei{display:none}
+@media(max-width:600px){
+ .tabs{position:fixed;z-index:8;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));box-shadow:0 10px 30px #0003;border:1px solid var(--line)}
+ .tabs a{flex:1;justify-content:center;min-height:48px}
+ main{padding-bottom:84px}
+ .toast{bottom:calc(max(10px,env(safe-area-inset-bottom,0px)) + 72px)}
+}
+.modi{display:flex;flex-wrap:wrap;gap:2px;background:var(--card);border-radius:999px;padding:4px;margin:4px 0 8px;width:max-content;max-width:100%}
+.modi button{border:0;background:transparent;min-height:40px;padding:0 14px;border-radius:999px;font-weight:800}
+.modi button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+main{flex:1;overflow-y:auto;overflow-x:hidden}
+.view{max-width:1120px;margin:0 auto;padding:clamp(14px,3vw,36px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+
+.fgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:780px){.fgrid{grid-template-columns:minmax(0,1fr);gap:6px}}
+#buehne{display:block;width:100%;max-width:min(540px,54vh);margin:0 auto;height:auto;aspect-ratio:1}
+.rechts{display:flex;flex-direction:column;gap:14px}
+.anzeige{text-align:center}
+.phase{margin:0;font-size:18px;font-weight:500;color:var(--muted)}
+.zeit{font-size:clamp(58px,13vw,100px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums;margin:4px 0}
+.hinweis{margin:0 auto;max-width:34ch;color:var(--muted);font-size:17px}
+.lbl{display:block;font-weight:800;font-size:15px;margin:0 0 6px}
+.feld{display:flex;flex-direction:column}
+#aufgabe{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-size:16px}
+#aufgabe:focus{border-color:var(--acc);outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 15px;border-radius:999px;border:2px solid var(--line);background:transparent;font-weight:800;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.regler{display:flex;align-items:center;gap:12px;margin-top:6px}
+#dauer{flex:1;height:44px;accent-color:var(--acc)}
+#dauerout{min-width:72px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.arten{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.art{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;border-radius:18px;border:2px solid transparent;background:var(--card);min-height:44px}
+.art svg{width:100%;height:clamp(52px,9vw,70px);display:block}
+.art span{font-size:13px;font-weight:800;line-height:1.2}
+.art[aria-checked=true]{border-color:var(--acc);background:var(--bg)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 28px;border-radius:999px;border:2px solid transparent;background:var(--acc);color:var(--acc-ink);font-size:20px;font-weight:600;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.zweit{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.warn{background:var(--rot);color:#fff}
+.btn.voll{width:100%}
+.opts{border-top:1px solid var(--line);padding-top:4px}
+.opts summary{min-height:44px;display:flex;align-items:center;font-weight:800;cursor:pointer;color:var(--muted)}
+.sw{display:flex;gap:12px;align-items:flex-start;padding:8px 0;font-size:16px}
+.sw input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--acc)}
+#lauf{display:flex;flex-direction:column;gap:14px;align-items:center;text-align:center}
+.wofuer{font-size:18px;font-weight:800;overflow-wrap:anywhere;margin:0}
+.wofuer:empty{display:none}
+.klein{font-size:14px;color:var(--muted);margin:0}
+
+#buehne .h1{stop-color:var(--sky1)}#buehne .h2{stop-color:var(--sky2)}
+#forest .h1{stop-color:var(--sky1)}#forest .h2{stop-color:var(--sky2)}
+.w1{stop-color:var(--wiese)}.w2{stop-color:var(--huegel)}
+.berg1{fill:var(--berg1)}.berg2{fill:var(--berg2)}.wiese{fill:var(--wiese)}.huegel{fill:var(--huegel)}.gras{fill:var(--gras)}
+.sonne{fill:var(--sonne)}.mondloch{fill:var(--mondloch)}.stern{fill:var(--stern)}.wolke{fill:var(--wolke)}
+.b1{fill:var(--blume1)}.b2{fill:var(--blume2)}.b3{fill:var(--blume3)}
+.gs{fill:var(--schatten)}
+.spur{fill:none;stroke:var(--card);stroke-width:10}
+.ring{fill:none;stroke:var(--sun);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+.welk{--sky1:light-dark(#b8b2a1,#1a1815);--sky2:light-dark(#e7e0cd,#3b3429);--berg1:light-dark(#cbc4ae,#2c2a24);--berg2:light-dark(#b2ab91,#26241d);--wiese:light-dark(#a69c73,#30291c);--huegel:light-dark(#8f845d,#29241a);--gras:light-dark(#7d7350,#211d14);--sonne:light-dark(#e9dcb4,#b9b29a)}
+.welk .ring{stroke:var(--rot)}
+.pollen{opacity:0}
+.laeuft .pollen{opacity:1}
+.pollen circle{fill:light-dark(#fffbe0,#f6f0b0)}
+@keyframes wiegen{0%,100%{transform:rotate(-1.1deg)}50%{transform:rotate(1.1deg)}}
+@keyframes schweben{0%{transform:translate(0,0);opacity:0}15%{opacity:.95}100%{transform:translate(18px,-130px);opacity:0}}
+@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.wiegen{transform-box:fill-box;transform-origin:50% 100%}
+.laeuft .wiegen{animation:wiegen 5s ease-in-out infinite}
+.laeuft .pollen circle{animation:schweben 7s linear infinite}
+.pollen circle:nth-child(2){animation-delay:-1.6s!important}.pollen circle:nth-child(3){animation-delay:-3.1s!important}.pollen circle:nth-child(4){animation-delay:-4.4s!important}.pollen circle:nth-child(5){animation-delay:-5.7s!important}
+.neu .pop{animation:pop 1.1s ease-out both;transform-box:fill-box;transform-origin:50% 100%}
+
+.kopf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:18px}
+h1{font-size:clamp(34px,6vw,50px);line-height:1.05;margin:0;font-weight:600}
+.satz{margin:8px 0 0;color:var(--muted);font-size:17px;max-width:60ch}
+.seg{display:flex;flex-wrap:wrap;background:var(--card);border-radius:999px;padding:4px;gap:2px}
+.seg button{border:0;background:transparent;min-height:42px;padding:0 15px;border-radius:999px;font-weight:800}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.waldbox{position:relative;border-radius:26px;overflow:hidden;background:var(--sky2)}
+#forest{display:block;width:100%;height:auto}
+.ft{cursor:pointer}
+.ft:focus{outline:none}
+.ft:focus-visible{outline:3px solid var(--sun)}
+.leer{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);width:min(88%,380px);text-align:center;background:light-dark(#fbfaf4e8,#0f1d16e0);padding:14px 18px;border-radius:20px}
+.leer b{display:block;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:21px;line-height:1.2}
+.leer span{color:var(--muted);font-size:15px}
+.info{position:absolute;z-index:3;width:min(250px,80%);background:var(--bg);color:var(--ink);border-radius:18px;padding:12px 14px;box-shadow:0 12px 34px #0004;display:flex;flex-direction:column;gap:1px;font-size:15px}
+.info b{font-size:16px;overflow-wrap:anywhere}
+.info span{color:var(--muted)}
+.linkbtn{align-self:flex-start;border:0;background:transparent;padding:8px 0 0;min-height:36px;color:var(--rot);font-weight:800;text-decoration:underline}
+.unten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px 48px;margin-top:26px}
+@media(max-width:720px){.unten{grid-template-columns:minmax(0,1fr)}}
+.zahlen{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+@media(max-width:540px){.zahlen{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.zahl b{display:block;font-size:clamp(32px,5vw,46px);line-height:1.05;font-weight:600;font-variant-numeric:tabular-nums}
+.zahl span{color:var(--muted);font-size:15px}
+.zahl.gut b{color:var(--acc)}.zahl.schlecht b{color:var(--rot)}
+h2{font-size:23px;line-height:1.1;margin:0 0 12px;font-weight:600}
+.tage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:180px}
+.tag{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.saeule{flex:1;width:100%;max-width:46px;background:var(--card);border-radius:12px;display:flex;align-items:flex-end;overflow:hidden}
+.saeule i{display:block;width:100%;background:var(--acc);border-radius:12px 12px 0 0}
+.tag.heute .saeule i{background:var(--sun)}
+.tag b{font-size:13px;font-variant-numeric:tabular-nums;min-height:20px}
+.tag span{font-size:13px;color:var(--muted)}
+.tag.heute span{color:var(--ink);font-weight:800}
+#liste{list-style:none;margin:0;padding:0}
+#liste li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+#liste svg{width:42px;height:46px;flex:none}
+.txt{flex:1;display:flex;flex-direction:column;line-height:1.35}
+.txt b{font-weight:800;overflow-wrap:anywhere}
+.txt span{font-size:14px;color:var(--muted)}
+#liste li.welk .txt span{color:var(--rot)}
+#liste li.nix{color:var(--muted);border:0}
+.x{width:44px;height:44px;flex:none;border:0;background:transparent;border-radius:50%;color:var(--muted);display:grid;place-items:center}
+.x:hover{background:var(--card)}
+.x svg{width:18px!important;height:18px!important}
+#mehr{margin-top:12px;min-height:44px}
+.fuss{margin-top:28px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+
+.modal{position:fixed;inset:0;background:#06120bb0;display:grid;place-items:center;padding:16px;z-index:20}
+.karte{background:var(--bg);color:var(--ink);border-radius:30px;padding:26px 24px 22px;width:min(100%,420px);text-align:center;box-shadow:0 24px 70px #0006;max-height:100%;overflow:auto}
+#mBild{width:150px;height:160px;display:block;margin:0 auto 6px}
+#mBild:empty{display:none}
+.karte h2{font-size:28px;margin:0 0 8px}
+.karte p{margin:0 0 18px;color:var(--muted);font-size:17px}
+.knoepfe{display:flex;flex-direction:column;gap:10px}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 8px 6px 20px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px #0004;width:max-content;max-width:calc(100% - 32px);font-weight:700}
+.toast button{border:0;background:transparent;color:var(--sun);font-weight:800;min-height:40px;padding:0 12px;border-radius:999px}
+.toast button:empty{display:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="sprite"></defs></svg>
+
+<header class="top">
+  <a class="marke" href="#fokus" aria-label="Fokuswald – zum Timer">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="var(--acc)"/><rect x="14.6" y="17" width="2.8" height="9" rx="1.2" fill="var(--bg)"/><circle cx="16" cy="13" r="7.5" fill="var(--bg)"/><circle cx="18.5" cy="15" r="4.6" fill="var(--sun)" opacity=".55"/></svg>
+    Fokuswald
+  </a>
+  <nav class="tabs" aria-label="Ansicht">
+    <a href="#fokus" id="tabFokus">Fokus<span class="uhr" id="tabUhr"></span></a>
+    <a href="#wald" id="tabWald">Wald <span class="n" id="anzahl">0</span></a>
+  </nav>
+  <button type="button" class="icon" id="themaBtn" aria-label="Dunkles Design einschalten">
+    <svg class="sonnei" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <svg class="mond" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/></svg>
+  </button>
+  <claude-share></claude-share>
+</header>
+
+<main>
+<section id="fokus" class="view" aria-label="Fokus-Timer">
+  <div class="fgrid">
+    <svg id="buehne" viewBox="0 0 360 360" role="img" aria-labelledby="buehneTitel">
+      <title id="buehneTitel">Dein Baum</title>
+      <defs>
+        <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="h1"/><stop offset="1" class="h2"/></linearGradient>
+        <clipPath id="rund"><circle cx="180" cy="180" r="160"/></clipPath>
+      </defs>
+      <circle cx="180" cy="180" r="172" class="spur"/>
+      <circle id="ring" cx="180" cy="180" r="172" class="ring" transform="rotate(-90 180 180)" stroke-dasharray="1080.7" stroke-dashoffset="1080.7"/>
+      <g clip-path="url(#rund)">
+        <rect width="360" height="360" fill="url(#himmel)"/>
+        <g><circle class="stern" cx="70" cy="80" r="1.6"/><circle class="stern" cx="118" cy="52" r="1.2"/><circle class="stern" cx="160" cy="96" r="1.4"/><circle class="stern" cx="205" cy="48" r="1.1"/><circle class="stern" cx="96" cy="130" r="1.1"/><circle class="stern" cx="300" cy="150" r="1.3"/><circle class="stern" cx="230" cy="120" r="1"/></g>
+        <circle class="sonne" cx="262" cy="96" r="25"/>
+        <circle class="mondloch" cx="273" cy="88" r="21"/>
+        <g class="wolke"><ellipse cx="92" cy="112" rx="34" ry="11"/><ellipse cx="112" cy="104" rx="20" ry="12"/><ellipse cx="226" cy="150" rx="26" ry="8"/></g>
+        <path class="berg1" d="M0 222 C55 188 105 196 158 212 C212 228 262 182 360 202 V360 H0Z"/>
+        <path class="berg2" d="M0 252 C70 230 122 242 182 248 C252 255 300 226 360 238 V360 H0Z"/>
+        <path class="wiese" d="M0 286 C90 272 270 272 360 286 V360 H0Z"/>
+        <path class="huegel" d="M64 306 C104 262 256 262 296 306 C256 314 104 314 64 306Z"/>
+        <g class="gras"><path d="M92 298 l4 -12 l3 12Z M100 299 l3 -9 l3 9Z M262 299 l3 -11 l4 11Z M252 300 l2 -8 l3 8Z M40 304 l3 -10 l3 10Z M318 304 l3 -9 l3 9Z"/></g>
+        <g class="b2"><circle cx="128" cy="300" r="2.6"/><circle cx="236" cy="302" r="2.2"/></g><g class="b1"><circle cx="58" cy="312" r="2.2"/><circle cx="300" cy="314" r="2.4"/></g>
+        <g id="baum" transform="translate(180 282) scale(.8)"><g class="wiegen" id="baumInnen"></g></g>
+        <g class="pollen"><circle cx="130" cy="250" r="2.4"/><circle cx="214" cy="240" r="2"/><circle cx="160" cy="210" r="1.8"/><circle cx="240" cy="262" r="2.2"/><circle cx="110" cy="230" r="1.6"/></g>
+      </g>
+    </svg>
+
+    <div class="rechts">
+      <div class="anzeige">
+        <p class="phase" id="phase">Bereit zum Pflanzen</p>
+        <div class="zeit" id="zeit">25:00</div>
+        <p class="hinweis" id="hinweis">Stell die Zeit ein und starte. Dein Baum wächst, solange du dranbleibst.</p>
+      </div>
+
+      <div id="setup" class="rechts">
+        <div class="feld">
+          <label class="lbl" for="aufgabe">Woran arbeitest du? <span class="klein">(freiwillig)</span></label>
+          <input type="text" id="aufgabe" maxlength="60" placeholder="z. B. Mathe lernen" autocomplete="off" enterkeyhint="go">
+        </div>
+        <div>
+          <span class="lbl" id="dauerLbl">Dauer</span>
+          <div class="chips" id="chips" role="group" aria-labelledby="dauerLbl"></div>
+          <div class="regler"><input type="range" id="dauer" min="5" max="180" step="5" value="25" aria-label="Dauer in Minuten"><output id="dauerOut" for="dauer">25 min</output></div>
+        </div>
+        <div>
+          <span class="lbl" id="artLbl">Baumart</span>
+          <div class="arten" id="arten" role="radiogroup" aria-labelledby="artLbl"></div>
+        </div>
+        <button type="button" id="start" class="btn voll">Pflanzen und starten</button>
+        <details class="opts" id="opts">
+          <summary>Einstellungen</summary>
+          <span class="lbl" id="modusLbl" style="margin-top:4px">Design</span>
+          <div class="modi" id="modi" role="group" aria-labelledby="modusLbl"><button type="button" data-t="auto">Automatisch</button><button type="button" data-t="hell">Hell</button><button type="button" data-t="dunkel">Dunkel</button></div>
+          <label class="sw"><input type="checkbox" id="optWake"> <span>Bildschirm bleibt an, solange der Timer läuft</span></label>
+          <label class="sw"><input type="checkbox" id="optTon"> <span>Ton, wenn der Baum fertig gewachsen ist</span></label>
+          <label class="sw"><input type="checkbox" id="optStreng"> <span>Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken</span></label>
+        </details>
+      </div>
+
+      <div id="lauf" hidden>
+        <p class="wofuer" id="wofuer"></p>
+        <button type="button" id="aufgeben" class="btn zweit">Aufgeben</button>
+        <p class="klein" id="laufKlein">Aufgeben lässt den Baum verwelken.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="wald" class="view" aria-label="Dein Wald" hidden>
+  <div class="kopf">
+    <div>
+      <h1>Dein Wald</h1>
+      <p class="satz" id="waldSatz"></p>
+    </div>
+    <div class="seg" id="zeitraum" role="group" aria-label="Zeitraum">
+      <button type="button" data-r="heute">Heute</button>
+      <button type="button" data-r="woche">7 Tage</button>
+      <button type="button" data-r="monat">30 Tage</button>
+      <button type="button" data-r="alle">Alles</button>
+    </div>
+  </div>
+  <div class="waldbox" id="waldbox">
+    <svg id="forest" role="img" aria-label="Dein Wald" viewBox="0 0 800 380"></svg>
+    <div class="leer" id="leer" hidden><b>Hier ist noch alles leer</b><span>Jede Fokuszeit, die du durchziehst, pflanzt hier einen Baum.</span></div>
+    <div class="info" id="info" hidden></div>
+  </div>
+  <div class="unten">
+    <div class="zahlen" id="zahlen"></div>
+    <div>
+      <h2>Letzte 7 Tage</h2>
+      <div class="tage" id="tage"></div>
+      <p class="klein" style="margin-top:8px">Minuten Fokus pro Tag, nur gewachsene Bäume.</p>
+    </div>
+    <div>
+      <h2>Verlauf</h2>
+      <ol id="liste"></ol>
+      <button type="button" id="mehr" class="btn zweit" hidden>Mehr anzeigen</button>
+    </div>
+  </div>
+  <div class="fuss">
+    <p class="klein" id="speicher">Gespeichert in diesem Browser.</p>
+    <button type="button" class="btn zweit" id="neu" style="min-height:44px;font-size:17px">Neuen Baum pflanzen</button>
+  </div>
+</section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="karte" role="dialog" aria-modal="true" aria-labelledby="mTitel" aria-describedby="mText">
+    <svg id="mBild" viewBox="-120 -272 240 290" aria-hidden="true"></svg>
+    <h2 id="mTitel"></h2>
+    <p id="mText"></p>
+    <div class="knoepfe" id="mKnoepfe"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastBtn"></button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'fokuswald-v1';
+const GNADE = 10000;            // ms: so lange darf man ohne Folgen abbrechen / im strengen Modus weg sein
+const ARTEN = ['eiche','tanne','kirsche','birke','ahorn'];
+const NAME = {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirschbaum',birke:'Birke',ahorn:'Ahorn'};
+const KURZ = {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirsche',birke:'Birke',ahorn:'Ahorn'};
+const DEIN = {eiche:'Deine Eiche',tanne:'Deine Tanne',kirsche:'Dein Kirschbaum',birke:'Deine Birke',ahorn:'Dein Ahorn'};
+const VORGABEN = [10,15,25,45,60,90];
+// Farben: Krone, Kronenschatten, Licht, Stamm, Stammschatten
+const FARBE = {
+  eiche:['#4f9a3c','#356f2b','#88c85c','#7a4f2e','#5b3920'],
+  tanne:['#2e7650','#1c5236','#5aa676','#6e4a2c','#4f341e'],
+  kirsche:['#f3a3c2','#d6789f','#ffd9e7','#6e3d2c','#4e2a1e'],
+  birke:['#a6cf5b','#7ea93e','#cfe88f','#eeebe2','#c7c1b2'],
+  ahorn:['#ea8630','#c2611c','#f8bb62','#6f4630','#4f3020']
+};
+const WELK = ['#94744c','#6f5536','#b39368','#5e4a3a','#45362a'];
+const WELK_BIRKE = ['#b49c66','#8f784a','#cfbb88','#d6d0c0','#ada592'];
+const STUFEN = [
+  [0.08,'Samen','Der Samen liegt in der Erde. Jetzt heißt es: dranbleiben.'],
+  [0.25,'Keimling','Ein Keimling! Leg das Handy weg und konzentrier dich.'],
+  [0.5,'Setzling','Dein Setzling wird mit jeder Minute kräftiger.'],
+  [0.85,'Junger Baum','Mehr als die Hälfte ist geschafft. Weiter so!'],
+  [2,'Fast ausgewachsen','Gleich geschafft, nur noch ein kleines Stück.']
+];
+const RING = 1080.7;
+
+const S = {trees:[], del:[], run:null, runAt:0, set:{wake:true, sound:true, strict:false, theme:'auto'}, last:{m:25, s:'eiche', task:'', r:'woche'}};
+let localOK = false, neuId = null, listN = 30, waldListe = [], waldCols = 0;
+
+const f1 = n => Math.round(n*10)/10;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const zahl = (v, lo, hi) => { v = +v; return Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
+
+/* ---------- Daten prüfen und laden ---------- */
+function cleanTree(t){
+  if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !t.id || !ARTEN.includes(t.s)) return null;
+  const m = zahl(t.m, 1, 600), ts = zahl(t.t, 1e12, 1e13);
+  if (m === null || ts === null) return null;
+  const ok = t.ok === true;
+  let f = zahl(t.f, 0, 600); if (f === null) f = ok ? m : 0; f = Math.min(f, m);
+  let g = zahl(t.g, 0, 1); if (g === null) g = ok ? 1 : 0;
+  const o = {id: t.id.slice(0,40), s: t.s, m, t: ts, ok, f, g, task: typeof t.task === 'string' ? t.task.slice(0,60) : ''};
+  if (t.why === 'weg') o.why = 'weg';
+  return o;
+}
+function cleanRun(r){
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !ARTEN.includes(r.s)) return null;
+  const m = zahl(r.m, 1, 600), st = zahl(r.start, 1e12, 1e13), en = zahl(r.end, 1e12, 1e13);
+  if (m === null || st === null || en === null || en <= st) return null;
+  const o = {id: r.id.slice(0,40), s: r.s, m, start: st, end: en, task: typeof r.task === 'string' ? r.task.slice(0,60) : ''};
+  const a = zahl(r.away, 1e12, 1e13); if (a !== null) o.away = a;
+  return o;
+}
+function absorb(d){
+  if (!d || typeof d !== 'object') return;
+  if (Array.isArray(d.trees)) S.trees = d.trees.map(cleanTree).filter(Boolean).sort((a,b) => a.t - b.t);
+  if (Array.isArray(d.del)) S.del = d.del.filter(x => typeof x === 'string').slice(-3000);
+  S.run = cleanRun(d.run); S.runAt = zahl(d.runAt, 0, 1e13) || 0;
+  if (d.set){ for (const k of ['wake','sound','strict']) if (typeof d.set[k] === 'boolean') S.set[k] = d.set[k]; if (['auto','hell','dunkel'].includes(d.set.theme)) S.set.theme = d.set.theme; }
+  if (d.last){
+    if (ARTEN.includes(d.last.s)) S.last.s = d.last.s;
+    const m = zahl(d.last.m, 5, 180); if (m !== null) S.last.m = Math.round(m/5)*5;
+    if (typeof d.last.task === 'string') S.last.task = d.last.task.slice(0,60);
+    if (['heute','woche','monat','alle'].includes(d.last.r)) S.last.r = d.last.r;
+  }
+}
+function load(){
+  try { localStorage.setItem(KEY+'-t','1'); localStorage.removeItem(KEY+'-t'); localOK = true; } catch(e){ localOK = false; }
+  try { const raw = localStorage.getItem(KEY); if (raw) absorb(JSON.parse(raw)); } catch(e){}
+}
+function saveLocal(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function save(){ saveLocal(); queuePush(); }
+
+/* ---------- Bäume zeichnen ---------- */
+function stamm(H, W, tr, ts){
+  return `<path d="M${f1(-W)} 0 C${f1(-W*.55)} ${f1(-H*.35)} ${f1(-W*.45)} ${f1(-H*.7)} ${f1(-W*.3)} ${f1(-H-4)} L${f1(W*.3)} ${f1(-H-4)} C${f1(W*.45)} ${f1(-H*.7)} ${f1(W*.55)} ${f1(-H*.35)} ${f1(W)} 0 Q0 3 ${f1(-W)} 0Z" fill="${tr}"/>`
+   + `<path d="M${f1(W*.1)} 0 C${f1(W*.22)} ${f1(-H*.4)} ${f1(W*.14)} ${f1(-H*.7)} ${f1(W*.08)} ${f1(-H-4)} L${f1(W*.3)} ${f1(-H-4)} C${f1(W*.45)} ${f1(-H*.7)} ${f1(W*.55)} ${f1(-H*.35)} ${f1(W)} 0Z" fill="${ts}"/>`
+   + `<path d="M${f1(-W)} 0 q${f1(-W*.8)} 1 ${f1(-W*1.5)} 3 l${f1(W*1.3)} 0Z M${f1(W)} 0 q${f1(W*.8)} 1 ${f1(W*1.5)} 3 l${f1(-W*1.3)} 0Z" fill="${tr}"/>`;
+}
+const KRONE = {
+  eiche:{B:[[0,-8,44],[-36,8,32],[36,8,32],[-20,-36,32],[22,-34,34],[0,22,30],[-50,-14,22],[50,-12,22]], L:[[-24,-42,11],[-46,-12,8],[2,-52,9],[-6,-18,7],[26,-40,6]]},
+  ahorn:{B:[[0,-4,46],[-42,8,32],[42,8,32],[-22,-32,32],[24,-30,34],[0,24,30],[-60,-4,22],[60,-4,22]], L:[[-26,-38,11],[-52,-6,8],[2,-46,9],[30,-38,6]]},
+  kirsche:{B:[[0,-12,40],[-34,4,30],[34,4,30],[-18,-38,28],[20,-38,28],[-2,20,28],[-46,-20,20],[46,-20,20]], L:[[-22,-44,10],[-42,-22,7],[0,-52,8]]},
+  birke:{E:[[0,-34,30,54],[-26,-6,22,34],[26,-10,22,36],[-12,18,22,26],[14,16,22,24]], L:[[-12,-62,7,14],[-30,-14,5,10]]}
+};
+const kreise = (B, cy, cs, fill, dx, dy, m) => B.map(([x,y,r]) => `<circle cx="${f1((x+dx)*cs)}" cy="${f1(cy+(y+dy)*cs)}" r="${f1(r*m*cs)}" fill="${fill}"/>`).join('');
+const ovale = (E, cy, cs, fill, dx, dy, m) => E.map(([x,y,rx,ry]) => `<ellipse cx="${f1((x+dx)*cs)}" cy="${f1(cy+(y+dy)*cs)}" rx="${f1(rx*m*cs)}" ry="${f1(ry*m*cs)}" fill="${fill}"/>`).join('');
+const zweige = (cy, cs, tr) => `<path d="M${f1(-28*cs)} ${f1(cy-8*cs)} l${f1(-22*cs)} ${f1(-26*cs)} M${f1(26*cs)} ${f1(cy-4*cs)} l${f1(24*cs)} ${f1(-22*cs)} M${f1(2*cs)} ${f1(cy-34*cs)} l${f1(4*cs)} ${f1(-30*cs)}" stroke="${tr}" stroke-width="${f1(2.5*cs+1)}" fill="none" stroke-linecap="round"/>`;
+
+function laubbaum(k, e, c, dead){
+  const [cr,sh,hi,tr,ts] = c;
+  const H = 40+110*e, W = 4+9*e, cs = .3+.7*e, cy = -H-20*cs;
+  let o = stamm(H, W, tr, ts);
+  if (e > .2) o += `<path d="M0 ${f1(-H*.55)} Q${f1(-14*cs)} ${f1(-H*.75)} ${f1(-30*cs)} ${f1(cy+4*cs)} M0 ${f1(-H*.6)} Q${f1(16*cs)} ${f1(-H*.8)} ${f1(32*cs)} ${f1(cy+2*cs)}" stroke="${tr}" stroke-width="${f1(W*.5)}" fill="none" stroke-linecap="round"/>`;
+  let B = KRONE[k].B, L = KRONE[k].L, m = 1;
+  if (dead){ B = B.filter((_,i) => i%2 === 0); L = L.slice(0,2); m = .82; }
+  o += kreise(B, cy, cs, sh, 0, 0, m) + kreise(B, cy, cs, cr, -5, -6, m*.86) + kreise(L, cy, cs, hi, 0, 0, m);
+  if (dead) o += zweige(cy, cs, tr);
+  else if (k === 'kirsche' && e > .35) o += [[-30,-20],[10,-46],[32,-6],[-10,4],[22,18],[-42,8],[0,-28],[-20,-50],[40,-30]].map(([x,y]) => `<circle cx="${f1(x*cs)}" cy="${f1(cy+y*cs)}" r="${f1(3.4*cs)}" fill="#fff" opacity=".9"/>`).join('');
+  else if (k === 'ahorn' && e > .6) o += [[-58,-14,30],[54,-40,-20],[70,-6,60]].map(([x,y,r]) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M0 -5 L4 0 L0 5 L-4 0Z" fill="${cr}"/>`).join('');
+  return o;
+}
+function birke(e, c, dead){
+  const [cr,sh,hi,tr,ts] = c;
+  const H = 44+120*e, W = 3.5+7*e, cs = .3+.7*e, cy = -H-22*cs;
+  let o = stamm(H, W, tr, ts);
+  o += [.16,.3,.45,.6,.74,.88].map((p,i) => { const w = W*(1-p*.6); return `<path d="M${f1(i%2 ? -w*.25 : -w*.85)} ${f1(-H*p)} h${f1(w*.75)}" stroke="#2b2925" stroke-width="${f1(1+e*1.5)}" stroke-linecap="round"/>`; }).join('');
+  let E = KRONE.birke.E, L = KRONE.birke.L, m = 1;
+  if (dead){ E = E.filter((_,i) => i !== 0 && i !== 3); L = []; m = .8; }
+  o += ovale(E, cy, cs, sh, 0, 0, m) + ovale(E, cy, cs, cr, -4, -5, m*.86) + ovale(L, cy, cs, hi, 0, 0, m);
+  if (dead) o += zweige(cy, cs, '#8a8172');
+  return o;
+}
+function tanne(e, c, dead){
+  const [cr,sh,hi,tr,ts] = c;
+  const H = 26+30*e, W = 3.5+6*e, cs = .3+.7*e;
+  let o = stamm(H, W, tr, ts);
+  const CH = 200*cs, yb = -H+8, n = dead ? 3 : 4, hang = dead ? 14*cs : 0;
+  for (let i = 0; i < n; i++){
+    const w = (64-i*13)*cs*(dead ? .78 : 1), bot = yb-i*CH*.21, h = CH*.42, top = bot-h, sb = bot+hang;
+    o += `<path d="M0 ${f1(top)} C${f1(-w*.25)} ${f1(top+h*.35)} ${f1(-w*.7)} ${f1(bot-h*.15)} ${f1(-w)} ${f1(sb)} Q0 ${f1(bot+10*cs)} ${f1(w)} ${f1(sb)} C${f1(w*.7)} ${f1(bot-h*.15)} ${f1(w*.25)} ${f1(top+h*.35)} 0 ${f1(top)}Z" fill="${cr}"/>`
+       + `<path d="M0 ${f1(top)} C${f1(w*.25)} ${f1(top+h*.35)} ${f1(w*.7)} ${f1(bot-h*.15)} ${f1(w)} ${f1(sb)} Q${f1(w*.5)} ${f1(bot+8*cs)} ${f1(w*.04)} ${f1(bot+6*cs)}Z" fill="${sh}"/>`
+       + `<path d="M${f1(-w*.12)} ${f1(top+h*.22)} C${f1(-w*.36)} ${f1(top+h*.5)} ${f1(-w*.66)} ${f1(bot-h*.1)} ${f1(-w*.86)} ${f1(sb-2*cs)}" stroke="${hi}" stroke-width="${f1(2.6*cs)}" fill="none" stroke-linecap="round" opacity=".75"/>`;
+  }
+  return o;
+}
+function baum(k, g, dead){
+  g = Math.max(0, Math.min(1, g));
+  const c = dead ? (k === 'birke' ? WELK_BIRKE : WELK) : FARBE[k];
+  if (g < .08){
+    const s = g/.08;
+    return `<ellipse class="gs" cx="0" cy="1" rx="16" ry="4"/><ellipse cx="0" cy="-2" rx="9" ry="5" fill="#6b4a2f"/><ellipse cx="-2.5" cy="-3.6" rx="4" ry="1.8" fill="#8f6a44"/>`
+      + (s > .35 && !dead ? `<path d="M0 -5 q-1 ${f1(-6*s)} ${f1(3*s)} ${f1(-9*s)}" stroke="#74b947" stroke-width="2.6" fill="none" stroke-linecap="round"/>` : '');
+  }
+  if (g < .25){
+    const s = (g-.08)/.17, h = 10+36*s, L = 6+10*s, d = dead ? 38 : 0;
+    const blatt = dead ? '#a07f52' : '#70bf46', bs = dead ? '#7b5e3a' : '#4d9832', st = dead ? '#7b5e3a' : '#5a9a3a';
+    const b = (rot, sx) => `<g transform="translate(0 ${f1(-h)}) rotate(${rot})"><ellipse cx="${f1(sx*L)}" cy="0" rx="${f1(L)}" ry="${f1(L*.46)}" fill="${bs}"/><ellipse cx="${f1(sx*(L-.6))}" cy="-1.2" rx="${f1(L*.84)}" ry="${f1(L*.3)}" fill="${blatt}"/></g>`;
+    return `<ellipse class="gs" cx="0" cy="1" rx="${f1(14+8*s)}" ry="4"/><ellipse cx="0" cy="-1" rx="10" ry="3.5" fill="#6b4a2f"/>`
+      + `<path d="M0 0 C2.5 ${f1(-h*.4)} -2.5 ${f1(-h*.7)} 0 ${f1(-h)}" stroke="${st}" stroke-width="${f1(2.6+2*s)}" fill="none" stroke-linecap="round"/>`
+      + b(-32+d, -1) + b(32-d, 1);
+  }
+  const e = 1 - Math.pow(1 - (g-.25)/.75, 1.6);
+  const body = k === 'tanne' ? tanne(e, c, dead) : k === 'birke' ? birke(e, c, dead) : laubbaum(k, e, c, dead);
+  let o = `<ellipse class="gs" cx="0" cy="2" rx="${f1(18+48*e)}" ry="${f1(4+5*e)}"/>`;
+  if (!dead) return o + body;
+  return o + `<g transform="rotate(5)">${body}</g>` + [[-38,1,20],[30,2,-30],[52,0,50],[-58,2,-10]].map(([x,y,r]) => `<ellipse transform="translate(${f1(x*(.4+.6*e))} ${y}) rotate(${r})" rx="4.5" ry="2" fill="${c[1]}"/>`).join('');
+}
+
+/* ---------- Hilfen ---------- */
+const zwei = n => String(n).padStart(2,'0');
+function uhr(sec){ sec = Math.max(0, sec); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60; return h ? `${h}:${zwei(m)}:${zwei(s)}` : `${zwei(m)}:${zwei(s)}`; }
+function dauer(min){ min = Math.round(min); const h = Math.floor(min/60), m = min%60; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
+function minText(f){ return f < 1 ? 'weniger als 1 min' : `${Math.floor(f)} min`; }
+const DF = new Intl.DateTimeFormat('de-DE', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+const datum = ts => DF.format(new Date(ts));
+const tagKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+function tagStart(off){ const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-off); return d.getTime(); }
+function imZeitraum(ts){
+  const r = S.last.r;
+  if (r === 'alle') return true;
+  return ts >= tagStart(r === 'heute' ? 0 : r === 'woche' ? 6 : 29);
+}
+function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function zufall(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function mischen(n, seed){ const r = zufall(seed), a = [...Array(n).keys()]; for (let i = n-1; i > 0; i--){ const j = Math.floor(r()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function stufe(g){ return STUFEN.find(s => g < s[0]); }
+function fortschritt(r, now){ return Math.max(0, Math.min(1, (now - r.start) / (r.end - r.start))); }
+
+/* ---------- Bühne (Timer-Ansicht) ---------- */
+let lastG = -1, lastSec = -1, lastStufe = '';
+function zeichneBuehne(k, g, dead, geist){
+  $('baumInnen').innerHTML = (geist ? `<g opacity=".17">${baum(k, 1, false)}</g>` : '') + baum(k, g, dead);
+  $('buehne').classList.toggle('welk', !!dead);
+  $('buehneTitel').textContent = dead ? `${NAME[k]}, verwelkt` : g >= 1 ? `${NAME[k]}, ausgewachsen` : geist ? `${NAME[k]}, noch nicht gepflanzt` : `${NAME[k]}, ${Math.floor(g*100)} Prozent gewachsen`;
+}
+function ring(g){ $('ring').setAttribute('stroke-dashoffset', f1(RING*(1-g))); }
+function ruhe(){
+  lastG = -1; lastSec = -1; lastStufe = '';
+  document.body.classList.remove('laeuft');
+  $('setup').hidden = false; $('lauf').hidden = true;
+  zeichneBuehne(S.last.s, 0, false, true); ring(0);
+  $('phase').textContent = 'Bereit zum Pflanzen';
+  $('zeit').textContent = uhr(S.last.m*60);
+  $('hinweis').textContent = 'Stell die Zeit ein und starte. Dein Baum wächst, solange du dranbleibst.';
+  $('tabUhr').textContent = '';
+}
+function laufAnsicht(){
+  const r = S.run; if (!r) return;
+  document.body.classList.add('laeuft');
+  $('setup').hidden = true; $('lauf').hidden = false;
+  $('wofuer').textContent = r.task;
+  lastG = -1; lastSec = -1; lastStufe = '';
+  tick();
+}
+function tick(){
+  const r = S.run; if (!r) return;
+  const now = Date.now();
+  if (now >= r.end){ fertig(true); return; }
+  const g = fortschritt(r, now), sec = Math.ceil((r.end - now)/1000);
+  if (sec !== lastSec){
+    lastSec = sec;
+    $('zeit').textContent = uhr(sec);
+    $('tabUhr').textContent = ' · ' + uhr(sec);
+    const frei = GNADE - (now - r.start);
+    $('aufgeben').textContent = frei > 0 ? `Abbrechen (noch ${Math.ceil(frei/1000)} s ohne Folgen)` : 'Aufgeben';
+    $('laufKlein').textContent = frei > 0 ? 'In den ersten 10 Sekunden kannst du ohne Folgen abbrechen.' : 'Aufgeben lässt den Baum verwelken.';
+  }
+  if (lastG < 0 || g - lastG > .003){
+    lastG = g; zeichneBuehne(r.s, g, false, false); ring(g);
+    const st = stufe(g);
+    $('phase').textContent = `${st[1]} · ${Math.floor(g*100)} %`;
+    if (st[1] !== lastStufe){ lastStufe = st[1]; $('hinweis').textContent = st[2]; }
+  }
+}
+
+/* ---------- Ablauf ---------- */
+function starten(){
+  if (S.run) return;
+  const now = Date.now(), m = S.last.m;
+  S.last.task = $('aufgabe').value.trim().slice(0,60);
+  S.run = {id: neueId(), s: S.last.s, m, start: now, end: now + m*60000, task: S.last.task};
+  S.runAt = now;
+  save(); tonBereit(); wach(true); laufAnsicht();
+}
+function abbrechenOhneFolgen(){
+  S.run = null; S.runAt = Date.now(); save(); wach(false); ruhe(); zeigeToast('Abgebrochen. Es ist kein Baum verwelkt.');
+}
+function fertig(ok, why, weg){
+  const r = S.run; if (!r) return;
+  const now = Date.now();
+  const f = ok ? r.m : Math.min(r.m, (now - r.start)/60000);
+  const t = {id: r.id, s: r.s, m: r.m, t: ok ? r.end : now, ok, f: f1(f), g: ok ? 1 : f1(fortschritt(r, now)*100)/100, task: r.task};
+  if (why) t.why = why;
+  S.trees.push(t); S.trees.sort((a,b) => a.t - b.t);
+  S.run = null; S.runAt = now;
+  save(); wach(false);
+  document.body.classList.remove('laeuft');
+  $('tabUhr').textContent = '';
+  $('lauf').hidden = true;
+  zeichneBuehne(t.s, ok ? 1 : Math.max(t.g, .3), !ok, false); ring(ok ? 1 : t.g);
+  $('phase').textContent = ok ? 'Ausgewachsen' : 'Verwelkt';
+  $('zeit').textContent = ok ? uhr(0) : uhr(Math.round((r.end - now)/1000));
+  if (ok){ neuId = t.id; if (!weg) klingeln(); }
+  zaehler(); if (!$('wald').hidden) renderWald();
+  ergebnis(t, weg);
+}
+function aufgebenKlick(){
+  const r = S.run; if (!r) return;
+  if (Date.now() - r.start < GNADE){ abbrechenOhneFolgen(); return; }
+  dialog({titel: 'Wirklich aufgeben?', text: `Wenn du jetzt aufhörst, verwelkt ${DEIN[r.s].replace('Dein','dein')} und kommt nicht in deinen Wald.`, bild: '',
+    knoepfe: [['Weitermachen','btn', () => {}], ['Aufgeben','btn warn', () => fertig(false)]]});
+}
+function ergebnis(t, weg){
+  const name = DEIN[t.s];
+  if (t.ok){
+    bildBox = '-120 -272 240 290';
+    dialog({titel: 'Geschafft!', bild: baum(t.s, 1, false),
+      text: weg ? `Während du weg warst, ist ${name.replace('Dein','dein')} fertig gewachsen. ${t.m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`
+                : `${name} ist ausgewachsen und steht jetzt in deinem Wald. ${t.m} Minuten Fokus!`,
+      knoepfe: [['Zum Wald','btn', () => { location.hash = '#wald'; ruhe(); }], ['Noch eine Runde','btn zweit', ruhe]], zu: ruhe});
+  } else {
+    const gw = Math.max(t.g, .3), ew = gw < .25 ? 0 : 1 - Math.pow(1 - (gw-.25)/.75, 1.6), hb = Math.max(110, 100 + 175*ew);
+    bildBox = `${f1(-hb*.415)} ${f1(-hb+14)} ${f1(hb*.83)} ${f1(hb)}`;
+    dialog({titel: 'Dein Baum ist verwelkt', bild: baum(t.s, gw, true),
+      text: t.why === 'weg' ? `Du warst zu lange außerhalb der App (strenger Modus). Nach ${minText(t.f)} ist ${name.replace('Dein','dein')} verwelkt und kommt nicht in den Wald.`
+                            : `Du hast nach ${minText(t.f)} von ${t.m} min aufgegeben. ${name} kommt nicht in deinen Wald. Beim nächsten Mal klappt es!`,
+      knoepfe: [['Nochmal versuchen','btn', ruhe], ['Zum Wald','btn zweit', () => { location.hash = '#wald'; ruhe(); }]], zu: ruhe});
+  }
+}
+
+/* ---------- Dialog und Toast ---------- */
+let dialogZu = null, vorFokus = null;
+let bildBox = '-120 -272 240 290';
+function dialog({titel, text, bild, knoepfe, zu}){
+  vorFokus = document.activeElement;
+  $('mTitel').textContent = titel; $('mText').textContent = text;
+  $('mBild').innerHTML = bild || '';
+  if (bild) $('mBild').setAttribute('viewBox', bildBox);
+  $('mKnoepfe').innerHTML = knoepfe.map(([l,c],i) => `<button type="button" class="${c}" data-i="${i}">${esc(l)}</button>`).join('');
+  dialogZu = zu || knoepfe[0][2];
+  $('mKnoepfe').onclick = e => { const b = e.target.closest('button'); if (!b) return; const fn = knoepfe[+b.dataset.i][2]; schliessen(); fn(); };
+  $('modal').hidden = false;
+  $('mKnoepfe').querySelector('button').focus();
+}
+function schliessen(){ $('modal').hidden = true; dialogZu = null; if (vorFokus && vorFokus.focus && document.contains(vorFokus)) vorFokus.focus(); }
+let toastT = 0, toastFn = null;
+function zeigeToast(text, btn, fn){
+  $('toastText').textContent = text; $('toastBtn').textContent = btn || ''; toastFn = fn || null;
+  $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; toastFn = null; }, 6000);
+}
+
+/* ---------- Bildschirm wach halten, Ton ---------- */
+let sperre = null;
+async function wach(an){
+  try {
+    if (an && S.set.wake && S.run && !sperre && 'wakeLock' in navigator && document.visibilityState === 'visible'){
+      sperre = await navigator.wakeLock.request('screen');
+      sperre.addEventListener('release', () => { sperre = null; });
+    } else if (!an && sperre){ const s = sperre; sperre = null; await s.release(); }
+  } catch(e){ sperre = null; }
+}
+let ac = null;
+function tonBereit(){ try { if (!ac){ const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac && ac.resume) ac.resume().catch(() => {}); } catch(e){} }
+function klingeln(){
+  if (S.set.sound && ac){
+    try {
+      if (ac.resume) ac.resume().catch(() => {});
+      const t0 = ac.currentTime + .05;
+      [523.25, 659.25, 783.99, 1046.5].forEach((fq, i) => {
+        const o = ac.createOscillator(), v = ac.createGain(), t = t0 + i*.17;
+        o.type = 'sine'; o.frequency.value = fq;
+        v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(.22, t+.02); v.gain.exponentialRampToValueAtTime(.0001, t+1.1);
+        o.connect(v); v.connect(ac.destination); o.start(t); o.stop(t+1.2);
+      });
+    } catch(e){}
+  }
+  try { if (navigator.vibrate) navigator.vibrate([120,80,120]); } catch(e){}
+}
+
+/* ---------- Wald ---------- */
+function zaehler(){ $('anzahl').textContent = S.trees.filter(t => t.ok).length; }
+function serie(){
+  const tage = new Set(S.trees.filter(t => t.ok).map(t => tagKey(new Date(t.t))));
+  const d = new Date(); let n = 0;
+  if (!tage.has(tagKey(d))) d.setDate(d.getDate()-1);
+  while (tage.has(tagKey(d))){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+function renderWald(){ renderForest(true); renderZahlen(); renderTage(); renderListe(); speicherText(); for (const b of $('zeitraum').children) b.setAttribute('aria-pressed', b.dataset.r === S.last.r); }
+function renderZahlen(){
+  const arr = S.trees.filter(t => imZeitraum(t.t)), ok = arr.filter(t => t.ok), welk = arr.length - ok.length;
+  const min = ok.reduce((a,t) => a + t.m, 0), se = serie();
+  const wann = {heute:'Heute', woche:'In den letzten 7 Tagen', monat:'In den letzten 30 Tagen', alle:'Bisher'}[S.last.r];
+  $('waldSatz').textContent = ok.length
+    ? `${wann} ${ok.length === 1 ? 'ist 1 Baum' : `sind ${ok.length} Bäume`} gewachsen, das sind ${dauer(min)} konzentrierte Zeit.${welk ? ` ${welk} ${welk === 1 ? 'ist' : 'sind'} verwelkt.` : ''}`
+    : (S.trees.some(t => t.ok) ? `${wann} ist noch kein Baum gewachsen. Starte eine Fokuszeit!` : 'Noch steht hier kein einziger Baum. Starte deine erste Fokuszeit, dann wächst dein Wald Baum für Baum.');
+  const Z = [[ok.length, ok.length === 1 ? 'Baum gewachsen' : 'Bäume gewachsen', 'gut'], [welk, 'verwelkt', welk ? 'schlecht' : ''], [dauer(min), 'Fokuszeit', ''], [se, se === 1 ? 'Tag in Folge' : 'Tage in Folge', '']];
+  $('zahlen').innerHTML = Z.map(([v,l,c]) => `<div class="zahl ${c}"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+}
+function renderTage(){
+  const WT = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+  const tage = [];
+  for (let i = 6; i >= 0; i--){
+    const a = tagStart(i), b = tagStart(i-1);
+    const min = S.trees.filter(t => t.ok && t.t >= a && t.t < b).reduce((s,t) => s + t.m, 0);
+    tage.push({min, wt: WT[new Date(a).getDay()], heute: i === 0});
+  }
+  const max = Math.max(30, ...tage.map(t => t.min));
+  $('tage').innerHTML = tage.map(t => `<div class="tag${t.heute ? ' heute' : ''}" title="${t.min} min"><div class="saeule"><i style="height:${f1(t.min/max*100)}%"></i></div><b>${t.min || ''}</b><span>${t.heute ? 'Heute' : t.wt}</span></div>`).join('');
+}
+const X_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+function renderListe(){
+  const arr = S.trees.filter(t => imZeitraum(t.t)).sort((a,b) => b.t - a.t);
+  const zeig = arr.slice(0, listN);
+  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="-95 -272 190 290" aria-hidden="true"><use href="#${t.ok ? 's' : 'w'}-${t.s}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? `${NAME[t.s]} · ${t.m} min Fokus` : `verwelkt nach ${minText(t.f)} von ${t.m} min`} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="Eintrag löschen">${X_ICON}</button></li>`).join('')
+    : `<li class="nix">Noch keine Einträge in diesem Zeitraum.</li>`;
+  $('mehr').hidden = arr.length <= listN;
+}
+function renderForest(force){
+  const box = $('waldbox'), w = box.clientWidth || 700;
+  const cols = Math.max(4, Math.min(10, Math.round(w/82)));
+  if (!force && cols === waldCols) return;
+  waldCols = cols; versteckeInfo();
+  const list = S.trees.filter(t => t.ok && imZeitraum(t.t)).sort((a,b) => a.t - b.t);
+  waldListe = list;
+  const CW = 100, W = cols*CW, TOP = 160, RH = 58, BL = 3, per = cols*BL;
+  const rows = Math.max(1, Math.ceil(list.length/per))*BL, H = TOP + rows*RH + 56;
+  const pos = list.map((t,i) => {
+    const b = Math.floor(i/per), slot = mischen(per, b*977 + cols*31 + 7)[i%per];
+    const r = b*BL + Math.floor(slot/cols), c = slot%cols, h = hash(t.id);
+    const x = Math.max(34, Math.min(W-34, (c + .5 + (r%2 ? .22 : -.22))*CW + (h%37) - 18));
+    const y = TOP + (r + .8)*RH + ((h >>> 6)%15) - 7;
+    return {t, i, x, y, s: .34*(.92 + ((h >>> 11)%17)/100)};
+  }).sort((a,b) => a.y - b.y);
+  const rnd = zufall(4242 + cols);
+  let deko = '';
+  const nDeko = Math.round(W*(H-TOP)/7000);
+  for (let i = 0; i < nDeko; i++){
+    const x = f1(rnd()*W), y = f1(TOP + 14 + rnd()*(H-TOP-18)), k = rnd();
+    deko += k < .55 ? `<path class="gras" d="M${x} ${y} l3 -9 l3 9Z M${f1(+x+5)} ${y} l2.5 -6 l2.5 6Z"/>` : `<circle class="b${1 + Math.floor(rnd()*3)}" cx="${x}" cy="${y}" r="${f1(2+rnd()*1.4)}"/>`;
+  }
+  let sterne = '';
+  for (let i = 0; i < 18; i++) sterne += `<circle class="stern" cx="${f1(rnd()*W)}" cy="${f1(8+rnd()*(TOP-70))}" r="${f1(.8+rnd()*1.1)}"/>`;
+  const berg = (y0, a) => `M0 ${y0} C${f1(W*.14)} ${y0-a} ${f1(W*.3)} ${y0-a*.2} ${f1(W*.46)} ${y0-a*.55} S${f1(W*.8)} ${y0-a*1.1} ${W} ${y0-a*.35} V${H} H0Z`;
+  const baeume = pos.map(p => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="0" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#s-${p.t.s}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
+  const svg = $('forest');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('aria-label', list.length ? `Dein Wald mit ${list.length} ${list.length === 1 ? 'Baum' : 'Bäumen'}` : 'Dein Wald, noch leer');
+  svg.innerHTML = `<defs><linearGradient id="fh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="h1"/><stop offset="1" class="h2"/></linearGradient><linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="w1"/><stop offset="1" class="w2"/></linearGradient></defs>`
+    + `<rect width="${W}" height="${TOP+40}" fill="url(#fh)"/>${sterne}<circle class="sonne" cx="${W-90}" cy="58" r="30"/><circle class="mondloch" cx="${W-78}" cy="49" r="25"/>`
+    + `<g class="wolke"><ellipse cx="${f1(W*.18)}" cy="56" rx="46" ry="13"/><ellipse cx="${f1(W*.18+24)}" cy="47" rx="26" ry="14"/><ellipse cx="${f1(W*.55)}" cy="84" rx="34" ry="9"/></g>`
+    + `<path class="berg1" d="${berg(TOP-20, 46)}"/><path class="berg2" d="${berg(TOP, 26)}"/>`
+    + `<rect y="${TOP+8}" width="${W}" height="${H-TOP-8}" fill="url(#fw)"/><path class="wiese" d="M0 ${TOP+12} C${f1(W*.3)} ${TOP-4} ${f1(W*.7)} ${TOP-4} ${W} ${TOP+12} V${TOP+30} H0Z"/>`
+    + deko + baeume;
+  $('leer').hidden = list.length > 0;
+  $('leer').querySelector('b').textContent = S.trees.some(t => t.ok) ? 'In diesem Zeitraum ist noch nichts gewachsen' : 'Hier ist noch alles leer';
+  if (neuId && list.some(t => t.id === neuId)) setTimeout(() => { neuId = null; }, 1200);
+}
+function zeigeInfo(i, el){
+  const t = waldListe[i]; if (!t) return;
+  const info = $('info');
+  info.innerHTML = `<b>${esc(t.task || NAME[t.s])}</b><span>${esc(NAME[t.s])} · ${t.m} min Fokus</span><span>${esc(datum(t.t))}</span><button type="button" class="linkbtn" id="infoDel">Baum entfernen</button>`;
+  info.hidden = false;
+  const bb = $('waldbox').getBoundingClientRect(), r = el.getBoundingClientRect();
+  const iw = info.offsetWidth, ih = info.offsetHeight;
+  let x = r.left - bb.left + r.width/2 - iw/2, y = r.top - bb.top - ih - 6;
+  if (y < 8) y = r.bottom - bb.top + 6;
+  x = Math.max(8, Math.min(bb.width - iw - 8, x)); y = Math.max(8, Math.min(bb.height - ih - 8, y));
+  info.style.left = x + 'px'; info.style.top = y + 'px';
+  $('infoDel').onclick = () => { versteckeInfo(); loeschen(t.id); };
+  $('infoDel').focus();
+}
+function versteckeInfo(){ $('info').hidden = true; }
+function loeschen(id){
+  const t = S.trees.find(x => x.id === id); if (!t) return;
+  S.trees = S.trees.filter(x => x.id !== id);
+  if (!S.del.includes(id)) S.del.push(id);
+  save(); zaehler(); renderWald();
+  zeigeToast(t.ok ? 'Baum entfernt.' : 'Eintrag entfernt.', 'Rückgängig', () => {
+    const kopie = {...t, id: neueId()};
+    S.trees.push(kopie); S.trees.sort((a,b) => a.t - b.t); save(); zaehler(); renderWald();
+  });
+}
+
+/* ---------- Speichern im Claude-Konto (falls verfügbar) ---------- */
+let ref = null, gesehen = false, busy = false, nochmal = false, pushT = 0, wolke = 'lokal';
+function speicherText(){
+  $('speicher').textContent = {
+    lokal: localOK ? 'Gespeichert in diesem Browser.' : 'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.',
+    laedt: 'Verbinde mit deinem Konto …',
+    ok: 'In deinem Claude-Konto gesichert, auf all deinen Geräten gleich.',
+    fehler: 'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.'
+  }[wolke];
+}
+function setWolke(w){ wolke = w; speicherText(); }
+async function wolkeStart(){
+  try {
+    const c = window.claude; if (!c || typeof c.use !== 'function') return;
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+    if (!db || !user || typeof user.id !== 'function') return;
+    const id = await user.id(); if (!id) return;
+    ref = db.doc('data/users/' + id + '/wald');
+    setWolke('laedt');
+    const uhrT = setTimeout(() => { if (!gesehen) setWolke('fehler'); }, 10000);
+    ref.onSnapshot(snap => {
+      const frisch = !(snap.metadata && snap.metadata.fromCache);
+      const mehrLokal = mischeEin(snap.exists ? snap.data() : null);
+      if (frisch){ clearTimeout(uhrT); gesehen = true; setWolke('ok'); if (mehrLokal) queuePush(); }
+    }, () => { clearTimeout(uhrT); setWolke('fehler'); });
+  } catch(e){ if (ref) setWolke('fehler'); }
+}
+function mischeEin(d){
+  const rt = d && Array.isArray(d.trees) ? d.trees.map(cleanTree).filter(Boolean) : [];
+  const rdel = new Set(d && Array.isArray(d.del) ? d.del.filter(x => typeof x === 'string') : []);
+  const del = new Set([...S.del, ...rdel]);
+  let mehrLokal = S.del.some(x => !rdel.has(x));
+  const map = new Map();
+  for (const t of rt) if (!del.has(t.id)) map.set(t.id, t);
+  for (const t of S.trees) if (!del.has(t.id) && !map.has(t.id)){ map.set(t.id, t); mehrLokal = true; }
+  const vorher = S.trees.map(t => t.id).join();
+  S.trees = [...map.values()].sort((a,b) => a.t - b.t);
+  S.del = [...del].slice(-3000);
+  const rAt = d ? (zahl(d.runAt, 0, 1e13) || 0) : 0;
+  const hatteLauf = S.run ? S.run.id : null;
+  if (rAt > S.runAt){ S.run = cleanRun(d.run); S.runAt = rAt; }
+  else if (S.runAt > rAt) mehrLokal = true;
+  if (S.run && map.has(S.run.id)) S.run = null;
+  saveLocal();
+  const jetzt = S.run ? S.run.id : null;
+  if (jetzt !== hatteLauf){
+    if (S.run){ if (Date.now() >= S.run.end) fertig(true, null, true); else { $('modal').hidden || schliessen(); laufAnsicht(); } }
+    else { wach(false); if ($('modal').hidden) ruhe(); }
+  }
+  if (S.trees.map(t => t.id).join() !== vorher){ zaehler(); if (!$('wald').hidden) renderWald(); }
+  return mehrLokal;
+}
+function queuePush(){ if (!ref) return; clearTimeout(pushT); pushT = setTimeout(push, 500); }
+async function push(){
+  if (!ref || !gesehen) return;
+  if (busy){ nochmal = true; return; }
+  busy = true;
+  try {
+    await ref.set(JSON.parse(JSON.stringify({v: 1, trees: S.trees, del: S.del, run: S.run, runAt: S.runAt})));
+    setWolke('ok');
+  } catch(e){ setWolke('fehler'); }
+  busy = false;
+  if (nochmal){ nochmal = false; push(); }
+}
+
+/* ---------- Hell / Dunkel ---------- */
+const dunkelMQ = matchMedia('(prefers-color-scheme: dark)');
+function istDunkel(){
+  if (S.set.theme !== 'auto') return S.set.theme === 'dunkel';
+  const t = document.documentElement.getAttribute('data-theme');
+  return t === 'dark' ? true : t === 'light' ? false : dunkelMQ.matches;
+}
+function thema(){
+  const root = document.documentElement;
+  if (S.set.theme === 'auto') root.removeAttribute('data-modus'); else root.setAttribute('data-modus', S.set.theme);
+  const d = istDunkel();
+  root.classList.toggle('ist-hell', !d);
+  $('themaBtn').setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
+  $('themaBtn').title = d ? 'Hell' : 'Dunkel';
+  for (const b of $('modi').children) b.setAttribute('aria-pressed', b.dataset.t === S.set.theme);
+}
+function setThema(t){ S.set.theme = t; saveLocal(); thema(); }
+
+/* ---------- Ansichten ---------- */
+function route(){
+  const wald = location.hash === '#wald';
+  $('fokus').hidden = wald; $('wald').hidden = !wald;
+  $('tabFokus').toggleAttribute('aria-current', !wald); $('tabWald').toggleAttribute('aria-current', wald);
+  if (!wald) $('tabFokus').setAttribute('aria-current','page'); else $('tabWald').setAttribute('aria-current','page');
+  if (wald) renderWald(); else versteckeInfo();
+  document.querySelector('main').scrollTop = 0;
+}
+function bedienelemente(){
+  $('chips').innerHTML = VORGABEN.map(m => `<button type="button" class="chip" data-m="${m}">${m} min</button>`).join('');
+  $('arten').innerHTML = ARTEN.map(k => `<button type="button" class="art" role="radio" data-k="${k}"><svg viewBox="-95 -272 190 290" aria-hidden="true"><use href="#s-${k}"/></svg><span>${KURZ[k]}</span></button>`).join('');
+}
+function zeigeAuswahl(){
+  for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.m === S.last.m);
+  for (const b of $('arten').children){ const an = b.dataset.k === S.last.s; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; }
+  $('dauer').value = S.last.m; $('dauerOut').textContent = S.last.m + ' min';
+  $('optWake').checked = S.set.wake; $('optTon').checked = S.set.sound; $('optStreng').checked = S.set.strict;
+  if (!S.run) ruhe();
+}
+function setDauer(m){ S.last.m = m; saveLocal(); zeigeAuswahl(); }
+function setArt(k){ S.last.s = k; saveLocal(); zeigeAuswahl(); }
+
+function binden(){
+  $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) setDauer(+b.dataset.m); });
+  $('dauer').addEventListener('input', e => setDauer(+e.target.value));
+  $('arten').addEventListener('click', e => { const b = e.target.closest('.art'); if (b) setArt(b.dataset.k); });
+  $('arten').addEventListener('keydown', e => {
+    const d = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key]; if (!d) return;
+    e.preventDefault(); const i = (ARTEN.indexOf(S.last.s) + d + ARTEN.length) % ARTEN.length;
+    setArt(ARTEN[i]); $('arten').children[i].focus();
+  });
+  $('aufgabe').addEventListener('input', e => { S.last.task = e.target.value.slice(0,60); saveLocal(); });
+  $('aufgabe').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); starten(); } });
+  $('start').addEventListener('click', starten);
+  $('aufgeben').addEventListener('click', aufgebenKlick);
+  $('neu').addEventListener('click', () => { location.hash = '#fokus'; });
+  $('optWake').addEventListener('change', e => { S.set.wake = e.target.checked; saveLocal(); wach(e.target.checked); });
+  $('optTon').addEventListener('change', e => { S.set.sound = e.target.checked; saveLocal(); if (e.target.checked) tonBereit(); });
+  $('optStreng').addEventListener('change', e => { S.set.strict = e.target.checked; saveLocal(); });
+  $('zeitraum').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.last.r = b.dataset.r; listN = 30; saveLocal(); renderWald(); });
+  $('mehr').addEventListener('click', () => { listN += 30; renderListe(); });
+  $('liste').addEventListener('click', e => { const b = e.target.closest('.x'); if (b) loeschen(b.dataset.id); });
+  const fo = $('forest');
+  fo.addEventListener('click', e => { const g = e.target.closest('.ft'); if (g) zeigeInfo(+g.dataset.i, g); else versteckeInfo(); });
+  fo.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target.closest('.ft'); if (g){ e.preventDefault(); zeigeInfo(+g.dataset.i, g); } });
+  document.addEventListener('click', e => { if (!$('info').hidden && !e.target.closest('#info') && !e.target.closest('.ft')) versteckeInfo(); });
+  $('toastBtn').addEventListener('click', () => { const fn = toastFn; $('toast').hidden = true; toastFn = null; if (fn) fn(); });
+  $('modal').addEventListener('click', e => { if (e.target === $('modal') && dialogZu){ const fn = dialogZu; schliessen(); fn(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (!$('modal').hidden && dialogZu){ const fn = dialogZu; schliessen(); fn(); }
+    else if (!$('info').hidden) versteckeInfo();
+  });
+  addEventListener('hashchange', route);
+  $('themaBtn').addEventListener('click', () => setThema(istDunkel() ? 'hell' : 'dunkel'));
+  $('modi').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setThema(b.dataset.t); });
+  dunkelMQ.addEventListener('change', thema);
+  const themaMO = new MutationObserver(thema);
+  themaMO.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  document.addEventListener('visibilitychange', () => {
+    const r = S.run; if (!r) return;
+    const now = Date.now();
+    if (document.hidden){ r.away = now; saveLocal(); return; }
+    const a = r.away; delete r.away; saveLocal();
+    if (S.set.strict && a && Math.min(now, r.end) - a > GNADE){ fertig(false, 'weg'); return; }
+    tick(); wach(true);
+  });
+  const waldRO = new ResizeObserver(() => { if (!$('wald').hidden) renderForest(false); });
+  waldRO.observe($('waldbox'));
+  setInterval(tick, 250);
+}
+
+/* ---------- Start ---------- */
+load();
+$('sprite').innerHTML = ARTEN.map(k => `<g id="s-${k}">${baum(k, 1, false)}</g><g id="w-${k}">${baum(k, .7, true)}</g>`).join('');
+bedienelemente();
+$('aufgabe').value = S.last.task;
+thema(); zeigeAuswahl(); zaehler(); binden(); route();
+if (S.run){
+  const r = S.run, now = Date.now();
+  if (S.set.strict && r.away && Math.min(now, r.end) - r.away > GNADE) fertig(false, 'weg');
+  else if (now >= r.end) fertig(true, null, true);
+  else { delete r.away; saveLocal(); laufAnsicht(); }
+}
+speicherText();
+const hot = window.claude && window.claude.hot;
+if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => JSON.parse(JSON.stringify(S)));
+const hotDaten = d => {
+  if (localOK || !d || typeof d !== 'object' || !Array.isArray(d.trees) || S.trees.length) return;
+  absorb(d); thema(); zaehler(); zeigeAuswahl(); if (S.run) laufAnsicht(); if (!$('wald').hidden) renderWald();
+};
+if (hot && typeof hot.ready === 'function') hot.ready(hotDaten); else if (hot && hot.data) hotDaten(hot.data);
+wolkeStart();
+}
+</script>
+</body>
+</html>
