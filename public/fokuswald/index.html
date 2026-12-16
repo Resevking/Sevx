@@ -22,12 +22,14 @@
 --schatten:light-dark(#1d3a1a2e,#0000005c)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 :root[data-modus=hell]{color-scheme:light}:root[data-modus=dunkel]{color-scheme:dark}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#fbfaf4;--ink:#1b3326;--muted:#566b5d;--card:#edf3e3;--line:#d6e1cc;--acc:#2b7a4b;--acc-ink:#fff;--sun:#f0ab14;--rot:#a3462b;--sky1:#6cc0ea;--sky2:#d5f0f4;--berg1:#b5dcc1;--berg2:#90ca96;--wiese:#7dbb5e;--huegel:#5f9f48;--gras:#4b8c37;--sonne:#ffd65a;--mondloch:#0000;--stern:#0000;--wolke:#ffffffde;--blume1:#fff;--blume2:#ffd24a;--blume3:#f59ac0;--schatten:#1d3a1a2e}.welk{--sky1:#b8b2a1;--sky2:#e7e0cd;--berg1:#cbc4ae;--berg2:#b2ab91;--wiese:#a69c73;--huegel:#8f845d;--gras:#7d7350;--sonne:#e9dcb4}.pollen circle{fill:#fffbe0}.leer{background:#fbfaf4e8}.toast button{color:#f0ab14}:focus-visible,.ft:focus-visible{outline-color:#1b3326}}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;display:flex;flex-direction:column}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
-:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+:focus-visible{outline:3px solid light-dark(#1b3326,#ffd35a);outline-offset:2px}
+claude-share{--claude-color:var(--ink);--claude-background:var(--card);--claude-radius:999px;--claude-height:44px;--claude-font-family:Nunito,system-ui,sans-serif}
 h1,h2,.zeit,.marke,.btn,.zahl b,.phase{font-family:Fredoka,Nunito,system-ui,sans-serif}
 [hidden]{display:none!important}
 
@@ -35,7 +37,7 @@ h1,h2,.zeit,.marke,.btn,.zahl b,.phase{font-family:Fredoka,Nunito,system-ui,sans
 .marke{display:flex;align-items:center;gap:8px;font-weight:600;font-size:23px;color:var(--ink);text-decoration:none;margin-right:auto;line-height:1}
 .marke svg{width:32px;height:32px;flex:none}
 .tabs{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:999px}
-.tabs a{padding:0 16px;min-height:42px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:800;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.tabs a{padding:0 16px;min-height:44px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:800;display:flex;align-items:center;gap:7px;white-space:nowrap}
 .tabs a[aria-current=page]{background:var(--acc);color:var(--acc-ink)}
 .tabs .n{font-size:13px;font-weight:800;background:var(--bg);color:var(--ink);border-radius:99px;padding:0 7px;line-height:20px;font-variant-numeric:tabular-nums}
 .tabs .uhr{font-variant-numeric:tabular-nums}
@@ -46,11 +48,10 @@ h1,h2,.zeit,.marke,.btn,.zahl b,.phase{font-family:Fredoka,Nunito,system-ui,sans
 @media(max-width:600px){
  .tabs{position:fixed;z-index:8;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));box-shadow:0 10px 30px #0003;border:1px solid var(--line)}
  .tabs a{flex:1;justify-content:center;min-height:48px}
- main{padding-bottom:84px}
- .toast{bottom:calc(max(10px,env(safe-area-inset-bottom,0px)) + 72px)}
+ main{padding-bottom:84px;scroll-padding-bottom:96px}
 }
 .modi{display:flex;flex-wrap:wrap;gap:2px;background:var(--card);border-radius:999px;padding:4px;margin:4px 0 8px;width:max-content;max-width:100%}
-.modi button{border:0;background:transparent;min-height:40px;padding:0 14px;border-radius:999px;font-weight:800}
+.modi button{border:0;background:transparent;min-height:44px;padding:0 14px;border-radius:999px;font-weight:800}
 .modi button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 main{flex:1;overflow-y:auto;overflow-x:hidden}
 .view{max-width:1120px;margin:0 auto;padding:clamp(14px,3vw,36px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
@@ -72,7 +73,7 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .regler{display:flex;align-items:center;gap:12px;margin-top:6px}
 #dauer{flex:1;height:44px;accent-color:var(--acc)}
-#dauerout{min-width:72px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+#dauerOut{min-width:72px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .arten{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .art{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;border-radius:18px;border:2px solid transparent;background:var(--card);min-height:44px}
 .art svg{width:100%;height:clamp(52px,9vw,70px);display:block}
@@ -81,7 +82,7 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 28px;border-radius:999px;border:2px solid transparent;background:var(--acc);color:var(--acc-ink);font-size:20px;font-weight:600;transition:transform .15s}
 .btn:hover{transform:translateY(-1px)}
 .btn.zweit{background:transparent;color:var(--ink);border-color:var(--line)}
-.btn.warn{background:var(--rot);color:#fff}
+.btn.warn{background:var(--rot);color:var(--acc-ink)}
 .btn.voll{width:100%}
 .opts{border-top:1px solid var(--line);padding-top:4px}
 .opts summary{min-height:44px;display:flex;align-items:center;font-weight:800;cursor:pointer;color:var(--muted)}
@@ -101,7 +102,7 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 .gs{fill:var(--schatten)}
 .spur{fill:none;stroke:var(--card);stroke-width:10}
 .ring{fill:none;stroke:var(--sun);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
-.welk{--sky1:light-dark(#b8b2a1,#1a1815);--sky2:light-dark(#e7e0cd,#3b3429);--berg1:light-dark(#cbc4ae,#2c2a24);--berg2:light-dark(#b2ab91,#26241d);--wiese:light-dark(#a69c73,#30291c);--huegel:light-dark(#8f845d,#29241a);--gras:light-dark(#7d7350,#211d14);--sonne:light-dark(#e9dcb4,#b9b29a)}
+.welk{--mondloch:light-dark(#0000,#221f1a);--sky1:light-dark(#b8b2a1,#1a1815);--sky2:light-dark(#e7e0cd,#3b3429);--berg1:light-dark(#cbc4ae,#2c2a24);--berg2:light-dark(#b2ab91,#26241d);--wiese:light-dark(#a69c73,#30291c);--huegel:light-dark(#8f845d,#29241a);--gras:light-dark(#7d7350,#211d14);--sonne:light-dark(#e9dcb4,#b9b29a)}
 .welk .ring{stroke:var(--rot)}
 .pollen{opacity:0}
 .laeuft .pollen{opacity:1}
@@ -118,21 +119,22 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 .kopf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:18px}
 h1{font-size:clamp(34px,6vw,50px);line-height:1.05;margin:0;font-weight:600}
 .satz{margin:8px 0 0;color:var(--muted);font-size:17px;max-width:60ch}
-.seg{display:flex;flex-wrap:wrap;background:var(--card);border-radius:999px;padding:4px;gap:2px}
-.seg button{border:0;background:transparent;min-height:42px;padding:0 15px;border-radius:999px;font-weight:800}
+.seg{display:flex;flex-wrap:nowrap;background:var(--card);border-radius:999px;padding:4px;gap:2px}
+.seg button{flex:1 1 auto;border:0;background:transparent;min-height:44px;padding:0 12px;border-radius:999px;font-weight:800;white-space:nowrap}
+@media(max-width:420px){.seg{width:100%}.seg button{padding:0 8px}}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .waldbox{position:relative;border-radius:26px;overflow:hidden;background:var(--sky2)}
 #forest{display:block;width:100%;height:auto}
 .ft{cursor:pointer}
 .ft:focus{outline:none}
-.ft:focus-visible{outline:3px solid var(--sun)}
+.ft:focus-visible{outline:3px solid light-dark(#1b3326,#ffd35a)}
 .leer{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);width:min(88%,380px);text-align:center;background:light-dark(#fbfaf4e8,#0f1d16e0);padding:14px 18px;border-radius:20px}
 .leer b{display:block;font-family:Fredoka,Nunito,sans-serif;font-weight:600;font-size:21px;line-height:1.2}
 .leer span{color:var(--muted);font-size:15px}
 .info{position:absolute;z-index:3;width:min(250px,80%);background:var(--bg);color:var(--ink);border-radius:18px;padding:12px 14px;box-shadow:0 12px 34px #0004;display:flex;flex-direction:column;gap:1px;font-size:15px}
 .info b{font-size:16px;overflow-wrap:anywhere}
 .info span{color:var(--muted)}
-.linkbtn{align-self:flex-start;border:0;background:transparent;padding:8px 0 0;min-height:36px;color:var(--rot);font-weight:800;text-decoration:underline}
+.linkbtn{align-self:flex-start;border:0;background:transparent;padding:4px 0 0;min-height:44px;color:var(--rot);font-weight:800;text-decoration:underline}
 .unten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px 48px;margin-top:26px}
 @media(max-width:720px){.unten{grid-template-columns:minmax(0,1fr)}}
 .zahlen{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
@@ -171,7 +173,8 @@ h2{font-size:23px;line-height:1.1;margin:0 0 12px;font-weight:600}
 .karte p{margin:0 0 18px;color:var(--muted);font-size:17px}
 .knoepfe{display:flex;flex-direction:column;gap:10px}
 .toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--bg);border-radius:999px;padding:6px 8px 6px 20px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px #0004;width:max-content;max-width:calc(100% - 32px);font-weight:700}
-.toast button{border:0;background:transparent;color:var(--sun);font-weight:800;min-height:40px;padding:0 12px;border-radius:999px}
+.toast button{border:0;background:transparent;color:light-dark(#f0ab14,#7a4f00);font-weight:800;min-height:44px;padding:0 12px;border-radius:999px;text-decoration:underline}
+@media(max-width:600px){.toast{bottom:calc(max(10px,env(safe-area-inset-bottom,0px)) + 72px)}}
 .toast button:empty{display:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -290,7 +293,7 @@ h2{font-size:23px;line-height:1.1;margin:0 0 12px;font-weight:600}
       <p class="klein" style="margin-top:8px">Minuten Fokus pro Tag, nur gewachsene Bäume.</p>
     </div>
     <div>
-      <h2>Verlauf</h2>
+      <h2 id="verlaufTitel" tabindex="-1">Verlauf</h2>
       <ol id="liste"></ol>
       <button type="button" id="mehr" class="btn zweit" hidden>Mehr anzeigen</button>
     </div>
@@ -341,40 +344,53 @@ const STUFEN = [
 ];
 const RING = 1080.7;
 
-const S = {trees:[], del:[], run:null, runAt:0, set:{wake:true, sound:true, strict:false, theme:'auto'}, last:{m:25, s:'eiche', task:'', r:'woche'}};
-let localOK = false, neuId = null, listN = 30, waldListe = [], waldCols = 0;
+const S = {trees:[], del:[], run:null, runAt:0, uid:null, set:{wake:true, sound:true, strict:false, theme:'auto'}, last:{m:25, s:'eiche', task:'', r:'woche'}};
+let localOK = false, neuId = null, listN = 30, waldListe = [], waldCols = 0, letzteSchrift = null;
 
 const f1 = n => Math.round(n*10)/10;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
 const zahl = (v, lo, hi) => { v = +v; return Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const DEL_RE = /^\d{4}-\d{2}:[A-Za-z0-9_-]{1,40}$/;   // Grabstein: "JJJJ-MM:id" (Monat des gelöschten Baums, UTC)
+const delId = x => x.slice(8);
+const monat = ts => new Date(ts).toISOString().slice(0,7);  // Speicher-Fach, kein Anzeigedatum
+const nachZeit = (a,b) => a.t - b.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const kanon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o,k2) => (o[k2] = x[k2], o), {}) : x);
+const DEV = (() => { try { let d = localStorage.getItem(KEY+'-dev'); if (!d || !ID_RE.test(d)){ d = neueId(); localStorage.setItem(KEY+'-dev', d); } return d; } catch(e){ return neueId(); } })();
 
 /* ---------- Daten prüfen und laden ---------- */
 function cleanTree(t){
-  if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !t.id || !ARTEN.includes(t.s)) return null;
+  if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !ID_RE.test(t.id) || !ARTEN.includes(t.s)) return null;
   const m = zahl(t.m, 1, 600), ts = zahl(t.t, 1e12, 1e13);
   if (m === null || ts === null) return null;
   const ok = t.ok === true;
   let f = zahl(t.f, 0, 600); if (f === null) f = ok ? m : 0; f = Math.min(f, m);
   let g = zahl(t.g, 0, 1); if (g === null) g = ok ? 1 : 0;
-  const o = {id: t.id.slice(0,40), s: t.s, m, t: ts, ok, f, g, task: typeof t.task === 'string' ? t.task.slice(0,60) : ''};
+  const o = {id: t.id, s: t.s, m, t: ts, ok, f, g, task: typeof t.task === 'string' ? t.task.slice(0,60) : ''};
   if (t.why === 'weg') o.why = 'weg';
   return o;
 }
 function cleanRun(r){
-  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !ARTEN.includes(r.s)) return null;
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !ID_RE.test(r.id) || !ARTEN.includes(r.s)) return null;
   const m = zahl(r.m, 1, 600), st = zahl(r.start, 1e12, 1e13), en = zahl(r.end, 1e12, 1e13);
   if (m === null || st === null || en === null || en <= st) return null;
-  const o = {id: r.id.slice(0,40), s: r.s, m, start: st, end: en, task: typeof r.task === 'string' ? r.task.slice(0,60) : ''};
+  const o = {id: r.id, s: r.s, m, start: st, end: en, task: typeof r.task === 'string' ? r.task.slice(0,60) : ''};
+  if (typeof r.dev === 'string' && ID_RE.test(r.dev)) o.dev = r.dev;
   const a = zahl(r.away, 1e12, 1e13); if (a !== null) o.away = a;
   return o;
 }
+const ohneAway = r => { if (!r) return null; const o = {...r}; delete o.away; return o; };
 function absorb(d){
   if (!d || typeof d !== 'object') return;
-  if (Array.isArray(d.trees)) S.trees = d.trees.map(cleanTree).filter(Boolean).sort((a,b) => a.t - b.t);
-  if (Array.isArray(d.del)) S.del = d.del.filter(x => typeof x === 'string').slice(-3000);
+  if (Array.isArray(d.trees)) S.trees = d.trees.map(cleanTree).filter(Boolean).sort(nachZeit);
+  if (Array.isArray(d.del)) S.del = d.del.filter(x => typeof x === 'string' && DEL_RE.test(x));
   S.run = cleanRun(d.run); S.runAt = zahl(d.runAt, 0, 1e13) || 0;
-  if (d.set){ for (const k of ['wake','sound','strict']) if (typeof d.set[k] === 'boolean') S.set[k] = d.set[k]; if (['auto','hell','dunkel'].includes(d.set.theme)) S.set.theme = d.set.theme; }
+  if (typeof d.uid === 'string') S.uid = d.uid.slice(0,200);
+  if (d.set){
+    for (const k of ['wake','sound','strict']) if (typeof d.set[k] === 'boolean') S.set[k] = d.set[k];
+    if (['auto','hell','dunkel'].includes(d.set.theme)) S.set.theme = d.set.theme;
+  }
   if (d.last){
     if (ARTEN.includes(d.last.s)) S.last.s = d.last.s;
     const m = zahl(d.last.m, 5, 180); if (m !== null) S.last.m = Math.round(m/5)*5;
@@ -384,11 +400,15 @@ function absorb(d){
 }
 function load(){
   try { localStorage.setItem(KEY+'-t','1'); localStorage.removeItem(KEY+'-t'); localOK = true; } catch(e){ localOK = false; }
-  try { const raw = localStorage.getItem(KEY); if (raw) absorb(JSON.parse(raw)); } catch(e){}
+  try { const raw = localStorage.getItem(KEY); if (raw){ absorb(JSON.parse(raw)); letzteSchrift = raw; } } catch(e){}
 }
-function saveLocal(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function schreibeLokal(){ try { const s = JSON.stringify(S); localStorage.setItem(KEY, s); letzteSchrift = s; } catch(e){} }
+// Vor dem Schreiben übernehmen, was ein anderer Tab inzwischen gespeichert hat – sonst würde er überschrieben.
+function saveLocal(){
+  if (localOK){ try { const raw = localStorage.getItem(KEY); if (raw && raw !== letzteSchrift) mischeEin(JSON.parse(raw), 'tab'); } catch(e){} }
+  schreibeLokal();
+}
 function save(){ saveLocal(); queuePush(); }
-
 /* ---------- Bäume zeichnen ---------- */
 function stamm(H, W, tr, ts){
   return `<path d="M${f1(-W)} 0 C${f1(-W*.55)} ${f1(-H*.35)} ${f1(-W*.45)} ${f1(-H*.7)} ${f1(-W*.3)} ${f1(-H-4)} L${f1(W*.3)} ${f1(-H-4)} C${f1(W*.45)} ${f1(-H*.7)} ${f1(W*.55)} ${f1(-H*.35)} ${f1(W)} 0 Q0 3 ${f1(-W)} 0Z" fill="${tr}"/>`
@@ -487,6 +507,7 @@ function fortschritt(r, now){ return Math.max(0, Math.min(1, (now - r.start) / (
 
 /* ---------- Bühne (Timer-Ansicht) ---------- */
 let lastG = -1, lastSec = -1, lastStufe = '';
+const oben = () => { document.querySelector('main').scrollTop = 0; };
 function zeichneBuehne(k, g, dead, geist){
   $('baumInnen').innerHTML = (geist ? `<g opacity=".17">${baum(k, 1, false)}</g>` : '') + baum(k, g, dead);
   $('buehne').classList.toggle('welk', !!dead);
@@ -494,6 +515,7 @@ function zeichneBuehne(k, g, dead, geist){
 }
 function ring(g){ $('ring').setAttribute('stroke-dashoffset', f1(RING*(1-g))); }
 function ruhe(){
+  if (S.run){ laufAnsicht(); return; }
   lastG = -1; lastSec = -1; lastStufe = '';
   document.body.classList.remove('laeuft');
   $('setup').hidden = false; $('lauf').hidden = true;
@@ -503,17 +525,21 @@ function ruhe(){
   $('hinweis').textContent = 'Stell die Zeit ein und starte. Dein Baum wächst, solange du dranbleibst.';
   $('tabUhr').textContent = '';
 }
-function laufAnsicht(){
+function laufAnsicht(nachOben){
   const r = S.run; if (!r) return;
   document.body.classList.add('laeuft');
   $('setup').hidden = true; $('lauf').hidden = false;
   $('wofuer').textContent = r.task;
+  if (nachOben) oben();
   lastG = -1; lastSec = -1; lastStufe = '';
-  tick();
+  tick(); wach(true);
 }
+// Strenger Modus: nur für Runden dieses Geräts, wenn man länger als GNADE weg war (vor dem Ende).
+const zuLangeWeg = (r, now) => S.set.strict && r.dev === DEV && !!r.away && Math.min(now, r.end) - r.away > GNADE;
 function tick(){
   const r = S.run; if (!r) return;
   const now = Date.now();
+  if (zuLangeWeg(r, now)){ fertig(false, 'weg', false, r.away + GNADE); return; }
   if (now >= r.end){ fertig(true); return; }
   const g = fortschritt(r, now), sec = Math.ceil((r.end - now)/1000);
   if (sec !== lastSec){
@@ -522,7 +548,9 @@ function tick(){
     $('tabUhr').textContent = ' · ' + uhr(sec);
     const frei = GNADE - (now - r.start);
     $('aufgeben').textContent = frei > 0 ? `Abbrechen (noch ${Math.ceil(frei/1000)} s ohne Folgen)` : 'Aufgeben';
-    $('laufKlein').textContent = frei > 0 ? 'In den ersten 10 Sekunden kannst du ohne Folgen abbrechen.' : 'Aufgeben lässt den Baum verwelken.';
+    $('laufKlein').textContent = frei > 0 ? 'In den ersten 10 Sekunden kannst du ohne Folgen abbrechen.'
+      : S.set.wake && wachFehlt ? (S.set.strict ? 'Achtung: Der Bildschirm kann hier nicht wach gehalten werden. Geht er aus, welkt der Baum im strengen Modus.' : 'Der Bildschirm kann hier nicht wach gehalten werden. Der Timer läuft trotzdem weiter.')
+      : 'Aufgeben lässt den Baum verwelken.';
   }
   if (lastG < 0 || g - lastG > .003){
     lastG = g; zeichneBuehne(r.s, g, false, false); ring(g);
@@ -531,27 +559,43 @@ function tick(){
     if (st[1] !== lastStufe){ lastStufe = st[1]; $('hinweis').textContent = st[2]; }
   }
 }
+// Laufende Runde nach Neuladen, aus einem anderen Tab/Gerät oder aus hot-Daten fortsetzen.
+function fortsetzen(){
+  const r = S.run; if (!r) return;
+  const now = Date.now();
+  if (zuLangeWeg(r, now)) fertig(false, 'weg', false, r.away + GNADE);
+  else if (now >= r.end) fertig(true, null, true);
+  else {
+    if (document.hidden){ if (!r.away) r.away = now; } else delete r.away;
+    saveLocal(); laufAnsicht();
+    if (S.set.sound && !ac) $('laufKlein').textContent = 'Tippe einmal irgendwo hin, damit am Ende der Ton spielen kann.';
+  }
+}
 
 /* ---------- Ablauf ---------- */
 function starten(){
   if (S.run) return;
   const now = Date.now(), m = S.last.m;
   S.last.task = $('aufgabe').value.trim().slice(0,60);
-  S.run = {id: neueId(), s: S.last.s, m, start: now, end: now + m*60000, task: S.last.task};
-  S.runAt = now;
-  save(); tonBereit(); wach(true); laufAnsicht();
+  S.run = {id: neueId(), s: S.last.s, m, start: now, end: now + m*60000, task: S.last.task, dev: DEV};
+  S.runAt = Math.max(now, S.runAt + 1);
+  save(); tonBereit(); laufAnsicht(true);
+  $('aufgeben').focus({preventScroll: true});
 }
 function abbrechenOhneFolgen(){
-  S.run = null; S.runAt = Date.now(); save(); wach(false); ruhe(); zeigeToast('Abgebrochen. Es ist kein Baum verwelkt.');
+  S.run = null; S.runAt = Math.max(Date.now(), S.runAt + 1); save(); wach(false); ruhe();
+  $('start').focus({preventScroll: true});
+  zeigeToast('Abgebrochen. Es ist kein Baum verwelkt.');
 }
-function fertig(ok, why, weg){
+// bei: Zeitpunkt, an dem der Baum verwelkt ist (strenger Modus), sonst jetzt.
+function fertig(ok, why, weg, bei){
   const r = S.run; if (!r) return;
-  const now = Date.now();
+  const jetzt = Date.now(), now = bei ? Math.min(jetzt, bei) : jetzt;
   const f = ok ? r.m : Math.min(r.m, (now - r.start)/60000);
-  const t = {id: r.id, s: r.s, m: r.m, t: ok ? r.end : now, ok, f: f1(f), g: ok ? 1 : f1(fortschritt(r, now)*100)/100, task: r.task};
+  const t = {id: r.id, s: r.s, m: r.m, t: ok ? r.end : now, ok, f: f1(f), g: ok ? 1 : Math.round(fortschritt(r, now)*100)/100, task: r.task};
   if (why) t.why = why;
-  S.trees.push(t); S.trees.sort((a,b) => a.t - b.t);
-  S.run = null; S.runAt = now;
+  S.trees.push(t); S.trees.sort(nachZeit);
+  S.run = null; S.runAt = Math.max(ok ? Math.min(jetzt, r.end) : now, S.runAt + 1);
   save(); wach(false);
   document.body.classList.remove('laeuft');
   $('tabUhr').textContent = '';
@@ -564,59 +608,80 @@ function fertig(ok, why, weg){
   ergebnis(t, weg);
 }
 function aufgebenKlick(){
-  const r = S.run; if (!r) return;
+  const r = S.run; if (!r){ ruhe(); return; }
   if (Date.now() - r.start < GNADE){ abbrechenOhneFolgen(); return; }
-  dialog({titel: 'Wirklich aufgeben?', text: `Wenn du jetzt aufhörst, verwelkt ${DEIN[r.s].replace('Dein','dein')} und kommt nicht in deinen Wald.`, bild: '',
-    knoepfe: [['Weitermachen','btn', () => {}], ['Aufgeben','btn warn', () => fertig(false)]]});
+  dialog({art: 'frage', titel: 'Wirklich aufgeben?', text: `Wenn du jetzt aufhörst, verwelkt ${DEIN[r.s].replace('Dein','dein')} und kommt nicht in deinen Wald.`,
+    knoepfe: [['Weitermachen','btn', () => { if (!S.run) ruhe(); }], ['Aufgeben','btn warn', () => S.run ? fertig(false) : ruhe()]]});
 }
+const nochmal = () => { if (location.hash === '#wald') location.hash = '#fokus'; ruhe(); oben(); };
+const zumWald = () => { location.hash = '#wald'; ruhe(); };
 function ergebnis(t, weg){
-  const name = DEIN[t.s];
+  const name = DEIN[t.s], klein = name.replace('Dein','dein');
   if (t.ok){
-    bildBox = '-120 -272 240 290';
-    dialog({titel: 'Geschafft!', bild: baum(t.s, 1, false),
-      text: weg ? `Während du weg warst, ist ${name.replace('Dein','dein')} fertig gewachsen. ${t.m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`
+    dialog({art: 'ergebnis', titel: 'Geschafft!', bild: baum(t.s, 1, false), box: '-120 -272 240 290',
+      text: weg ? `Während du weg warst, ist ${klein} fertig gewachsen. ${t.m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`
                 : `${name} ist ausgewachsen und steht jetzt in deinem Wald. ${t.m} Minuten Fokus!`,
-      knoepfe: [['Zum Wald','btn', () => { location.hash = '#wald'; ruhe(); }], ['Noch eine Runde','btn zweit', ruhe]], zu: ruhe});
+      knoepfe: [['Zum Wald','btn', zumWald], ['Noch eine Runde','btn zweit', nochmal]], zu: ruhe});
   } else {
     const gw = Math.max(t.g, .3), ew = gw < .25 ? 0 : 1 - Math.pow(1 - (gw-.25)/.75, 1.6), hb = Math.max(110, 100 + 175*ew);
-    bildBox = `${f1(-hb*.415)} ${f1(-hb+14)} ${f1(hb*.83)} ${f1(hb)}`;
-    dialog({titel: 'Dein Baum ist verwelkt', bild: baum(t.s, gw, true),
-      text: t.why === 'weg' ? `Du warst zu lange außerhalb der App (strenger Modus). Nach ${minText(t.f)} ist ${name.replace('Dein','dein')} verwelkt und kommt nicht in den Wald.`
+    dialog({art: 'ergebnis', titel: 'Dein Baum ist verwelkt', bild: baum(t.s, gw, true), box: `${f1(-hb*.415)} ${f1(-hb+14)} ${f1(hb*.83)} ${f1(hb)}`,
+      text: t.why === 'weg' ? `Du warst zu lange außerhalb der App (strenger Modus). Nach ${minText(t.f)} ist ${klein} verwelkt und kommt nicht in den Wald.`
                             : `Du hast nach ${minText(t.f)} von ${t.m} min aufgegeben. ${name} kommt nicht in deinen Wald. Beim nächsten Mal klappt es!`,
-      knoepfe: [['Nochmal versuchen','btn', ruhe], ['Zum Wald','btn zweit', () => { location.hash = '#wald'; ruhe(); }]], zu: ruhe});
+      knoepfe: [['Nochmal versuchen','btn', nochmal], ['Zum Wald','btn zweit', zumWald]], zu: ruhe});
   }
 }
 
 /* ---------- Dialog und Toast ---------- */
-let dialogZu = null, vorFokus = null;
-let bildBox = '-120 -272 240 290';
-function dialog({titel, text, bild, knoepfe, zu}){
-  vorFokus = document.activeElement;
+let dialogZu = null, vorFokus = null, dialogArt = '';
+function dialog({art, titel, text, bild, box, knoepfe, zu}){
+  if ($('modal').hidden) vorFokus = document.activeElement;
+  dialogArt = art || '';
   $('mTitel').textContent = titel; $('mText').textContent = text;
   $('mBild').innerHTML = bild || '';
-  if (bild) $('mBild').setAttribute('viewBox', bildBox);
+  if (box) $('mBild').setAttribute('viewBox', box);
   $('mKnoepfe').innerHTML = knoepfe.map(([l,c],i) => `<button type="button" class="${c}" data-i="${i}">${esc(l)}</button>`).join('');
   dialogZu = zu || knoepfe[0][2];
   $('mKnoepfe').onclick = e => { const b = e.target.closest('button'); if (!b) return; const fn = knoepfe[+b.dataset.i][2]; schliessen(); fn(); };
   $('modal').hidden = false;
+  for (const el of document.querySelectorAll('header, main')) el.inert = true;
   $('mKnoepfe').querySelector('button').focus();
 }
-function schliessen(){ $('modal').hidden = true; dialogZu = null; if (vorFokus && vorFokus.focus && document.contains(vorFokus)) vorFokus.focus(); }
+function schliessen(){
+  $('modal').hidden = true; dialogZu = null; dialogArt = '';
+  for (const el of document.querySelectorAll('header, main')) el.inert = false;
+  setTimeout(() => {
+    if (!$('modal').hidden) return;
+    const a = document.activeElement; if (a && a !== document.body && a.offsetParent) return;
+    const z = [vorFokus, S.run ? $('aufgeben') : null, $('wald').hidden ? $('start') : $('neu')].find(e => e && document.contains(e) && e.offsetParent);
+    if (z) z.focus({preventScroll: true});
+  }, 0);
+}
 let toastT = 0, toastFn = null;
-function zeigeToast(text, btn, fn){
+function zeigeToast(text, btn, fn, fokus){
   $('toastText').textContent = text; $('toastBtn').textContent = btn || ''; toastFn = fn || null;
-  $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').hidden = true; toastFn = null; }, 6000);
+  $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(toastWeg, fokus ? 9000 : 6000);
+  if (fokus && btn) $('toastBtn').focus({preventScroll: true});
+}
+function toastWeg(){
+  const hatte = $('toast').contains(document.activeElement);
+  $('toast').hidden = true; toastFn = null;
+  if (hatte){ const z = $('wald').hidden ? $('start') : $('verlaufTitel'); if (z && z.offsetParent) z.focus({preventScroll: true}); }
 }
 
 /* ---------- Bildschirm wach halten, Ton ---------- */
-let sperre = null;
+let sperre = null, holt = false, wachFehlt = false;
 async function wach(an){
   try {
-    if (an && S.set.wake && S.run && !sperre && 'wakeLock' in navigator && document.visibilityState === 'visible'){
-      sperre = await navigator.wakeLock.request('screen');
-      sperre.addEventListener('release', () => { sperre = null; });
-    } else if (!an && sperre){ const s = sperre; sperre = null; await s.release(); }
-  } catch(e){ sperre = null; }
+    if (an){
+      if (!S.set.wake || !S.run || sperre || holt || document.visibilityState !== 'visible') return;
+      if (!('wakeLock' in navigator)){ wachFehlt = true; return; }
+      holt = true;
+      const s = await navigator.wakeLock.request('screen');
+      holt = false; wachFehlt = false;
+      if (!S.run){ s.release(); return; }
+      sperre = s; s.addEventListener('release', () => { if (sperre === s) sperre = null; });
+    } else if (sperre){ const s = sperre; sperre = null; await s.release(); }
+  } catch(e){ if (an) wachFehlt = true; holt = false; sperre = null; }
 }
 let ac = null;
 function tonBereit(){ try { if (!ac){ const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac && ac.resume) ac.resume().catch(() => {}); } catch(e){} }
@@ -669,18 +734,19 @@ function renderTage(){
 }
 const X_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 function renderListe(){
-  const arr = S.trees.filter(t => imZeitraum(t.t)).sort((a,b) => b.t - a.t);
+  const arr = S.trees.filter(t => imZeitraum(t.t)).sort((a,b) => nachZeit(b,a));
   const zeig = arr.slice(0, listN);
-  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="-95 -272 190 290" aria-hidden="true"><use href="#${t.ok ? 's' : 'w'}-${t.s}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? `${NAME[t.s]} · ${t.m} min Fokus` : `verwelkt nach ${minText(t.f)} von ${t.m} min`} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="Eintrag löschen">${X_ICON}</button></li>`).join('')
+  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="-95 -272 190 290" aria-hidden="true"><use href="#${t.ok ? 's' : 'w'}-${t.s}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? `${NAME[t.s]} · ${t.m} min Fokus` : `verwelkt nach ${minText(t.f)} von ${t.m} min`} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="${esc((t.task || NAME[t.s]) + ' vom ' + datum(t.t) + ' löschen')}">${X_ICON}</button></li>`).join('')
     : `<li class="nix">Noch keine Einträge in diesem Zeitraum.</li>`;
   $('mehr').hidden = arr.length <= listN;
 }
 function renderForest(force){
   const box = $('waldbox'), w = box.clientWidth || 700;
-  const cols = Math.max(4, Math.min(10, Math.round(w/82)));
+  const list = S.trees.filter(t => t.ok && imZeitraum(t.t)).sort(nachZeit);
+  // Bei vielen Bäumen mehr Spalten, damit der Wald in die Breite statt endlos in die Höhe wächst.
+  const cols = Math.max(4, Math.min(10, Math.round(w/82)), Math.ceil(Math.sqrt(list.length/2.2)));
   if (!force && cols === waldCols) return;
   waldCols = cols; versteckeInfo();
-  const list = S.trees.filter(t => t.ok && imZeitraum(t.t)).sort((a,b) => a.t - b.t);
   waldListe = list;
   const CW = 100, W = cols*CW, TOP = 160, RH = 58, BL = 3, per = cols*BL;
   const rows = Math.max(1, Math.ceil(list.length/per))*BL, H = TOP + rows*RH + 56;
@@ -693,7 +759,7 @@ function renderForest(force){
   }).sort((a,b) => a.y - b.y);
   const rnd = zufall(4242 + cols);
   let deko = '';
-  const nDeko = Math.round(W*(H-TOP)/7000);
+  const nDeko = Math.min(900, Math.round(W*(H-TOP)/7000));
   for (let i = 0; i < nDeko; i++){
     const x = f1(rnd()*W), y = f1(TOP + 14 + rnd()*(H-TOP-18)), k = rnd();
     deko += k < .55 ? `<path class="gras" d="M${x} ${y} l3 -9 l3 9Z M${f1(+x+5)} ${y} l2.5 -6 l2.5 6Z"/>` : `<circle class="b${1 + Math.floor(rnd()*3)}" cx="${x}" cy="${y}" r="${f1(2+rnd()*1.4)}"/>`;
@@ -701,10 +767,10 @@ function renderForest(force){
   let sterne = '';
   for (let i = 0; i < 18; i++) sterne += `<circle class="stern" cx="${f1(rnd()*W)}" cy="${f1(8+rnd()*(TOP-70))}" r="${f1(.8+rnd()*1.1)}"/>`;
   const berg = (y0, a) => `M0 ${y0} C${f1(W*.14)} ${y0-a} ${f1(W*.3)} ${y0-a*.2} ${f1(W*.46)} ${y0-a*.55} S${f1(W*.8)} ${y0-a*1.1} ${W} ${y0-a*.35} V${H} H0Z`;
-  const baeume = pos.map(p => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="0" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#s-${p.t.s}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
+  const baeume = pos.map((p,j) => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="${j ? -1 : 0}" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#s-${p.t.s}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
   const svg = $('forest');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('aria-label', list.length ? `Dein Wald mit ${list.length} ${list.length === 1 ? 'Baum' : 'Bäumen'}` : 'Dein Wald, noch leer');
+  svg.setAttribute('aria-label', list.length ? `Dein Wald mit ${list.length} ${list.length === 1 ? 'Baum' : 'Bäumen'}. Mit den Pfeiltasten von Baum zu Baum.` : 'Dein Wald, noch leer');
   svg.innerHTML = `<defs><linearGradient id="fh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="h1"/><stop offset="1" class="h2"/></linearGradient><linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="w1"/><stop offset="1" class="w2"/></linearGradient></defs>`
     + `<rect width="${W}" height="${TOP+40}" fill="url(#fh)"/>${sterne}<circle class="sonne" cx="${W-90}" cy="58" r="30"/><circle class="mondloch" cx="${W-78}" cy="49" r="25"/>`
     + `<g class="wolke"><ellipse cx="${f1(W*.18)}" cy="56" rx="46" ry="13"/><ellipse cx="${f1(W*.18+24)}" cy="47" rx="26" ry="14"/><ellipse cx="${f1(W*.55)}" cy="84" rx="34" ry="9"/></g>`
@@ -715,6 +781,7 @@ function renderForest(force){
   $('leer').querySelector('b').textContent = S.trees.some(t => t.ok) ? 'In diesem Zeitraum ist noch nichts gewachsen' : 'Hier ist noch alles leer';
   if (neuId && list.some(t => t.id === neuId)) setTimeout(() => { neuId = null; }, 1200);
 }
+let infoVon = null;
 function zeigeInfo(i, el){
   const t = waldListe[i]; if (!t) return;
   const info = $('info');
@@ -726,92 +793,164 @@ function zeigeInfo(i, el){
   if (y < 8) y = r.bottom - bb.top + 6;
   x = Math.max(8, Math.min(bb.width - iw - 8, x)); y = Math.max(8, Math.min(bb.height - ih - 8, y));
   info.style.left = x + 'px'; info.style.top = y + 'px';
-  $('infoDel').onclick = () => { versteckeInfo(); loeschen(t.id); };
-  $('infoDel').focus();
+  $('infoDel').onclick = () => { infoVon = null; $('info').hidden = true; loeschen(t.id); };
+  infoVon = el; info.tabIndex = -1; info.focus({preventScroll: true});
 }
-function versteckeInfo(){ $('info').hidden = true; }
+function versteckeInfo(){
+  const hatte = $('info').contains(document.activeElement);
+  $('info').hidden = true;
+  if (hatte && infoVon && document.contains(infoVon)) infoVon.focus({preventScroll: true});
+  infoVon = null;
+}
 function loeschen(id){
   const t = S.trees.find(x => x.id === id); if (!t) return;
   S.trees = S.trees.filter(x => x.id !== id);
-  if (!S.del.includes(id)) S.del.push(id);
+  const g = monat(t.t) + ':' + id;
+  if (!S.del.includes(g)) S.del.push(g);
   save(); zaehler(); renderWald();
   zeigeToast(t.ok ? 'Baum entfernt.' : 'Eintrag entfernt.', 'Rückgängig', () => {
-    const kopie = {...t, id: neueId()};
-    S.trees.push(kopie); S.trees.sort((a,b) => a.t - b.t); save(); zaehler(); renderWald();
-  });
+    const kopie = {...t, id: neueId()};   // neue id: der Grabstein der alten bleibt, auch auf anderen Geräten
+    S.trees.push(kopie); S.trees.sort(nachZeit); save(); zaehler(); renderWald();
+  }, true);
 }
 
-/* ---------- Speichern im Claude-Konto (falls verfügbar) ---------- */
-let ref = null, gesehen = false, busy = false, nochmal = false, pushT = 0, wolke = 'lokal';
+/* ---------- Speichern im Claude-Konto (falls verfügbar) ----------
+   data/users/<id>/lauf       {run, runAt}       laufende Runde
+   data/users/<id>/m-JJJJ-MM  {trees, del}       Bäume und Grabsteine eines Monats (klein, wächst nicht endlos) */
+let coll = null, gesehen = false, busy = false, nochmalPush = false, pushT = 0, wolke = 'lokal', fern = {}, fehlversuche = 0;
+const MON_RE = /^m-\d{4}-\d{2}$/;
 function speicherText(){
   $('speicher').textContent = {
     lokal: localOK ? 'Gespeichert in diesem Browser.' : 'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.',
     laedt: 'Verbinde mit deinem Konto …',
     ok: 'In deinem Claude-Konto gesichert, auf all deinen Geräten gleich.',
-    fehler: 'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.'
+    fehler: localOK ? 'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.' : 'Sicherung im Konto klappt gerade nicht, und dieser Browser speichert nichts. Lass die Seite offen, bis es wieder klappt.',
+    voll: 'Die Sicherung im Konto ist voll. Dein Wald bleibt in diesem Browser gespeichert.'
   }[wolke];
 }
-function setWolke(w){ wolke = w; speicherText(); }
+function setWolke(w){ if (wolke === 'voll' && w !== 'voll') return; wolke = w; speicherText(); }
 async function wolkeStart(){
   try {
     const c = window.claude; if (!c || typeof c.use !== 'function') return;
     const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
     if (!db || !user || typeof user.id !== 'function') return;
-    const id = await user.id(); if (!id) return;
-    ref = db.doc('data/users/' + id + '/wald');
-    setWolke('laedt');
-    const uhrT = setTimeout(() => { if (!gesehen) setWolke('fehler'); }, 10000);
-    ref.onSnapshot(snap => {
-      const frisch = !(snap.metadata && snap.metadata.fromCache);
-      const mehrLokal = mischeEin(snap.exists ? snap.data() : null);
-      if (frisch){ clearTimeout(uhrT); gesehen = true; setWolke('ok'); if (mehrLokal) queuePush(); }
-    }, () => { clearTimeout(uhrT); setWolke('fehler'); });
-  } catch(e){ if (ref) setWolke('fehler'); }
+    const id = await user.id(); if (!id || typeof id !== 'string') return;
+    if (S.uid && S.uid !== id){
+      // Anderes Konto im selben Browser: alten Stand beiseitelegen, nicht in das neue Konto schieben.
+      try { localStorage.setItem(KEY+':'+S.uid, JSON.stringify(S)); } catch(e){}
+      S.trees = []; S.del = []; S.run = null; S.runAt = 0; neuId = null;
+      try { const alt = localStorage.getItem(KEY+':'+id); if (alt){ const d = JSON.parse(alt); S.trees = (d.trees || []).map(cleanTree).filter(Boolean).sort(nachZeit); S.del = (d.del || []).filter(x => typeof x === 'string' && DEL_RE.test(x)); } } catch(e){}
+      wach(false); if ($('modal').hidden) ruhe(); zaehler(); if (!$('wald').hidden) renderWald();
+    }
+    S.uid = id; schreibeLokal();
+    coll = db.collection('data/users/' + id);
+    abonnieren();
+  } catch(e){ if (coll) setWolke('fehler'); }
 }
-function mischeEin(d){
-  const rt = d && Array.isArray(d.trees) ? d.trees.map(cleanTree).filter(Boolean) : [];
-  const rdel = new Set(d && Array.isArray(d.del) ? d.del.filter(x => typeof x === 'string') : []);
-  const del = new Set([...S.del, ...rdel]);
-  let mehrLokal = S.del.some(x => !rdel.has(x));
-  const map = new Map();
-  for (const t of rt) if (!del.has(t.id)) map.set(t.id, t);
-  for (const t of S.trees) if (!del.has(t.id) && !map.has(t.id)){ map.set(t.id, t); mehrLokal = true; }
-  const vorher = S.trees.map(t => t.id).join();
-  S.trees = [...map.values()].sort((a,b) => a.t - b.t);
-  S.del = [...del].slice(-3000);
-  const rAt = d ? (zahl(d.runAt, 0, 1e13) || 0) : 0;
+function abonnieren(){
+  if (!coll) return;
+  gesehen = false; setWolke('laedt');
+  const uhrT = setTimeout(() => { if (!gesehen) setWolke('fehler'); }, 10000);
+  try {
+    coll.onSnapshot(qs => {
+      const frisch = !(qs.metadata && qs.metadata.fromCache);
+      const d = {trees: [], del: [], run: null, runAt: 0}, neuFern = {};
+      for (const doc of qs.docs){
+        const b = doc.data(); if (!b) continue;
+        if (doc.id === 'lauf'){
+          d.run = cleanRun(b.run); d.runAt = zahl(b.runAt, 0, 1e13) || 0;
+          neuFern.lauf = kanon({run: ohneAway(d.run), runAt: d.runAt});
+        } else if (MON_RE.test(doc.id)){
+          const mk = doc.id.slice(2);
+          const tr = (Array.isArray(b.trees) ? b.trees : []).map(cleanTree).filter(Boolean).sort(nachZeit);
+          const dl = (Array.isArray(b.del) ? b.del : []).filter(x => typeof x === 'string' && ID_RE.test(x)).sort();
+          d.trees.push(...tr); d.del.push(...dl.map(x => mk + ':' + x));
+          neuFern[doc.id] = kanon({trees: tr, del: dl});
+        }
+      }
+      mischeEin(d, frisch ? 'wolke' : 'cache');
+      if (frisch){ clearTimeout(uhrT); fern = neuFern; gesehen = true; fehlversuche = 0; setWolke('ok'); queuePush(); }
+    }, e => {
+      clearTimeout(uhrT); gesehen = false; setWolke('fehler');
+      const code = e && e.code;
+      if (!['invalid_argument','revoked','not_granted','capability_disabled','capability_removed','transform_error'].includes(code))
+        setTimeout(abonnieren, (code === 'resource_exhausted' ? 30000 : 5000) + Math.random()*10000);
+    });
+  } catch(e){ clearTimeout(uhrT); setWolke('fehler'); }
+}
+// quelle: 'wolke' (bestätigt), 'cache' (unbestätigt: nur Bäume), 'tab' (anderer Tab, nicht zurückschreiben)
+function mischeEin(d, quelle){
+  if (!d || typeof d !== 'object') return;
+  const rt = Array.isArray(d.trees) ? d.trees.map(cleanTree).filter(Boolean) : [];
+  const rdel = Array.isArray(d.del) ? d.del.filter(x => typeof x === 'string' && DEL_RE.test(x)) : [];
+  const del = new Set([...S.del, ...rdel]), tot = new Set([...del].map(delId));
+  const sig = () => S.trees.map(t => t.id + (t.ok ? '+' : '-')).join();
+  const vorher = sig(), map = new Map();
+  for (const t of S.trees) if (!tot.has(t.id)) map.set(t.id, t);
+  for (const t of rt) if (!tot.has(t.id) && !map.has(t.id)) map.set(t.id, t);
+  S.trees = [...map.values()].sort(nachZeit);
+  S.del = [...del];
   const hatteLauf = S.run ? S.run.id : null;
-  if (rAt > S.runAt){ S.run = cleanRun(d.run); S.runAt = rAt; }
-  else if (S.runAt > rAt) mehrLokal = true;
-  if (S.run && map.has(S.run.id)) S.run = null;
-  saveLocal();
+  if (quelle !== 'cache'){
+    const rAt = zahl(d.runAt, 0, 1e13) || 0;
+    if (rAt > S.runAt){ S.run = cleanRun(d.run); S.runAt = rAt; }
+  }
+  if (S.run && (map.has(S.run.id) || tot.has(S.run.id))) S.run = null;
+  if (quelle !== 'tab') saveLocal();
   const jetzt = S.run ? S.run.id : null;
   if (jetzt !== hatteLauf){
-    if (S.run){ if (Date.now() >= S.run.end) fertig(true, null, true); else { $('modal').hidden || schliessen(); laufAnsicht(); } }
-    else { wach(false); if ($('modal').hidden) ruhe(); }
+    if (!$('modal').hidden && dialogArt === 'frage') schliessen();
+    if (S.run) fortsetzen();
+    else { wach(false); if ($('modal').hidden){ ruhe(); zeigeToast('Diese Runde wurde woanders beendet.'); } }
   }
-  if (S.trees.map(t => t.id).join() !== vorher){ zaehler(); if (!$('wald').hidden) renderWald(); }
-  return mehrLokal;
+  if (sig() !== vorher){ zaehler(); if (!$('wald').hidden) renderWald(); }
 }
-function queuePush(){ if (!ref) return; clearTimeout(pushT); pushT = setTimeout(push, 500); }
+function sollDokumente(){
+  const out = {};
+  const fach = k => out[k] || (out[k] = {trees: [], del: []});
+  for (const t of S.trees) fach('m-' + monat(t.t)).trees.push(t);
+  for (const x of S.del) fach('m-' + x.slice(0,7)).del.push(delId(x));
+  for (const k in out){ out[k].trees.sort(nachZeit); out[k].del.sort(); }
+  if (S.runAt || 'lauf' in fern) out.lauf = {run: ohneAway(S.run), runAt: S.runAt};
+  return out;
+}
+function queuePush(){ if (!coll) return; clearTimeout(pushT); pushT = setTimeout(push, 600); }
 async function push(){
-  if (!ref || !gesehen) return;
-  if (busy){ nochmal = true; return; }
+  if (!coll || !gesehen) return;
+  if (busy){ nochmalPush = true; return; }
   busy = true;
   try {
-    await ref.set(JSON.parse(JSON.stringify({v: 1, trees: S.trees, del: S.del, run: S.run, runAt: S.runAt})));
-    setWolke('ok');
-  } catch(e){ setWolke('fehler'); }
+    const soll = sollDokumente();
+    for (const k of Object.keys(soll)){   // eins nach dem anderen, nur was sich geändert hat
+      const s = kanon(soll[k]);
+      if (fern[k] === s) continue;
+      await schreibe(k, soll[k]);
+      fern[k] = s;
+    }
+    fehlversuche = 0; setWolke('ok');
+  } catch(e){
+    const code = e && e.code;
+    if (code === 'quota_exceeded' || code === 'invalid_argument') setWolke('voll');
+    else { setWolke('fehler'); fehlversuche++; setTimeout(queuePush, Math.min(60000, 3000 * 2 ** fehlversuche) + Math.random()*2000); }
+  }
   busy = false;
-  if (nochmal){ nochmal = false; push(); }
+  if (nochmalPush){ nochmalPush = false; push(); }
+}
+async function schreibe(k, body){
+  const ref = coll.doc(k), daten = JSON.parse(JSON.stringify(body));
+  try { await ref.set(daten); }
+  catch(e){
+    if (e && e.code === 'unavailable'){ await new Promise(r => setTimeout(r, 1000 + Math.random()*2000)); await ref.set(daten); }
+    else throw e;
+  }
 }
 
 /* ---------- Hell / Dunkel ---------- */
-const dunkelMQ = matchMedia('(prefers-color-scheme: dark)');
+const dunkelMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : {matches: false};
 function istDunkel(){
   if (S.set.theme !== 'auto') return S.set.theme === 'dunkel';
   const t = document.documentElement.getAttribute('data-theme');
-  return t === 'dark' ? true : t === 'light' ? false : dunkelMQ.matches;
+  return t === 'dark' ? true : t === 'light' ? false : !!dunkelMQ.matches;
 }
 function thema(){
   const root = document.documentElement;
@@ -828,10 +967,10 @@ function setThema(t){ S.set.theme = t; saveLocal(); thema(); }
 function route(){
   const wald = location.hash === '#wald';
   $('fokus').hidden = wald; $('wald').hidden = !wald;
-  $('tabFokus').toggleAttribute('aria-current', !wald); $('tabWald').toggleAttribute('aria-current', wald);
-  if (!wald) $('tabFokus').setAttribute('aria-current','page'); else $('tabWald').setAttribute('aria-current','page');
+  if (wald){ $('tabWald').setAttribute('aria-current','page'); $('tabFokus').removeAttribute('aria-current'); }
+  else { $('tabFokus').setAttribute('aria-current','page'); $('tabWald').removeAttribute('aria-current'); }
   if (wald) renderWald(); else versteckeInfo();
-  document.querySelector('main').scrollTop = 0;
+  oben();
 }
 function bedienelemente(){
   $('chips').innerHTML = VORGABEN.map(m => `<button type="button" class="chip" data-m="${m}">${m} min</button>`).join('');
@@ -842,7 +981,7 @@ function zeigeAuswahl(){
   for (const b of $('arten').children){ const an = b.dataset.k === S.last.s; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; }
   $('dauer').value = S.last.m; $('dauerOut').textContent = S.last.m + ' min';
   $('optWake').checked = S.set.wake; $('optTon').checked = S.set.sound; $('optStreng').checked = S.set.strict;
-  if (!S.run) ruhe();
+  if (!S.run && $('modal').hidden) ruhe();
 }
 function setDauer(m){ S.last.m = m; saveLocal(); zeigeAuswahl(); }
 function setArt(k){ S.last.s = k; saveLocal(); zeigeAuswahl(); }
@@ -869,31 +1008,49 @@ function binden(){
   $('liste').addEventListener('click', e => { const b = e.target.closest('.x'); if (b) loeschen(b.dataset.id); });
   const fo = $('forest');
   fo.addEventListener('click', e => { const g = e.target.closest('.ft'); if (g) zeigeInfo(+g.dataset.i, g); else versteckeInfo(); });
-  fo.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const g = e.target.closest('.ft'); if (g){ e.preventDefault(); zeigeInfo(+g.dataset.i, g); } });
+  fo.addEventListener('keydown', e => {
+    const g = e.target.closest('.ft'); if (!g) return;
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); zeigeInfo(+g.dataset.i, g); return; }
+    const d = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key]; if (!d) return;
+    e.preventDefault();
+    const alle = [...fo.querySelectorAll('.ft')], j = Math.max(0, Math.min(alle.length-1, alle.indexOf(g) + d));
+    g.tabIndex = -1; alle[j].tabIndex = 0; alle[j].focus();
+  });
+  $('info').addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && document.activeElement === $('infoDel')){ e.preventDefault(); versteckeInfo(); } });
   document.addEventListener('click', e => { if (!$('info').hidden && !e.target.closest('#info') && !e.target.closest('.ft')) versteckeInfo(); });
-  $('toastBtn').addEventListener('click', () => { const fn = toastFn; $('toast').hidden = true; toastFn = null; if (fn) fn(); });
+  $('toastBtn').addEventListener('click', () => { const fn = toastFn; clearTimeout(toastT); toastWeg(); if (fn) fn(); });
   $('modal').addEventListener('click', e => { if (e.target === $('modal') && dialogZu){ const fn = dialogZu; schliessen(); fn(); } });
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Escape') return;
-    if (!$('modal').hidden && dialogZu){ const fn = dialogZu; schliessen(); fn(); }
-    else if (!$('info').hidden) versteckeInfo();
+    if (e.key === 'Escape'){
+      if (!$('modal').hidden && dialogZu){ const fn = dialogZu; schliessen(); fn(); }
+      else if (!$('info').hidden) versteckeInfo();
+      return;
+    }
+    if (e.key === 'Tab' && !$('modal').hidden){   // Fokus im Dialog halten
+      const bs = [...$('mKnoepfe').querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === bs.length - 1){ e.preventDefault(); bs[e.shiftKey ? bs.length-1 : 0].focus(); }
+    }
   });
   addEventListener('hashchange', route);
+  addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { letzteSchrift = e.newValue; mischeEin(JSON.parse(e.newValue), 'tab'); } catch(_){} });
   $('themaBtn').addEventListener('click', () => setThema(istDunkel() ? 'hell' : 'dunkel'));
   $('modi').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setThema(b.dataset.t); });
-  dunkelMQ.addEventListener('change', thema);
+  if (dunkelMQ.addEventListener) dunkelMQ.addEventListener('change', thema); else if (dunkelMQ.addListener) dunkelMQ.addListener(thema);
   const themaMO = new MutationObserver(thema);
   themaMO.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  // Nach einem Neuladen braucht der Ton eine Berührung, bevor er spielen darf.
+  for (const ev of ['click','keydown']) document.addEventListener(ev, () => { if (S.run && S.set.sound) tonBereit(); }, {capture: true, passive: true});
   document.addEventListener('visibilitychange', () => {
     const r = S.run; if (!r) return;
     const now = Date.now();
-    if (document.hidden){ r.away = now; saveLocal(); return; }
-    const a = r.away; delete r.away; saveLocal();
-    if (S.set.strict && a && Math.min(now, r.end) - a > GNADE){ fertig(false, 'weg'); return; }
-    tick(); wach(true);
+    if (document.hidden){ if (!r.away) r.away = now; saveLocal(); return; }
+    if (zuLangeWeg(r, now)){ fertig(false, 'weg', false, r.away + GNADE); return; }
+    delete r.away; saveLocal(); tick(); wach(true);
   });
-  const waldRO = new ResizeObserver(() => { if (!$('wald').hidden) renderForest(false); });
-  waldRO.observe($('waldbox'));
+  if (window.ResizeObserver){
+    const waldRO = new ResizeObserver(() => requestAnimationFrame(() => { if (!$('wald').hidden) renderForest(false); }));
+    waldRO.observe($('waldbox'));
+  }
   setInterval(tick, 250);
 }
 
@@ -903,18 +1060,13 @@ $('sprite').innerHTML = ARTEN.map(k => `<g id="s-${k}">${baum(k, 1, false)}</g><
 bedienelemente();
 $('aufgabe').value = S.last.task;
 thema(); zeigeAuswahl(); zaehler(); binden(); route();
-if (S.run){
-  const r = S.run, now = Date.now();
-  if (S.set.strict && r.away && Math.min(now, r.end) - r.away > GNADE) fertig(false, 'weg');
-  else if (now >= r.end) fertig(true, null, true);
-  else { delete r.away; saveLocal(); laufAnsicht(); }
-}
+fortsetzen();
 speicherText();
 const hot = window.claude && window.claude.hot;
 if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => JSON.parse(JSON.stringify(S)));
 const hotDaten = d => {
   if (localOK || !d || typeof d !== 'object' || !Array.isArray(d.trees) || S.trees.length) return;
-  absorb(d); thema(); zaehler(); zeigeAuswahl(); if (S.run) laufAnsicht(); if (!$('wald').hidden) renderWald();
+  absorb(d); thema(); zaehler(); zeigeAuswahl(); fortsetzen(); if (!$('wald').hidden) renderWald();
 };
 if (hot && typeof hot.ready === 'function') hot.ready(hotDaten); else if (hot && hot.data) hotDaten(hot.data);
 wolkeStart();
