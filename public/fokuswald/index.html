@@ -674,7 +674,9 @@ function toastWeg(){
 
 /* ---------- Bildschirm wach halten, Ton ---------- */
 let sperre = null, holt = false, wachFehlt = false;
+const APP = window.FokusApp;   // Android-App: Bildschirm-An und Leistenfarbe über die App
 async function wach(an){
+  if (APP){ try { APP.wach(!!(an && S.set.wake && S.run)); wachFehlt = false; } catch(e){} return; }
   try {
     if (an){
       if (!S.set.wake || !S.run || sperre || holt || document.visibilityState !== 'visible') return;
@@ -825,7 +827,7 @@ let coll = null, gesehen = false, busy = false, nochmalPush = false, pushT = 0, 
 const MON_RE = /^m-\d{4}-\d{2}$/;
 function speicherText(){
   $('speicher').textContent = {
-    lokal: localOK ? 'Gespeichert in diesem Browser.' : 'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.',
+    lokal: localOK ? (window.FokusApp ? 'Gespeichert auf diesem Handy.' : 'Gespeichert in diesem Browser.') : 'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.',
     laedt: 'Verbinde mit deinem Konto …',
     ok: 'In deinem Claude-Konto gesichert, auf all deinen Geräten gleich.',
     fehler: localOK ? 'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.' : 'Sicherung im Konto klappt gerade nicht, und dieser Browser speichert nichts. Lass die Seite offen, bis es wieder klappt.',
@@ -962,6 +964,7 @@ function thema(){
   const d = istDunkel();
   root.classList.toggle('ist-hell', !d);
   $('themeColor').setAttribute('content', d ? '#0f1d16' : '#fbfaf4');
+  if (window.FokusApp) try { window.FokusApp.farbe(d ? '#0f1d16' : '#fbfaf4'); } catch(e){}
   $('themaBtn').setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
   $('themaBtn').title = d ? 'Hell' : 'Dunkel';
   for (const b of $('modi').children) b.setAttribute('aria-pressed', b.dataset.t === S.set.theme);
@@ -1076,7 +1079,7 @@ const hotDaten = d => {
 if (hot && typeof hot.ready === 'function') hot.ready(hotDaten); else if (hot && hot.data) hotDaten(hot.data);
 wolkeStart();
 // Als eigene App (GitHub Pages): installierbar und offline startbar. Im claude.ai-Rahmen geht das nicht und wird übersprungen.
-try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && !window.FokusApp) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
 }
 </script>
 </body>
