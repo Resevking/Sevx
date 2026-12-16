@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fokuswald</title>
 <meta name="claude:search" content="Fokuswald ist ein Fokus-Timer: Du stellst eine Zeit ein, und während sie abläuft, wächst ein gezeichneter Baum vom Samen bis zur Krone. Ist die Zeit um, kommt der Baum in deinen Wald, der mit jeder geschafften Runde dichter wird; wer vorher aufgibt, lässt den Baum verwelken. Mit Baumarten, Statistik, Wochenbalken und Verlauf, ähnlich wie Pomodoro- und Fokus-Baum-Apps.">
+<meta name="theme-color" id="themeColor" content="#fbfaf4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -957,6 +961,7 @@ function thema(){
   if (S.set.theme === 'auto') root.removeAttribute('data-modus'); else root.setAttribute('data-modus', S.set.theme);
   const d = istDunkel();
   root.classList.toggle('ist-hell', !d);
+  $('themeColor').setAttribute('content', d ? '#0f1d16' : '#fbfaf4');
   $('themaBtn').setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
   $('themaBtn').title = d ? 'Hell' : 'Dunkel';
   for (const b of $('modi').children) b.setAttribute('aria-pressed', b.dataset.t === S.set.theme);
@@ -1070,6 +1075,8 @@ const hotDaten = d => {
 };
 if (hot && typeof hot.ready === 'function') hot.ready(hotDaten); else if (hot && hot.data) hotDaten(hot.data);
 wolkeStart();
+// Als eigene App (GitHub Pages): installierbar und offline startbar. Im claude.ai-Rahmen geht das nicht und wird übersprungen.
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
 }
 </script>
 </body>
