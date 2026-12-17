@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fokuswald</title>
-<meta name="claude:search" content="Fokuswald ist ein Fokus-Timer: Du stellst eine Zeit ein, und während sie abläuft, wächst ein gezeichneter Baum in einer gläsernen Terrarium-Kugel vom Samen bis zur Krone. Ist die Zeit um, kommt der Baum in deinen Wald, der mit jeder geschafften Runde dichter wird; wer vorher aufgibt, lässt den Baum verwelken. Dunkelgrüner Glas-Look mit Hell- und Dunkelmodus, Erfolgen mit Medaillen, Erinnerungen, Baumarten, Statistik, Wochenbalken und Verlauf, ähnlich wie Pomodoro- und Fokus-Baum-Apps.">
+<meta name="claude:search" content="Fokuswald ist ein Fokus-Timer: Du stellst eine Zeit ein, und während sie abläuft, wächst ein gezeichneter Baum in einer gläsernen Terrarium-Kugel vom Samen bis zur Krone; je länger der Timer, desto mehr Stufen bis hin zum blühenden Früchte- und Prachtbaum mit Vögeln. Ist die Zeit um, kommt der Baum in deinen Wald, der mit jeder geschafften Runde dichter wird; wer vorher aufgibt, lässt den Baum verwelken. Dunkelgrüner Glas-Look mit Hell- und Dunkelmodus, Erfolgen mit Medaillen, Erinnerungen, Baumarten, Statistik, Wochenbalken und Verlauf, ähnlich wie Pomodoro- und Fokus-Baum-Apps.">
 <meta name="theme-color" id="themeColor" content="#eef9f5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -75,6 +75,10 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 .bar{height:8px;border-radius:9px;background:var(--line);margin:16px 0 0;overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--k1),var(--k2));transition:width .5s linear}
 .bar.welk i{background:var(--rot)}
+.stufen{display:flex;gap:4px;align-items:flex-end;margin-top:12px;height:46px}
+.stufen svg{flex:1;height:100%;min-width:0;opacity:.28;border-radius:10px;padding:2px 0}
+.stufen svg.da{opacity:1}
+.stufen svg.jetzt{background:var(--card);box-shadow:inset 0 0 0 1px var(--glaslinie)}
 .hinweis{margin:12px 0 0;color:var(--muted);font-size:16px}
 .lbl{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
 .feld{display:flex;flex-direction:column}
@@ -283,6 +287,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
         <p class="phase" id="phase">Bereit zum Pflanzen</p>
         <div class="zeit" id="zeit">25:00</div>
         <div class="bar" id="bar"><i id="balken"></i></div>
+        <div class="stufen" id="stufen" aria-hidden="true"></div>
         <p class="hinweis" id="hinweis">Stell die Zeit ein und starte. Dein Baum wächst, solange du dranbleibst.</p>
       </div>
 
@@ -402,13 +407,6 @@ const FARBE = {
 };
 const WELK = ['#94744c','#6f5536','#b39368','#5e4a3a','#45362a'];
 const WELK_BIRKE = ['#b49c66','#8f784a','#cfbb88','#d6d0c0','#ada592'];
-const STUFEN = [
-  [0.08,'Samen','Der Samen liegt in der Erde. Jetzt heißt es: dranbleiben.'],
-  [0.25,'Keimling','Ein Keimling! Leg das Handy weg und konzentrier dich.'],
-  [0.5,'Setzling','Dein Setzling wird mit jeder Minute kräftiger.'],
-  [0.85,'Junger Baum','Mehr als die Hälfte ist geschafft. Weiter so!'],
-  [2,'Fast ausgewachsen','Gleich geschafft, nur noch ein kleines Stück.']
-];
 
 const S = {trees:[], del:[], run:null, runAt:0, uid:null, set:{wake:true, sound:true, strict:false, notif:true, theme:'auto'}, erfolge:{}, last:{m:25, s:'eiche', task:'', r:'woche'}};
 let localOK = false, neuId = null, listN = 30, waldListe = [], waldCols = 0, letzteSchrift = null;
@@ -433,7 +431,9 @@ function cleanTree(t){
   const ok = t.ok === true;
   let f = zahl(t.f, 0, 600); if (f === null) f = ok ? m : 0; f = Math.min(f, m);
   let g = zahl(t.g, 0, 1); if (g === null) g = ok ? 1 : 0;
-  const o = {id: t.id, s: t.s, m, t: ts, ok, f, g, task: typeof t.task === 'string' ? t.task.slice(0,60) : ''};
+  let v = zahl(t.v, 0, 9); if (v === null) v = ok ? 5 : Math.round(gZuV(g)*100)/100;
+  if (ok) v = Math.max(3, Math.round(v));
+  const o = {id: t.id, s: t.s, m, t: ts, ok, f, g, v, task: typeof t.task === 'string' ? t.task.slice(0,60) : ''};
   if (t.why === 'weg') o.why = 'weg';
   return o;
 }
@@ -529,7 +529,7 @@ function tanne(e, c, dead){
   }
   return o;
 }
-function baum(k, g, dead){
+function baumG(k, g, dead){
   g = Math.max(0, Math.min(1, g));
   const c = dead ? (k === 'birke' ? WELK_BIRKE : WELK) : FARBE[k];
   if (g < .08){
@@ -552,6 +552,93 @@ function baum(k, g, dead){
   return o + `<g transform="rotate(5)">${body}</g>` + [[-38,1,20],[30,2,-30],[52,0,50],[-58,2,-10]].map(([x,y,r]) => `<ellipse transform="translate(${f1(x*(.4+.6*e))} ${y}) rotate(${r})" rx="4.5" ry="2" fill="${c[1]}"/>`).join('');
 }
 
+/* ---------- Wachstumsstufen: je länger der Timer, desto mehr Stufen und eine prächtigere Endform ---------- */
+const FORMEN = [
+  ['Samen', 'Der Samen liegt in der Erde. Jetzt heißt es: dranbleiben.'],
+  ['Keimling', 'Ein Keimling! Leg das Handy weg und konzentrier dich.'],
+  ['Setzling', 'Dein Setzling bekommt die ersten richtigen Blätter.'],
+  ['Bäumchen', 'Ein kleines Bäumchen. Weiter so!'],
+  ['Junger Baum', 'Der junge Baum streckt sich nach oben.'],
+  ['Baum', 'Ein richtiger Baum! Bleib dran.'],
+  ['Großer Baum', 'Er wird groß und kräftig, die Krone wird dichter.'],
+  ['Blühender Baum', 'Dein Baum fängt an zu blühen.'],
+  ['Früchtebaum', 'Jetzt trägt er sogar Früchte.'],
+  ['Prachtbaum', 'Ein Prachtbaum! Die ersten Vögel ziehen ein.']
+];
+const stufenZahl = m => m < 15 ? 4 : m < 25 ? 5 : m < 45 ? 6 : m < 60 ? 7 : m < 90 ? 8 : m < 120 ? 9 : 10;
+const endStufe = m => stufenZahl(m) - 1;
+const G_STUFE = [0.02, .15, .3, .5, .72, 1];     // Stufe 0–5 auf das stufenlose Wachstum der Zeichnung
+function vZuG(v){ v = Math.max(0, Math.min(5, v)); const i = Math.min(4, Math.floor(v)); return G_STUFE[i] + (G_STUFE[i+1] - G_STUFE[i])*(v - i); }
+function gZuV(g){ for (let i = 0; i < 5; i++) if (g <= G_STUFE[i+1]) return i + Math.max(0, g - G_STUFE[i])/(G_STUFE[i+1] - G_STUFE[i]); return 5; }
+const anteil = (v, a) => Math.max(0, Math.min(1, v - a));
+const skal = v => 1 + .14*anteil(v, 5) + .1*anteil(v, 8);
+const PUNKTE = {
+  laub: [[-40,-150],[-18,-196],[10,-214],[38,-172],[52,-140],[-56,-176],[0,-160],[24,-136],[-30,-128],[44,-200],[-6,-226],[-46,-206]],
+  birke: [[-14,-250],[12,-232],[-20,-210],[18,-200],[-34,-186],[34,-180],[-8,-176],[22,-160],[-26,-158],[4,-196]],
+  tanne: [[-44,-52],[40,-56],[-34,-94],[30,-98],[-24,-136],[22,-140],[-14,-178],[12,-182],[-52,-60],[50,-64],[0,-120],[0,-200]]
+};
+const VOEGEL = {laub: [[-30,-232],[54,-224]], birke: [[-30,-262],[32,-256]], tanne: [[-26,-138],[34,-96]]};
+const BLUETE = {
+  eiche: (x,y) => `<g transform="translate(${x} ${y})" fill="#efe9a8"><circle r="2.4"/><circle cx="3.6" cy="1.6" r="2"/><circle cx="-3" cy="2" r="2"/></g>`,
+  ahorn: (x,y) => `<g transform="translate(${x} ${y})" fill="#e4e766"><circle r="2.4"/><circle cx="3.6" cy="1.6" r="2"/><circle cx="-3" cy="2" r="2"/></g>`,
+  kirsche: (x,y) => `<g transform="translate(${x} ${y})" fill="#fff"><circle cy="-3.2" r="2.6"/><circle cx="3" cy="-1" r="2.6"/><circle cx="1.9" cy="2.6" r="2.6"/><circle cx="-1.9" cy="2.6" r="2.6"/><circle cx="-3" cy="-1" r="2.6"/><circle r="1.6" fill="#f2b33c"/></g>`,
+  birke: (x,y) => `<rect x="${x-1.4}" y="${y}" width="2.8" height="10" rx="1.4" fill="#dcd36a"/>`,
+  tanne: (x,y) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="4.4" fill="#cf4f68"/>`
+};
+const FRUCHT = {
+  eiche: (x,y) => `<g transform="translate(${x} ${y})"><ellipse cy="3.4" rx="3.4" ry="4.4" fill="#b8823e"/><path d="M-4 .6a4 2.8 0 0 1 8 0z" fill="#6b4a2a"/></g>`,
+  ahorn: (x,y) => `<path transform="translate(${x} ${y})" d="M0 0q-5-1-9-5q1 5 7 7zM0 0q5-1 9-5q-1 5-7 7z" fill="#c97a2e"/>`,
+  kirsche: (x,y) => `<g transform="translate(${x} ${y})"><path d="M0-6q-1 3-3 6M0-6q2 3 3 6" stroke="#5a3a20" stroke-width="1" fill="none"/><circle cx="-3" cy="2" r="3.2" fill="#c8202f"/><circle cx="3" cy="2.4" r="3.2" fill="#d92f3c"/></g>`,
+  birke: (x,y) => `<rect x="${x-1.6}" y="${y}" width="3.2" height="11" rx="1.6" fill="#9a6a38"/>`,
+  tanne: (x,y) => `<g transform="translate(${x} ${y})"><path d="M0-3v3" stroke="#5a3a20" stroke-width="1.2"/><ellipse cy="6" rx="3.2" ry="7" fill="#7a4f2e"/><path d="M-2 3h4M-2.6 6h5.2M-2 9h4" stroke="#5a3a20" stroke-width=".9"/></g>`
+};
+const vogel = (x, y, spiegel) => `<g transform="translate(${x} ${y}) scale(${spiegel ? -1 : 1} 1)"><path d="M-8-6q-7 2-10-2q4-1 7-3z" fill="#6b4a33"/><ellipse cy="-7" rx="8" ry="6.5" fill="#8a5a3c"/><ellipse cx="2" cy="-5" rx="5" ry="4.5" fill="#e8743b"/><circle cx="6" cy="-13" r="4.6" fill="#8a5a3c"/><circle cx="7.4" cy="-13.8" r="1" fill="#1a1a1a"/><path d="M10.4-13l4 1.2-4 1.2z" fill="#f2c94c"/><path d="M-1-1v2M2-1v2" stroke="#4a3020" stroke-width="1.2"/></g>`;
+// Zusätze ab Stufe 6: dichtere Krone (hinten), Blüten, Früchte, Glanz und Vögel (vorne). Gezeichnet für den ausgewachsenen Baum.
+function zier(k, v){
+  const [cr, sh] = FARBE[k], typ = k === 'tanne' ? 'tanne' : k === 'birke' ? 'birke' : 'laub';
+  const gr = anteil(v, 5), bl = anteil(v, 6), fr = anteil(v, 7), pr = anteil(v, 8);
+  let hinten = '', vorne = '';
+  if (gr > 0){
+    if (typ === 'laub') hinten = [[-58,-196,26],[58,-192,26],[-6,-248,28],[-76,-150,20],[76,-148,20]].map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${f1(r*gr)}" fill="${sh}"/><circle cx="${x-4}" cy="${y-5}" r="${f1(r*.86*gr)}" fill="${cr}"/>`).join('');
+    else if (typ === 'birke') hinten = [[-38,-236,18,30],[38,-232,18,30],[0,-272,16,22]].map(([x,y,rx,ry]) => `<ellipse cx="${x}" cy="${y}" rx="${f1(rx*gr)}" ry="${f1(ry*gr)}" fill="${sh}"/><ellipse cx="${x-3}" cy="${y-4}" rx="${f1(rx*.86*gr)}" ry="${f1(ry*.86*gr)}" fill="${cr}"/>`).join('');
+    else {
+      const w = 64 + 22*gr;
+      hinten = `<path d="M0-112C${f1(-w*.25)}-86 ${f1(-w*.7)}-52 ${f1(-w)}-36Q0-26 ${f1(w)}-36C${f1(w*.7)}-52 ${f1(w*.25)}-86 0-112Z" fill="${sh}"/>`;
+      vorne += `<path d="M0 ${f1(-256-18*gr)}C-4-250-8-244-12-238Q0-235 12-238C8-244 4-250 0 ${f1(-256-18*gr)}Z" fill="${cr}"/>`;
+    }
+  }
+  const P = PUNKTE[typ], n = a => Math.round(a*P.length);
+  vorne += P.slice(0, n(bl)).map(([x,y]) => BLUETE[k](x, y)).join('');
+  vorne += P.slice(0, n(fr)).map(([x,y], i) => FRUCHT[k](x + (i%2 ? 7 : -7), y + 9)).join('');
+  if (pr > 0){
+    vorne += P.slice(0, Math.round(pr*6)).map(([x,y]) => `<path transform="translate(${x+10} ${y-10})" d="M0-5L1.2-1.2 5 0 1.2 1.2 0 5-1.2 1.2-5 0-1.2-1.2Z" fill="#fff3b0"/>`).join('');
+    const V = VOEGEL[typ];
+    if (pr > .3) vorne += vogel(V[0][0], V[0][1], false);
+    if (pr > .75) vorne += vogel(V[1][0], V[1][1], true);
+  }
+  return [hinten, vorne];
+}
+// v: Stufe 0 (Samen) bis 9 (Prachtbaum), auch Zwischenwerte für fließendes Wachsen.
+function baum(k, v, dead){
+  v = Math.max(0, Math.min(9, v));
+  const s = skal(v), basis = baumG(k, vZuG(v), dead);
+  const [hinten, vorne] = !dead && v > 5 ? zier(k, v) : ['', ''];
+  const inhalt = hinten + basis + vorne;
+  return s === 1 ? inhalt : `<g transform="scale(${f1(s*100)/100})">${inhalt}</g>`;
+}
+function hoehe(v){
+  if (v >= 5) return (274 + (v > 8 ? 22 : 0))*skal(v);
+  const g = vZuG(v); if (g < .25) return 64;
+  return 74 + 196*(1 - Math.pow(1 - (g-.25)/.75, 1.6));
+}
+function box(v){ const h = hoehe(v) + 10, w = v >= 5 ? 200*skal(v) : Math.max(76, h*.78); return `${f1(-w/2)} ${f1(-h)} ${f1(w)} ${f1(h+14)}`; }
+const stufeVon = t => t.ok ? Math.round(t.v) : 4;
+const symbol = t => t.ok ? `s-${t.s}-${stufeVon(t)}` : `w-${t.s}`;
+function stufenLeiste(k, N, jetzt){
+  const b = box(N-1);
+  $('stufen').innerHTML = Array.from({length: N}, (_, i) => `<svg class="${i <= jetzt ? 'da' : ''}${i === jetzt ? ' jetzt' : ''}" viewBox="${b}"><title>${FORMEN[i][0]}</title><use href="#s-${k}-${i}"/></svg>`).join('');
+}
+
 /* ---------- Hilfen ---------- */
 const zwei = n => String(n).padStart(2,'0');
 function uhr(sec){ sec = Math.max(0, sec); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60; return h ? `${h}:${zwei(m)}:${zwei(s)}` : `${zwei(m)}:${zwei(s)}`; }
@@ -569,16 +656,16 @@ function imZeitraum(ts){
 function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function zufall(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function mischen(n, seed){ const r = zufall(seed), a = [...Array(n).keys()]; for (let i = n-1; i > 0; i--){ const j = Math.floor(r()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
-function stufe(g){ return STUFEN.find(s => g < s[0]); }
 function fortschritt(r, now){ return Math.max(0, Math.min(1, (now - r.start) / (r.end - r.start))); }
 
 /* ---------- Bühne (Timer-Ansicht) ---------- */
 let lastG = -1, lastSec = -1, lastStufe = '';
 const oben = () => { document.querySelector('main').scrollTop = 0; };
-function zeichneBuehne(k, g, dead, geist){
-  $('baumInnen').innerHTML = (geist ? `<g opacity=".17">${baum(k, 1, false)}</g>` : '') + baum(k, g, dead);
+function zeichneBuehne(k, v, dead, geist, L){
+  $('baum').setAttribute('transform', `translate(180 252) scale(${f1(72/skal(L))/100})`);
+  $('baumInnen').innerHTML = (geist ? `<g opacity=".17">${baum(k, L, false)}</g>` : '') + baum(k, v, dead);
   $('buehne').classList.toggle('welk', !!dead); $('bar').classList.toggle('welk', !!dead);
-  $('buehneTitel').textContent = dead ? `${NAME[k]}, verwelkt` : g >= 1 ? `${NAME[k]}, ausgewachsen` : geist ? `${NAME[k]}, noch nicht gepflanzt` : `${NAME[k]}, ${Math.floor(g*100)} Prozent gewachsen`;
+  $('buehneTitel').textContent = dead ? `${NAME[k]}, verwelkt` : geist ? `${NAME[k]}, noch nicht gepflanzt` : `${NAME[k]}: ${FORMEN[Math.min(9, Math.floor(v + 1e-6))][0]}`;
 }
 function ring(g){ $('balken').style.width = f1(Math.max(0, Math.min(1, g))*100) + '%'; }
 function ruhe(){
@@ -586,10 +673,11 @@ function ruhe(){
   lastG = -1; lastSec = -1; lastStufe = '';
   document.body.classList.remove('laeuft');
   $('setup').hidden = false; $('lauf').hidden = true;
-  zeichneBuehne(S.last.s, 0, false, true); ring(0);
+  const N = stufenZahl(S.last.m);
+  zeichneBuehne(S.last.s, 0, false, true, N-1); ring(0); stufenLeiste(S.last.s, N, -1);
   $('phase').textContent = 'Bereit zum Pflanzen';
   $('zeit').textContent = uhr(S.last.m*60);
-  $('hinweis').textContent = 'Stell die Zeit ein und starte. Dein Baum wächst, solange du dranbleibst.';
+  $('hinweis').textContent = `${N} Stufen bis zur Endform „${FORMEN[N-1][0]}“. Je länger du dranbleibst, desto prächtiger wird dein Baum.`;
   $('tabUhr').textContent = '';
 }
 function laufAnsicht(nachOben){
@@ -620,10 +708,10 @@ function tick(){
       : 'Aufgeben lässt den Baum verwelken.';
   }
   if (lastG < 0 || g - lastG > .003){
-    lastG = g; zeichneBuehne(r.s, g, false, false); ring(g);
-    const st = stufe(g);
-    $('phase').textContent = `${st[1]} · ${Math.floor(g*100)} %`;
-    if (st[1] !== lastStufe){ lastStufe = st[1]; $('hinweis').textContent = st[2]; }
+    const N = stufenZahl(r.m), v = g*(N-1), i = Math.min(N-1, Math.floor(v + 1e-6));
+    lastG = g; zeichneBuehne(r.s, v, false, false, N-1); ring(g);
+    $('phase').textContent = `Stufe ${i+1} von ${N} · ${FORMEN[i][0]} · ${Math.floor(g*100)} %`;
+    if (i !== lastStufe){ lastStufe = i; $('hinweis').textContent = FORMEN[i][1]; stufenLeiste(r.s, N, i); }
   }
 }
 // Laufende Runde nach Neuladen, aus einem anderen Tab/Gerät oder aus hot-Daten fortsetzen.
@@ -659,7 +747,8 @@ function fertig(ok, why, weg, bei){
   const r = S.run; if (!r) return;
   const jetzt = Date.now(), now = bei ? Math.min(jetzt, bei) : jetzt;
   const f = ok ? r.m : Math.min(r.m, (now - r.start)/60000);
-  const t = {id: r.id, s: r.s, m: r.m, t: ok ? r.end : now, ok, f: f1(f), g: ok ? 1 : Math.round(fortschritt(r, now)*100)/100, task: r.task};
+  const N = stufenZahl(r.m), gp = fortschritt(r, now);
+  const t = {id: r.id, s: r.s, m: r.m, t: ok ? r.end : now, ok, f: f1(f), g: ok ? 1 : Math.round(gp*100)/100, v: ok ? N-1 : Math.round(gp*(N-1)*100)/100, task: r.task};
   if (why) t.why = why;
   S.trees.push(t); S.trees.sort(nachZeit);
   S.run = null; S.runAt = Math.max(ok ? Math.min(jetzt, r.end) : now, S.runAt + 1);
@@ -669,8 +758,8 @@ function fertig(ok, why, weg, bei){
   document.body.classList.remove('laeuft');
   $('tabUhr').textContent = '';
   $('lauf').hidden = true;
-  zeichneBuehne(t.s, ok ? 1 : Math.max(t.g, .3), !ok, false); ring(ok ? 1 : t.g);
-  $('phase').textContent = ok ? 'Ausgewachsen' : 'Verwelkt';
+  zeichneBuehne(t.s, ok ? t.v : Math.max(t.v, 2), !ok, false, N-1); ring(ok ? 1 : t.g); stufenLeiste(t.s, N, ok ? N-1 : Math.floor(t.v));
+  $('phase').textContent = ok ? `Ausgewachsen · ${FORMEN[N-1][0]}` : 'Verwelkt';
   $('zeit').textContent = ok ? uhr(0) : uhr(Math.round((r.end - now)/1000));
   if (ok){ neuId = t.id; if (!weg) klingeln(); }
   zaehler(); if (!$('wald').hidden) renderWald(); if (!$('erfolge').hidden) renderErfolge();
@@ -687,14 +776,14 @@ const zumWald = () => { location.hash = '#wald'; ruhe(); };
 function ergebnis(t, weg, neu){
   const name = DEIN[t.s], klein = name.replace('Dein','dein');
   if (t.ok){
-    dialog({art: 'ergebnis', titel: 'Geschafft!', bild: baum(t.s, 1, false), box: '-120 -272 240 290',
+    dialog({art: 'ergebnis', titel: 'Geschafft!', bild: baum(t.s, t.v, false), box: box(t.v),
       text: weg ? `Während du weg warst, ist ${klein} fertig gewachsen. ${t.m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`
-                : `${name} ist ausgewachsen und steht jetzt in deinem Wald. ${t.m} Minuten Fokus!`,
+                : `${name} ist zum ${FORMEN[t.v][0]} gewachsen und steht jetzt in deinem Wald. ${t.m} Minuten Fokus!`,
       extra: neu && neu.length ? `<p class="lbl">${neu.length === 1 ? 'Neuer Erfolg' : 'Neue Erfolge'}</p>` + neu.map(e => `<div class="neuerfolg">${medaille(e, true)}<span><b>${e.t}</b>${e.d}</span></div>`).join('') : '',
       knoepfe: [['Zum Wald','btn', zumWald], ['Noch eine Runde','btn zweit', nochmal]], zu: ruhe});
   } else {
-    const gw = Math.max(t.g, .3), ew = gw < .25 ? 0 : 1 - Math.pow(1 - (gw-.25)/.75, 1.6), hb = Math.max(110, 100 + 175*ew);
-    dialog({art: 'ergebnis', titel: 'Dein Baum ist verwelkt', bild: baum(t.s, gw, true), box: `${f1(-hb*.415)} ${f1(-hb+14)} ${f1(hb*.83)} ${f1(hb)}`,
+    const vw = Math.max(t.v, 2);
+    dialog({art: 'ergebnis', titel: 'Dein Baum ist verwelkt', bild: baum(t.s, vw, true), box: box(vw),
       text: t.why === 'weg' ? `Du warst zu lange außerhalb der App (strenger Modus). Nach ${minText(t.f)} ist ${klein} verwelkt und kommt nicht in den Wald.`
                             : `Du hast nach ${minText(t.f)} von ${t.m} min aufgegeben. ${name} kommt nicht in deinen Wald. Beim nächsten Mal klappt es!`,
       knoepfe: [['Nochmal versuchen','btn', nochmal], ['Zum Wald','btn zweit', zumWald]], zu: ruhe});
@@ -809,7 +898,7 @@ const X_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M
 function renderListe(){
   const arr = S.trees.filter(t => imZeitraum(t.t)).sort((a,b) => nachZeit(b,a));
   const zeig = arr.slice(0, listN);
-  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="-95 -272 190 290" aria-hidden="true"><use href="#${t.ok ? 's' : 'w'}-${t.s}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? `${NAME[t.s]} · ${t.m} min Fokus` : `verwelkt nach ${minText(t.f)} von ${t.m} min`} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="${esc((t.task || NAME[t.s]) + ' vom ' + datum(t.t) + ' löschen')}">${X_ICON}</button></li>`).join('')
+  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="${box(t.ok ? stufeVon(t) : 4)}" aria-hidden="true"><use href="#${symbol(t)}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? `${FORMEN[stufeVon(t)][0]} · ${t.m} min Fokus` : `verwelkt nach ${minText(t.f)} von ${t.m} min`} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="${esc((t.task || NAME[t.s]) + ' vom ' + datum(t.t) + ' löschen')}">${X_ICON}</button></li>`).join('')
     : `<li class="nix">Noch keine Einträge in diesem Zeitraum.</li>`;
   $('mehr').hidden = arr.length <= listN;
 }
@@ -840,7 +929,7 @@ function renderForest(force){
   let sterne = '';
   for (let i = 0; i < 18; i++) sterne += `<circle class="stern" cx="${f1(rnd()*W)}" cy="${f1(8+rnd()*(TOP-70))}" r="${f1(.8+rnd()*1.1)}"/>`;
   const berg = (y0, a) => `M0 ${y0} C${f1(W*.14)} ${y0-a} ${f1(W*.3)} ${y0-a*.2} ${f1(W*.46)} ${y0-a*.55} S${f1(W*.8)} ${y0-a*1.1} ${W} ${y0-a*.35} V${H} H0Z`;
-  const baeume = pos.map((p,j) => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="${j ? -1 : 0}" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#s-${p.t.s}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
+  const baeume = pos.map((p,j) => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="${j ? -1 : 0}" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + FORMEN[stufeVon(p.t)][0] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#${symbol(p.t)}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
   const svg = $('forest');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   svg.setAttribute('aria-label', list.length ? `Dein Wald mit ${list.length} ${list.length === 1 ? 'Baum' : 'Bäumen'}. Mit den Pfeiltasten von Baum zu Baum.` : 'Dein Wald, noch leer');
@@ -858,7 +947,7 @@ let infoVon = null;
 function zeigeInfo(i, el){
   const t = waldListe[i]; if (!t) return;
   const info = $('info');
-  info.innerHTML = `<b>${esc(t.task || NAME[t.s])}</b><span>${esc(NAME[t.s])} · ${t.m} min Fokus</span><span>${esc(datum(t.t))}</span><button type="button" class="linkbtn" id="infoDel">Baum entfernen</button>`;
+  info.innerHTML = `<b>${esc(t.task || NAME[t.s])}</b><span>${esc(NAME[t.s])} · ${FORMEN[stufeVon(t)][0]} · ${t.m} min Fokus</span><span>${esc(datum(t.t))}</span><button type="button" class="linkbtn" id="infoDel">Baum entfernen</button>`;
   info.hidden = false;
   const bb = $('waldbox').getBoundingClientRect(), r = el.getBoundingClientRect();
   const iw = info.offsetWidth, ih = info.offsetHeight;
@@ -1080,6 +1169,8 @@ const ERFOLGE = [
   {id:'tag240', t:'Rekordtag', d:'4 Stunden Fokus an einem Tag.', i:'stern', s:2, w:x => x.tagMin, z:240, e:'min'},
   {id:'m90', t:'Marathon', d:'Eine Fokuszeit von 90 Minuten geschafft.', i:'uhr', s:2, w:x => x.laengste, z:90, e:'min'},
   {id:'m180', t:'Ultramarathon', d:'3 Stunden am Stück fokussiert.', i:'uhr', s:3, w:x => x.laengste, z:180, e:'min'},
+  {id:'bluete', t:'Erste Blüte', d:'Einen blühenden Baum wachsen lassen (ab 60 min).', i:'blume', s:2, w:x => x.form >= 7 ? 1 : 0, z:1},
+  {id:'pracht', t:'Prachtbaum', d:'Einen Prachtbaum mit Vögeln wachsen lassen (ab 120 min).', i:'vogel', s:3, w:x => x.form >= 9 ? 1 : 0, z:1},
   {id:'h10', t:'10 Stunden', d:'Insgesamt 10 Stunden Fokus.', i:'sanduhr', s:1, w:x => x.minuten/60, z:10, e:'h'},
   {id:'h100', t:'100 Stunden', d:'Insgesamt 100 Stunden Fokus.', i:'sanduhr', s:3, w:x => x.minuten/60, z:100, e:'h'},
   {id:'arten', t:'Artenvielfalt', d:'Alle 5 Baumarten gepflanzt.', i:'blatt', s:2, w:x => x.arten, z:5},
@@ -1109,7 +1200,7 @@ function statistik(){
     if (h >= 4 && h < 7) frueh = 1;
     if (h >= 23 || h < 4) nacht = 1;
   }
-  return {anzahl: ok.length, serie, tagBaeume, tagMin, laengste, minuten, arten: new Set(ok.map(t => t.s)).size, okFolge, comeback, frueh, nacht, wochenende};
+  return {form: Math.max(0, ...ok.map(t => t.v)), anzahl: ok.length, serie, tagBaeume, tagMin, laengste, minuten, arten: new Set(ok.map(t => t.s)).size, okFolge, comeback, frueh, nacht, wochenende};
 }
 // Einmal erreicht, bleibt ein Erfolg – auch wenn später Bäume gelöscht werden.
 function pruefeErfolge(){
@@ -1135,6 +1226,8 @@ const SYMBOL = {
   pfeil: '<path d="M42 26a12 12 0 1 0 2 10" fill="none" stroke-width="3.6"/><path d="M45 16v11H34z"/>',
   sonne: '<circle cx="32" cy="36" r="8"/><path d="M32 18v6M18 36h6M40 36h6M22 26l4 4M42 26l-4 4M16 46h32" stroke-width="3" fill="none"/>',
   mond: '<path d="M38 16a16 16 0 1 0 10 25A13 13 0 0 1 38 16z"/>',
+  blume: '<circle cx="32" cy="22" r="7"/><circle cx="42" cy="30" r="7"/><circle cx="38" cy="42" r="7"/><circle cx="26" cy="42" r="7"/><circle cx="22" cy="30" r="7"/><circle cx="32" cy="33" r="5" opacity=".55"/>',
+  vogel: '<path d="M14 40q8-2 12-8q2-10 12-12q8 0 10 6l6 2-6 3q-2 10-14 13q-10 2-20-4z"/>',
   kalender: '<rect x="17" y="20" width="30" height="27" rx="5" fill="none" stroke-width="3.2"/><path d="M17 28h30M24 15v8M40 15v8" stroke-width="3.2"/><circle cx="25" cy="36" r="2.6"/><circle cx="32" cy="36" r="2.6"/><circle cx="39" cy="36" r="2.6"/>'
 };
 function medaille(e, frei){
@@ -1187,12 +1280,14 @@ function route(){
 }
 function bedienelemente(){
   $('chips').innerHTML = VORGABEN.map(m => `<button type="button" class="chip" data-m="${m}">${m} min</button>`).join('');
-  $('arten').innerHTML = ARTEN.map(k => `<button type="button" class="art" role="radio" data-k="${k}"><svg viewBox="-95 -272 190 290" aria-hidden="true"><use href="#s-${k}"/></svg><span>${KURZ[k]}</span></button>`).join('');
+  $('arten').innerHTML = ARTEN.map(k => `<button type="button" class="art" role="radio" data-k="${k}"><svg viewBox="${box(5)}" aria-hidden="true"><use href="#s-${k}-5"/></svg><span>${KURZ[k]}</span></button>`).join('');
 }
 function zeigeAuswahl(){
   for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.m === S.last.m);
   for (const b of $('arten').children){ const an = b.dataset.k === S.last.s; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; }
   $('dauer').value = S.last.m; $('dauerOut').textContent = S.last.m + ' min';
+  const L = endStufe(S.last.m);
+  for (const b of $('arten').children){ const sv = b.querySelector('svg'); sv.setAttribute('viewBox', box(L)); sv.querySelector('use').setAttribute('href', `#s-${b.dataset.k}-${L}`); }
   $('optWake').checked = S.set.wake; $('optTon').checked = S.set.sound; $('optStreng').checked = S.set.strict; $('optNotiz').checked = S.set.notif;
   if (!S.run && $('modal').hidden) ruhe();
 }
@@ -1270,7 +1365,7 @@ function binden(){
 
 /* ---------- Start ---------- */
 load();
-$('sprite').innerHTML = ARTEN.map(k => `<g id="s-${k}">${baum(k, 1, false)}</g><g id="w-${k}">${baum(k, .7, true)}</g>`).join('');
+$('sprite').innerHTML = ARTEN.map(k => Array.from({length: 10}, (_, i) => `<g id="s-${k}-${i}">${baum(k, i, false)}</g>`).join('') + `<g id="w-${k}">${baum(k, 4, true)}</g>`).join('');
 bedienelemente();
 $('aufgabe').value = S.last.task;
 thema(); zeigeAuswahl(); zaehler(); pruefeErfolge(); erfolgZaehler(); notizHinweis(); binden(); route();
