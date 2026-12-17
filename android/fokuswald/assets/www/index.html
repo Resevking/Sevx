@@ -232,14 +232,14 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="sprite"></defs></svg>
 
 <header class="top">
-  <a class="marke" href="#fokus" aria-label="Arbora – zum Timer">
+  <a class="marke" href="#fokus" aria-label="Arbora – zum Timer" data-i-aria="zumTimer">
     <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="16" r="15" fill="var(--glas)" stroke="var(--glaslinie)" stroke-width="1.5"/><rect x="15.6" y="15" width="2.8" height="10" rx="1.2" fill="#7a4f2e"/><circle cx="17" cy="13" r="7" fill="#46b36a"/><circle cx="14.6" cy="10.8" r="2" fill="#8be39b"/><path d="M8 11 A10 10 0 0 1 13 5.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="9" y="28" width="16" height="4" rx="2" fill="#7d5137"/></svg>
     Arbora
   </a>
-  <nav class="tabs" aria-label="Ansicht">
-    <a href="#fokus" id="tabFokus">Fokus<span class="uhr" id="tabUhr"></span></a>
-    <a href="#wald" id="tabWald">Wald <span class="n" id="anzahl">0</span></a>
-    <a href="#erfolge" id="tabErfolge">Erfolge <span class="n" id="erfolgN">0</span></a>
+  <nav class="tabs" aria-label="Ansicht" data-i-aria="ansicht">
+    <a href="#fokus" id="tabFokus"><span data-i="tabFokus">Fokus</span><span class="uhr" id="tabUhr"></span></a>
+    <a href="#wald" id="tabWald"><span data-i="tabWald">Wald</span> <span class="n" id="anzahl">0</span></a>
+    <a href="#erfolge" id="tabErfolge"><span data-i="tabErfolge">Erfolge</span> <span class="n" id="erfolgN">0</span></a>
   </nav>
   <button type="button" class="icon" id="themaBtn" aria-label="Dunkles Design einschalten">
     <svg class="sonnei" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -249,10 +249,10 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
 </header>
 
 <main>
-<section id="fokus" class="view" aria-label="Fokus-Timer">
+<section id="fokus" class="view" aria-label="Fokus-Timer" data-i-aria="fokusTimer">
   <div class="fgrid">
     <svg id="buehne" viewBox="0 0 360 380" role="img" aria-labelledby="buehneTitel">
-      <title id="buehneTitel">Dein Baum</title>
+      <title id="buehneTitel" data-i="deinBaum">Dein Baum</title>
       <defs>
         <linearGradient id="innen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="innen1"/><stop offset="1" class="innen2"/></linearGradient>
         <radialGradient id="glanz" cx="35%" cy="28%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".36"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset=".86" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></radialGradient>
@@ -292,58 +292,60 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
 
       <div id="setup" class="rechts">
         <div class="feld">
-          <label class="lbl" for="aufgabe">Woran arbeitest du? <span class="klein">(freiwillig)</span></label>
-          <input type="text" id="aufgabe" maxlength="60" placeholder="z. B. Mathe lernen" autocomplete="off" enterkeyhint="go">
+          <label class="lbl" for="aufgabe"><span data-i="aufgabeLbl">Woran arbeitest du?</span> <span class="klein" data-i="freiwillig">(freiwillig)</span></label>
+          <input type="text" id="aufgabe" maxlength="60" placeholder="z. B. Mathe lernen" data-i-ph="aufgabePh" autocomplete="off" enterkeyhint="go">
         </div>
         <div>
-          <span class="lbl" id="dauerLbl">Dauer</span>
+          <span class="lbl" id="dauerLbl" data-i="dauer">Dauer</span>
           <div class="chips" id="chips" role="group" aria-labelledby="dauerLbl"></div>
-          <div class="regler"><input type="range" id="dauer" min="5" max="180" step="5" value="25" aria-label="Dauer in Minuten"><output id="dauerOut" for="dauer">25 min</output></div>
+          <div class="regler"><input type="range" id="dauer" min="5" max="180" step="5" value="25" aria-label="Dauer in Minuten" data-i-aria="dauerAria"><output id="dauerOut" for="dauer">25 min</output></div>
         </div>
         <div>
-          <span class="lbl" id="artLbl">Baumart</span>
+          <span class="lbl" id="artLbl" data-i="baumart">Baumart</span>
           <div class="arten" id="arten" role="radiogroup" aria-labelledby="artLbl"></div>
         </div>
-        <button type="button" id="start" class="btn voll">Pflanzen und starten</button>
+        <button type="button" id="start" class="btn voll" data-i="start">Pflanzen und starten</button>
         <details class="opts" id="opts">
-          <summary>Einstellungen</summary>
-          <span class="lbl" id="modusLbl" style="margin-top:4px">Design</span>
-          <div class="modi" id="modi" role="group" aria-labelledby="modusLbl"><button type="button" data-t="auto">Automatisch</button><button type="button" data-t="hell">Hell</button><button type="button" data-t="dunkel">Dunkel</button></div>
-          <label class="sw"><input type="checkbox" id="optWake"> <span>Bildschirm bleibt an, solange der Timer läuft</span></label>
-          <label class="sw"><input type="checkbox" id="optTon"> <span>Ton, wenn der Baum fertig gewachsen ist</span></label>
-          <label class="sw"><input type="checkbox" id="optNotiz"> <span>Benachrichtigung, wenn der Baum fertig ist</span></label>
+          <summary data-i="einstellungen">Einstellungen</summary>
+          <span class="lbl" id="sprachLbl" style="margin-top:4px" data-i="sprache">Sprache</span>
+          <div class="modi" id="sprachen" role="group" aria-labelledby="sprachLbl"><button type="button" data-l="auto" data-i="auto">Automatisch</button><button type="button" data-l="de" lang="de">Deutsch</button><button type="button" data-l="en" lang="en">English</button><button type="button" data-l="fr" lang="fr">Français</button></div>
+          <span class="lbl" id="modusLbl" data-i="design">Design</span>
+          <div class="modi" id="modi" role="group" aria-labelledby="modusLbl"><button type="button" data-t="auto" data-i="auto">Automatisch</button><button type="button" data-t="hell" data-i="hell">Hell</button><button type="button" data-t="dunkel" data-i="dunkel">Dunkel</button></div>
+          <label class="sw"><input type="checkbox" id="optWake"> <span data-i="optWake">Bildschirm bleibt an, solange der Timer läuft</span></label>
+          <label class="sw"><input type="checkbox" id="optTon"> <span data-i="optTon">Ton, wenn der Baum fertig gewachsen ist</span></label>
+          <label class="sw"><input type="checkbox" id="optNotiz"> <span data-i="optNotiz">Benachrichtigung, wenn der Baum fertig ist</span></label>
           <p class="klein" id="notizHinweis" hidden></p>
-          <button type="button" class="btn zweit" id="notizBtn" style="min-height:44px;font-size:16px;margin:4px 0 8px" hidden>Android-Einstellungen öffnen</button>
-          <label class="sw"><input type="checkbox" id="optStreng"> <span>Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken</span></label>
-          <p class="klein rechtliches"><a href="datenschutz.html" id="dsLink">Datenschutz</a><span id="appVersion"></span></p>
+          <button type="button" class="btn zweit" id="notizBtn" style="min-height:44px;font-size:16px;margin:4px 0 8px" hidden data-i="notizBtn">Android-Einstellungen öffnen</button>
+          <label class="sw"><input type="checkbox" id="optStreng"> <span data-i="optStreng">Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken</span></label>
+          <p class="klein rechtliches"><a href="datenschutz.html" id="dsLink" data-i="datenschutz">Datenschutz</a><span id="appVersion"></span></p>
         </details>
       </div>
 
       <div id="lauf" hidden>
         <p class="wofuer" id="wofuer"></p>
-        <button type="button" id="aufgeben" class="btn zweit">Aufgeben</button>
-        <p class="klein" id="laufKlein">Aufgeben lässt den Baum verwelken.</p>
+        <button type="button" id="aufgeben" class="btn zweit" data-i="aufgeben">Aufgeben</button>
+        <p class="klein" id="laufKlein" data-i="aufgebenKlein">Aufgeben lässt den Baum verwelken.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section id="wald" class="view" aria-label="Dein Wald" hidden>
+<section id="wald" class="view" aria-label="Dein Wald" data-i-aria="deinWald" hidden>
   <div class="kopf">
     <div>
-      <h1>Dein Wald</h1>
+      <h1 data-i="deinWald">Dein Wald</h1>
       <p class="satz" id="waldSatz"></p>
     </div>
-    <div class="seg" id="zeitraum" role="group" aria-label="Zeitraum">
-      <button type="button" data-r="heute">Heute</button>
-      <button type="button" data-r="woche">7 Tage</button>
-      <button type="button" data-r="monat">30 Tage</button>
-      <button type="button" data-r="alle">Alles</button>
+    <div class="seg" id="zeitraum" role="group" aria-label="Zeitraum" data-i-aria="zeitraum">
+      <button type="button" data-r="heute" data-i="heute">Heute</button>
+      <button type="button" data-r="woche" data-i="tage7">7 Tage</button>
+      <button type="button" data-r="monat" data-i="tage30">30 Tage</button>
+      <button type="button" data-r="alle" data-i="alles">Alles</button>
     </div>
   </div>
   <div class="waldbox" id="waldbox">
     <svg id="forest" role="img" aria-label="Dein Wald" viewBox="0 0 800 380"></svg>
-    <div class="leer" id="leer" hidden><b>Hier ist noch alles leer</b><span>Jede Fokuszeit, die du durchziehst, pflanzt hier einen Baum.</span></div>
+    <div class="leer" id="leer" hidden><b>Hier ist noch alles leer</b><span data-i="leerS">Jede Fokuszeit, die du durchziehst, pflanzt hier einen Baum.</span></div>
     <div class="info" id="info" hidden></div>
   </div>
   <div class="sockel" aria-hidden="true"></div>
@@ -351,26 +353,26 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
   <div class="unten">
     <div class="zahlen glas" id="zahlen"></div>
     <div class="glas teil">
-      <h2>Letzte 7 Tage</h2>
+      <h2 data-i="letzte7">Letzte 7 Tage</h2>
       <div class="tage" id="tage"></div>
-      <p class="klein" style="margin-top:8px">Minuten Fokus pro Tag, nur gewachsene Bäume.</p>
+      <p class="klein" style="margin-top:8px" data-i="proTag">Minuten Fokus pro Tag, nur gewachsene Bäume.</p>
     </div>
     <div class="glas teil">
-      <h2 id="verlaufTitel" tabindex="-1">Verlauf</h2>
+      <h2 id="verlaufTitel" tabindex="-1" data-i="verlauf">Verlauf</h2>
       <ol id="liste"></ol>
-      <button type="button" id="mehr" class="btn zweit" hidden>Mehr anzeigen</button>
+      <button type="button" id="mehr" class="btn zweit" hidden data-i="mehr">Mehr anzeigen</button>
     </div>
   </div>
   <div class="fuss">
     <p class="klein" id="speicher">Gespeichert in diesem Browser.</p>
-    <button type="button" class="btn zweit" id="neu" style="min-height:44px;font-size:17px">Neuen Baum pflanzen</button>
+    <button type="button" class="btn zweit" id="neu" style="min-height:44px;font-size:17px" data-i="neu">Neuen Baum pflanzen</button>
   </div>
 </section>
 
-<section id="erfolge" class="view" aria-label="Erfolge" hidden>
+<section id="erfolge" class="view" aria-label="Erfolge" data-i-aria="erfolge" hidden>
   <div class="kopf">
     <div>
-      <h1>Erfolge</h1>
+      <h1 data-i="erfolge">Erfolge</h1>
       <p class="satz" id="erfolgSatz"></p>
     </div>
   </div>
@@ -395,10 +397,320 @@ const $ = id => document.getElementById(id);
 const KEY = 'fokuswald-v1';
 const GNADE = 10000;            // ms: so lange darf man ohne Folgen abbrechen / im strengen Modus weg sein
 const ARTEN = ['eiche','tanne','kirsche','birke','ahorn'];
-const NAME = {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirschbaum',birke:'Birke',ahorn:'Ahorn'};
-const KURZ = {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirsche',birke:'Birke',ahorn:'Ahorn'};
-const DEIN = {eiche:'Deine Eiche',tanne:'Deine Tanne',kirsche:'Dein Kirschbaum',birke:'Deine Birke',ahorn:'Dein Ahorn'};
 const VORGABEN = [10,15,25,45,60,90];
+/* ---------- Sprachen: Deutsch, Englisch, Französisch ---------- */
+const SPRACHEN = {
+  de: {
+    locale: 'de-DE',
+    namen: {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirschbaum',birke:'Birke',ahorn:'Ahorn'},
+    kurz: {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirsche',birke:'Birke',ahorn:'Ahorn'},
+    dein: {eiche:'Deine Eiche',tanne:'Deine Tanne',kirsche:'Dein Kirschbaum',birke:'Deine Birke',ahorn:'Dein Ahorn'},
+    deinK: {eiche:'deine Eiche',tanne:'deine Tanne',kirsche:'deinen Kirschbaum',birke:'deine Birke',ahorn:'deinen Ahorn'},
+    deinN: {eiche:'deine Eiche',tanne:'deine Tanne',kirsche:'dein Kirschbaum',birke:'deine Birke',ahorn:'dein Ahorn'},
+    formen: [
+      ['Samen', 'Der Samen liegt in der Erde. Jetzt heißt es: dranbleiben.'],
+      ['Keimling', 'Ein Keimling! Leg das Handy weg und konzentrier dich.'],
+      ['Setzling', 'Dein Setzling bekommt die ersten richtigen Blätter.'],
+      ['Bäumchen', 'Ein kleines Bäumchen. Weiter so!'],
+      ['Junger Baum', 'Der junge Baum streckt sich nach oben.'],
+      ['Baum', 'Ein richtiger Baum! Bleib dran.'],
+      ['Großer Baum', 'Er wird groß und kräftig, die Krone wird dichter.'],
+      ['Blühender Baum', 'Dein Baum fängt an zu blühen.'],
+      ['Früchtebaum', 'Jetzt trägt er sogar Früchte.'],
+      ['Prachtbaum', 'Ein Prachtbaum! Die ersten Vögel ziehen ein.']
+    ],
+    t: {
+      zumTimer:'Arbora – zum Timer', ansicht:'Ansicht', tabFokus:'Fokus', tabWald:'Wald', tabErfolge:'Erfolge',
+      fokusTimer:'Fokus-Timer', deinBaum:'Dein Baum', bereit:'Bereit zum Pflanzen',
+      aufgabeLbl:'Woran arbeitest du?', freiwillig:'(freiwillig)', aufgabePh:'z. B. Mathe lernen',
+      dauer:'Dauer', dauerAria:'Dauer in Minuten', baumart:'Baumart', start:'Pflanzen und starten',
+      einstellungen:'Einstellungen', design:'Design', auto:'Automatisch', hell:'Hell', dunkel:'Dunkel', sprache:'Sprache',
+      optWake:'Bildschirm bleibt an, solange der Timer läuft', optTon:'Ton, wenn der Baum fertig gewachsen ist',
+      optNotiz:'Benachrichtigung, wenn der Baum fertig ist', notizBtn:'Android-Einstellungen öffnen',
+      optStreng:'Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken',
+      datenschutz:'Datenschutz', aufgeben:'Aufgeben', aufgebenKlein:'Aufgeben lässt den Baum verwelken.',
+      deinWald:'Dein Wald', zeitraum:'Zeitraum', heute:'Heute', tage7:'7 Tage', tage30:'30 Tage', alles:'Alles',
+      leerB:'Hier ist noch alles leer', leerS:'Jede Fokuszeit, die du durchziehst, pflanzt hier einen Baum.',
+      leerZeitraum:'In diesem Zeitraum ist noch nichts gewachsen', letzte7:'Letzte 7 Tage',
+      proTag:'Minuten Fokus pro Tag, nur gewachsene Bäume.', verlauf:'Verlauf', mehr:'Mehr anzeigen',
+      neu:'Neuen Baum pflanzen', erfolge:'Erfolge',
+      gnade:'In den ersten 10 Sekunden kannst du ohne Folgen abbrechen.',
+      wachStreng:'Achtung: Der Bildschirm kann hier nicht wach gehalten werden. Geht er aus, welkt der Baum im strengen Modus.',
+      wachNormal:'Der Bildschirm kann hier nicht wach gehalten werden. Der Timer läuft trotzdem weiter.',
+      tonTippen:'Tippe einmal irgendwo hin, damit am Ende der Ton spielen kann.',
+      abgebrochen:'Abgebrochen. Es ist kein Baum verwelkt.', geschafft:'Geschafft!', verwelktTitel:'Dein Baum ist verwelkt',
+      verwelkt:'Verwelkt', frageTitel:'Wirklich aufgeben?', weitermachen:'Weitermachen', zumWald:'Zum Wald',
+      nochEine:'Noch eine Runde', nochmal:'Nochmal versuchen', wenigerMin:'weniger als 1 min',
+      keine:'Noch keine Einträge in diesem Zeitraum.', baumEntfernt:'Baum entfernt.', eintragEntfernt:'Eintrag entfernt.',
+      rueck:'Rückgängig', baumEntfernen:'Baum entfernen', woanders:'Diese Runde wurde woanders beendet.',
+      waldLeer:'Noch steht hier kein einziger Baum. Starte deine erste Fokuszeit, dann wächst dein Wald Baum für Baum.',
+      waldAriaLeer:'Dein Wald, noch leer', zFokus:'Fokuszeit',
+      sLokalApp:'Gespeichert auf diesem Handy.', sLokalBrowser:'Gespeichert in diesem Browser.',
+      sFehlerApp:'Achtung: Speichern klappt gerade nicht. Dein Wald geht beim Schließen verloren.',
+      sFehlerBrowser:'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.',
+      sLaedt:'Verbinde mit deinem Konto …', sOk:'In deinem Claude-Konto gesichert, auf all deinen Geräten gleich.',
+      sFehlerLokal:'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.',
+      sFehlerKein:'Sicherung im Konto klappt gerade nicht, und dieser Browser speichert nichts. Lass die Seite offen, bis es wieder klappt.',
+      sVoll:'Die Sicherung im Konto ist voll. Dein Wald bleibt in diesem Browser gespeichert.',
+      notizAus:'Benachrichtigungen sind für Arbora in den Android-Einstellungen ausgeschaltet.',
+      notizNichtHier:'Benachrichtigungen gibt es hier nicht. In der Android-App klappt es.',
+      notizBlockiert:'Benachrichtigungen sind hier blockiert. In der Android-App klappt es.',
+      notizBrowser:'Im Browser kommt die Meldung nur, solange die Seite offen ist. In der Android-App auch, wenn sie zu ist.',
+      komm:'Komm zurück!', themaHell:'Helles Design einschalten', themaDunkel:'Dunkles Design einschalten'
+    },
+    f: {
+      stufenInfo: (N, form) => `${N} Stufen bis zur Endform „${form}“. Je länger du dranbleibst, desto prächtiger wird dein Baum.`,
+      stufe: (i, N, form, p) => `Stufe ${i} von ${N} · ${form} · ${p} %`,
+      abbrechen: s => `Abbrechen (noch ${s} s ohne Folgen)`,
+      notifFertig: d => `${d} ist ausgewachsen und steht jetzt in deinem Wald.`,
+      notifWelk: d => `${d} ist verwelkt und kommt nicht in deinen Wald.`,
+      ausgewachsen: form => `Ausgewachsen · ${form}`,
+      frageText: dn => `Wenn du jetzt aufhörst, verwelkt ${dn} und kommt nicht in deinen Wald.`,
+      wegFertig: (dn, m) => `Während du weg warst, ist ${dn} fertig gewachsen. ${m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`,
+      fertigText: (d, form, m) => `${d} ist ausgewachsen und steht jetzt in deinem Wald. Endform: ${form}, ${m} Minuten Fokus!`,
+      neueErfolge: n => n === 1 ? 'Neuer Erfolg' : 'Neue Erfolge',
+      welkWeg: (mt, dn) => `Du warst zu lange außerhalb der App (strenger Modus). Nach ${mt} ist ${dn} verwelkt und kommt nicht in den Wald.`,
+      welkAuf: (mt, m, d) => `Du hast nach ${mt} von ${m} min aufgegeben. ${d} kommt nicht in deinen Wald. Beim nächsten Mal klappt es!`,
+      titelWelk: n => `${n}, verwelkt`, titelGeist: n => `${n}, noch nicht gepflanzt`,
+      wann: r => ({heute:'Heute', woche:'In den letzten 7 Tagen', monat:'In den letzten 30 Tagen', alle:'Bisher'})[r],
+      waldSatz: (w, n, d, welk) => `${w} ${n === 1 ? 'ist 1 Baum' : `sind ${n} Bäume`} gewachsen, das sind ${d} konzentrierte Zeit.${welk ? ` ${welk} ${welk === 1 ? 'ist' : 'sind'} verwelkt.` : ''}`,
+      waldNichts: w => `${w} ist noch kein Baum gewachsen. Starte eine Fokuszeit!`,
+      zBaum: n => n === 1 ? 'Baum gewachsen' : 'Bäume gewachsen', zWelk: () => 'verwelkt',
+      zSerie: n => n === 1 ? 'Tag in Folge' : 'Tage in Folge',
+      waldHinweis: (max, n) => `Zu sehen sind die neuesten ${max} von ${n} Bäumen. Alle zählen in den Zahlen unten.`,
+      waldAria: n => `Dein Wald mit ${n} ${n === 1 ? 'Baum' : 'Bäumen'}. Mit den Pfeiltasten von Baum zu Baum.`,
+      okZeile: (form, m) => `${form} · ${m} min Fokus`, welkZeile: (mt, m) => `verwelkt nach ${mt} von ${m} min`,
+      loeschenAria: (was, d) => `${was} vom ${d} löschen`, minFokus: m => `${m} min Fokus`,
+      laufTitel: d => `${d} wächst`, laufTask: t => `${t} · bleib dran`,
+      laufText: k => `Bleib dran, dann kommt ${['eiche','tanne','birke'].includes(k) ? 'sie' : 'er'} in deinen Wald.`,
+      warnText: dn => `Noch 10 Sekunden, sonst verwelkt ${dn}.`,
+      erfolgSatz: (f, n) => `${f} von ${n} freigeschaltet.` + (f < n ? ' Jede geschaffte Fokuszeit bringt dich näher an den nächsten.' : ' Du hast alle geschafft!'),
+      geschafftAm: d => `Geschafft am ${d}`, prozent: p => `${p} Prozent`, version: v => `Version ${v}`
+    }
+  },
+  en: {
+    locale: 'en-GB',
+    namen: {eiche:'Oak',tanne:'Fir',kirsche:'Cherry tree',birke:'Birch',ahorn:'Maple'},
+    kurz: {eiche:'Oak',tanne:'Fir',kirsche:'Cherry',birke:'Birch',ahorn:'Maple'},
+    dein: {eiche:'Your oak',tanne:'Your fir',kirsche:'Your cherry tree',birke:'Your birch',ahorn:'Your maple'},
+    deinK: {eiche:'your oak',tanne:'your fir',kirsche:'your cherry tree',birke:'your birch',ahorn:'your maple'},
+    deinN: {eiche:'your oak',tanne:'your fir',kirsche:'your cherry tree',birke:'your birch',ahorn:'your maple'},
+    formen: [
+      ['Seed', 'The seed is in the ground. Now it’s all about staying focused.'],
+      ['Sprout', 'A sprout! Put your phone down and concentrate.'],
+      ['Seedling', 'Your seedling is getting its first real leaves.'],
+      ['Sapling', 'A small sapling. Keep it up!'],
+      ['Young tree', 'The young tree is reaching upwards.'],
+      ['Tree', 'A real tree! Stay with it.'],
+      ['Big tree', 'It’s growing big and strong, and the crown is getting thicker.'],
+      ['Blossoming tree', 'Your tree is starting to blossom.'],
+      ['Fruit tree', 'Now it’s even bearing fruit.'],
+      ['Magnificent tree', 'A magnificent tree! The first birds are moving in.']
+    ],
+    t: {
+      zumTimer:'Arbora – go to timer', ansicht:'View', tabFokus:'Focus', tabWald:'Forest', tabErfolge:'Badges',
+      fokusTimer:'Focus timer', deinBaum:'Your tree', bereit:'Ready to plant',
+      aufgabeLbl:'What are you working on?', freiwillig:'(optional)', aufgabePh:'e.g. study maths',
+      dauer:'Duration', dauerAria:'Duration in minutes', baumart:'Tree type', start:'Plant and start',
+      einstellungen:'Settings', design:'Theme', auto:'Automatic', hell:'Light', dunkel:'Dark', sprache:'Language',
+      optWake:'Keep the screen on while the timer runs', optTon:'Play a sound when the tree has finished growing',
+      optNotiz:'Notify me when the tree is done', notizBtn:'Open Android settings',
+      optStreng:'Strict mode: leaving the app for more than 10 seconds makes the tree wither',
+      datenschutz:'Privacy', aufgeben:'Give up', aufgebenKlein:'Giving up makes the tree wither.',
+      deinWald:'Your forest', zeitraum:'Period', heute:'Today', tage7:'7 days', tage30:'30 days', alles:'All',
+      leerB:'Nothing here yet', leerS:'Every focus session you complete plants a tree here.',
+      leerZeitraum:'Nothing has grown in this period yet', letzte7:'Last 7 days',
+      proTag:'Focus minutes per day, grown trees only.', verlauf:'History', mehr:'Show more',
+      neu:'Plant a new tree', erfolge:'Badges',
+      gnade:'You can cancel without penalty during the first 10 seconds.',
+      wachStreng:'Warning: the screen can’t be kept on here. If it turns off, the tree withers in strict mode.',
+      wachNormal:'The screen can’t be kept on here. The timer keeps running anyway.',
+      tonTippen:'Tap anywhere once so the sound can play at the end.',
+      abgebrochen:'Cancelled. No tree withered.', geschafft:'Well done!', verwelktTitel:'Your tree withered',
+      verwelkt:'Withered', frageTitel:'Really give up?', weitermachen:'Keep going', zumWald:'Go to forest',
+      nochEine:'One more round', nochmal:'Try again', wenigerMin:'less than 1 min',
+      keine:'No entries in this period yet.', baumEntfernt:'Tree removed.', eintragEntfernt:'Entry removed.',
+      rueck:'Undo', baumEntfernen:'Remove tree', woanders:'This round was ended elsewhere.',
+      waldLeer:'There isn’t a single tree here yet. Start your first focus session and your forest will grow tree by tree.',
+      waldAriaLeer:'Your forest, still empty', zFokus:'Focus time',
+      sLokalApp:'Saved on this phone.', sLokalBrowser:'Saved in this browser.',
+      sFehlerApp:'Warning: saving isn’t working right now. Your forest will be lost when you close the app.',
+      sFehlerBrowser:'Warning: this browser doesn’t save anything. Your forest will be lost when you close it.',
+      sLaedt:'Connecting to your account …', sOk:'Backed up in your Claude account, the same on all your devices.',
+      sFehlerLokal:'Backing up to your account isn’t working right now. Your forest is saved in this browser.',
+      sFehlerKein:'Backing up to your account isn’t working right now, and this browser doesn’t save anything. Keep the page open until it works again.',
+      sVoll:'Your account backup is full. Your forest stays saved in this browser.',
+      notizAus:'Notifications for Arbora are turned off in Android settings.',
+      notizNichtHier:'Notifications aren’t available here. They work in the Android app.',
+      notizBlockiert:'Notifications are blocked here. They work in the Android app.',
+      notizBrowser:'In the browser, the notification only appears while the page is open. In the Android app it also works when the app is closed.',
+      komm:'Come back!', themaHell:'Switch to light theme', themaDunkel:'Switch to dark theme'
+    },
+    f: {
+      stufenInfo: (N, form) => `${N} stages to the final form “${form}”. The longer you stay focused, the more magnificent your tree becomes.`,
+      stufe: (i, N, form, p) => `Stage ${i} of ${N} · ${form} · ${p}%`,
+      abbrechen: s => `Cancel (${s} s left without penalty)`,
+      notifFertig: d => `${d} is fully grown and now stands in your forest.`,
+      notifWelk: d => `${d} withered and won’t join your forest.`,
+      ausgewachsen: form => `Fully grown · ${form}`,
+      frageText: dn => `If you stop now, ${dn} will wither and won’t join your forest.`,
+      wegFertig: (dn, m) => `While you were away, ${dn} finished growing. ${m} minutes of focus, and the tree now stands in your forest.`,
+      fertigText: (d, form, m) => `${d} is fully grown and now stands in your forest. Final form: ${form}, ${m} minutes of focus!`,
+      neueErfolge: n => n === 1 ? 'New badge' : 'New badges',
+      welkWeg: (mt, dn) => `You were away from the app for too long (strict mode). After ${mt}, ${dn} withered and won’t join the forest.`,
+      welkAuf: (mt, m, d) => `You gave up after ${mt} of ${m} min. ${d} won’t join your forest. You’ll make it next time!`,
+      titelWelk: n => `${n}, withered`, titelGeist: n => `${n}, not planted yet`,
+      wann: r => ({heute:'Today', woche:'In the last 7 days', monat:'In the last 30 days', alle:'So far'})[r],
+      waldSatz: (w, n, d, welk) => `${w}, ${n === 1 ? '1 tree has' : `${n} trees have`} grown: ${d} of focused time.${welk ? ` ${welk} withered.` : ''}`,
+      waldNichts: w => `${w}, no tree has grown yet. Start a focus session!`,
+      zBaum: n => n === 1 ? 'tree grown' : 'trees grown', zWelk: () => 'withered',
+      zSerie: n => n === 1 ? 'day in a row' : 'days in a row',
+      waldHinweis: (max, n) => `Showing the newest ${max} of ${n} trees. All of them count in the numbers below.`,
+      waldAria: n => `Your forest with ${n} ${n === 1 ? 'tree' : 'trees'}. Use the arrow keys to move between trees.`,
+      okZeile: (form, m) => `${form} · ${m} min focus`, welkZeile: (mt, m) => `withered after ${mt} of ${m} min`,
+      loeschenAria: (was, d) => `Delete ${was} from ${d}`, minFokus: m => `${m} min focus`,
+      laufTitel: d => `${d} is growing`, laufTask: t => `${t} · stay focused`,
+      laufText: () => 'Stay focused and it will join your forest.',
+      warnText: dn => `10 seconds left, or ${dn} will wither.`,
+      erfolgSatz: (f, n) => `${f} of ${n} unlocked.` + (f < n ? ' Every completed focus session brings you closer to the next one.' : ' You got them all!'),
+      geschafftAm: d => `Earned on ${d}`, prozent: p => `${p} percent`, version: v => `Version ${v}`
+    }
+  },
+  fr: {
+    locale: 'fr-FR',
+    namen: {eiche:'Chêne',tanne:'Sapin',kirsche:'Cerisier',birke:'Bouleau',ahorn:'Érable'},
+    kurz: {eiche:'Chêne',tanne:'Sapin',kirsche:'Cerisier',birke:'Bouleau',ahorn:'Érable'},
+    dein: {eiche:'Ton chêne',tanne:'Ton sapin',kirsche:'Ton cerisier',birke:'Ton bouleau',ahorn:'Ton érable'},
+    deinK: {eiche:'ton chêne',tanne:'ton sapin',kirsche:'ton cerisier',birke:'ton bouleau',ahorn:'ton érable'},
+    deinN: {eiche:'ton chêne',tanne:'ton sapin',kirsche:'ton cerisier',birke:'ton bouleau',ahorn:'ton érable'},
+    formen: [
+      ['Graine', 'La graine est en terre. Maintenant, reste concentré.'],
+      ['Pousse', 'Une pousse ! Pose ton téléphone et concentre-toi.'],
+      ['Plantule', 'Ta plantule reçoit ses premières vraies feuilles.'],
+      ['Arbrisseau', 'Un petit arbrisseau. Continue comme ça !'],
+      ['Jeune arbre', 'Le jeune arbre s’élance vers le ciel.'],
+      ['Arbre', 'Un vrai arbre ! Ne lâche rien.'],
+      ['Grand arbre', 'Il devient grand et fort, sa couronne s’épaissit.'],
+      ['Arbre en fleurs', 'Ton arbre commence à fleurir.'],
+      ['Arbre fruitier', 'Il porte même des fruits maintenant.'],
+      ['Arbre majestueux', 'Un arbre majestueux ! Les premiers oiseaux s’y installent.']
+    ],
+    t: {
+      zumTimer:'Arbora – aller au minuteur', ansicht:'Vue', tabFokus:'Focus', tabWald:'Forêt', tabErfolge:'Succès',
+      fokusTimer:'Minuteur de concentration', deinBaum:'Ton arbre', bereit:'Prêt à planter',
+      aufgabeLbl:'Sur quoi travailles-tu ?', freiwillig:'(facultatif)', aufgabePh:'ex. réviser les maths',
+      dauer:'Durée', dauerAria:'Durée en minutes', baumart:'Type d’arbre', start:'Planter et démarrer',
+      einstellungen:'Réglages', design:'Thème', auto:'Automatique', hell:'Clair', dunkel:'Sombre', sprache:'Langue',
+      optWake:'Garder l’écran allumé pendant le minuteur', optTon:'Jouer un son quand l’arbre a fini de pousser',
+      optNotiz:'Notification quand l’arbre est prêt', notizBtn:'Ouvrir les réglages Android',
+      optStreng:'Mode strict : quitter l’app plus de 10 secondes fait faner l’arbre',
+      datenschutz:'Confidentialité', aufgeben:'Abandonner', aufgebenKlein:'Abandonner fait faner l’arbre.',
+      deinWald:'Ta forêt', zeitraum:'Période', heute:'Aujourd’hui', tage7:'7 jours', tage30:'30 jours', alles:'Tout',
+      leerB:'Rien ici pour l’instant', leerS:'Chaque séance de concentration terminée plante un arbre ici.',
+      leerZeitraum:'Rien n’a encore poussé sur cette période', letzte7:'7 derniers jours',
+      proTag:'Minutes de concentration par jour, arbres réussis uniquement.', verlauf:'Historique', mehr:'Afficher plus',
+      neu:'Planter un nouvel arbre', erfolge:'Succès',
+      gnade:'Tu peux annuler sans conséquence pendant les 10 premières secondes.',
+      wachStreng:'Attention : l’écran ne peut pas rester allumé ici. S’il s’éteint, l’arbre fane en mode strict.',
+      wachNormal:'L’écran ne peut pas rester allumé ici. Le minuteur continue quand même.',
+      tonTippen:'Touche l’écran une fois pour que le son puisse jouer à la fin.',
+      abgebrochen:'Annulé. Aucun arbre n’a fané.', geschafft:'Réussi !', verwelktTitel:'Ton arbre a fané',
+      verwelkt:'Fané', frageTitel:'Vraiment abandonner ?', weitermachen:'Continuer', zumWald:'Voir la forêt',
+      nochEine:'Encore une séance', nochmal:'Réessayer', wenigerMin:'moins d’1 min',
+      keine:'Aucune entrée sur cette période.', baumEntfernt:'Arbre supprimé.', eintragEntfernt:'Entrée supprimée.',
+      rueck:'Annuler', baumEntfernen:'Supprimer l’arbre', woanders:'Cette séance a été terminée ailleurs.',
+      waldLeer:'Il n’y a encore aucun arbre ici. Lance ta première séance, et ta forêt poussera arbre après arbre.',
+      waldAriaLeer:'Ta forêt, encore vide', zFokus:'Temps de concentration',
+      sLokalApp:'Enregistré sur ce téléphone.', sLokalBrowser:'Enregistré dans ce navigateur.',
+      sFehlerApp:'Attention : l’enregistrement ne fonctionne pas pour le moment. Ta forêt sera perdue à la fermeture.',
+      sFehlerBrowser:'Attention : ce navigateur n’enregistre rien. Ta forêt sera perdue à la fermeture.',
+      sLaedt:'Connexion à ton compte …', sOk:'Sauvegardé dans ton compte Claude, identique sur tous tes appareils.',
+      sFehlerLokal:'La sauvegarde dans ton compte ne fonctionne pas pour le moment. Ta forêt est enregistrée dans ce navigateur.',
+      sFehlerKein:'La sauvegarde dans ton compte ne fonctionne pas pour le moment, et ce navigateur n’enregistre rien. Garde la page ouverte jusqu’à ce que cela refonctionne.',
+      sVoll:'La sauvegarde de ton compte est pleine. Ta forêt reste enregistrée dans ce navigateur.',
+      notizAus:'Les notifications d’Arbora sont désactivées dans les réglages Android.',
+      notizNichtHier:'Les notifications ne sont pas disponibles ici. Elles fonctionnent dans l’app Android.',
+      notizBlockiert:'Les notifications sont bloquées ici. Elles fonctionnent dans l’app Android.',
+      notizBrowser:'Dans le navigateur, la notification n’apparaît que si la page est ouverte. Dans l’app Android, elle fonctionne même app fermée.',
+      komm:'Reviens !', themaHell:'Passer au thème clair', themaDunkel:'Passer au thème sombre'
+    },
+    f: {
+      stufenInfo: (N, form) => `${N} étapes jusqu’à la forme finale « ${form} ». Plus tu restes concentré, plus ton arbre sera magnifique.`,
+      stufe: (i, N, form, p) => `Étape ${i} sur ${N} · ${form} · ${p} %`,
+      abbrechen: s => `Annuler (encore ${s} s sans conséquence)`,
+      notifFertig: d => `${d} a fini de pousser et se trouve maintenant dans ta forêt.`,
+      notifWelk: d => `${d} a fané et ne rejoindra pas ta forêt.`,
+      ausgewachsen: form => `Adulte · ${form}`,
+      frageText: dn => `Si tu arrêtes maintenant, ${dn} va faner et ne rejoindra pas ta forêt.`,
+      wegFertig: (dn, m) => `Pendant ton absence, ${dn} a fini de pousser. ${m} minutes de concentration, l’arbre est maintenant dans ta forêt.`,
+      fertigText: (d, form, m) => `${d} a fini de pousser et se trouve maintenant dans ta forêt. Forme finale : ${form}, ${m} minutes de concentration !`,
+      neueErfolge: n => n === 1 ? 'Nouveau succès' : 'Nouveaux succès',
+      welkWeg: (mt, dn) => `Tu as quitté l’app trop longtemps (mode strict). Après ${mt}, ${dn} a fané et ne rejoindra pas la forêt.`,
+      welkAuf: (mt, m, d) => `Tu as abandonné après ${mt} sur ${m} min. ${d} ne rejoindra pas ta forêt. Ce sera pour la prochaine fois !`,
+      titelWelk: n => `${n}, fané`, titelGeist: n => `${n}, pas encore planté`,
+      wann: r => ({heute:'Aujourd’hui', woche:'Ces 7 derniers jours', monat:'Ces 30 derniers jours', alle:'Jusqu’ici'})[r],
+      waldSatz: (w, n, d, welk) => `${w}, ${n === 1 ? '1 arbre a' : `${n} arbres ont`} poussé : ${d} de concentration.${welk ? ` ${welk} ${welk === 1 ? 'a' : 'ont'} fané.` : ''}`,
+      waldNichts: w => `${w}, aucun arbre n’a encore poussé. Lance une séance !`,
+      zBaum: n => n <= 1 ? 'arbre réussi' : 'arbres réussis', zWelk: n => n <= 1 ? 'fané' : 'fanés',
+      zSerie: n => n <= 1 ? 'jour d’affilée' : 'jours d’affilée',
+      waldHinweis: (max, n) => `Affichage des ${max} arbres les plus récents sur ${n}. Tous comptent dans les chiffres ci-dessous.`,
+      waldAria: n => `Ta forêt avec ${n} ${n === 1 ? 'arbre' : 'arbres'}. Utilise les flèches pour passer d’un arbre à l’autre.`,
+      okZeile: (form, m) => `${form} · ${m} min de concentration`, welkZeile: (mt, m) => `fané après ${mt} sur ${m} min`,
+      loeschenAria: (was, d) => `Supprimer ${was} du ${d}`, minFokus: m => `${m} min de concentration`,
+      laufTitel: d => `${d} pousse`, laufTask: t => `${t} · reste concentré`,
+      laufText: () => 'Reste concentré et il rejoindra ta forêt.',
+      warnText: dn => `Encore 10 secondes, sinon ${dn} va faner.`,
+      erfolgSatz: (f, n) => `${f} sur ${n} débloqués.` + (f < n ? ' Chaque séance réussie te rapproche du suivant.' : ' Tu les as tous !'),
+      geschafftAm: d => `Obtenu le ${d}`, prozent: p => `${p} pour cent`, version: v => `Version ${v}`
+    }
+  }
+};
+const ERFOLG_TEXTE = {
+  en: {erster:['First tree','Grow your first tree.'], b10:['Little grove','10 trees have grown.'], b50:['Real forest','50 trees have grown.'], b100:['Primeval forest','100 trees have grown.'], s3:['Sticking with it','Focused 3 days in a row.'], s7:['Week streak','Focused 7 days in a row.'], s30:['Month streak','Focused 30 days in a row.'], tag3:['Busy day','3 trees in one day.'], tag240:['Record day','4 hours of focus in one day.'], m90:['Marathon','Completed a 90-minute focus session.'], m180:['Ultramarathon','Focused for 3 hours straight.'], bluete:['First blossom','Grow a blossoming tree (60 min or more).'], pracht:['Magnificent tree','Grow a magnificent tree with birds (120 min or more).'], h10:['10 hours','10 hours of focus in total.'], h100:['100 hours','100 hours of focus in total.'], arten:['Biodiversity','Planted all 5 tree types.'], ok10:['Unstoppable','10 trees in a row without one withering.'], comeback:['Comeback','Grew a tree right after one withered.'], frueh:['Early bird','Completed a focus session between 4 and 7 a.m.'], nacht:['Night owl','Completed a focus session after 11 p.m.'], we:['Weekend hero','Focused on both Saturday and Sunday of the same weekend.']},
+  fr: {erster:['Premier arbre','Fais pousser ton premier arbre.'], b10:['Petit bosquet','10 arbres ont poussé.'], b50:['Vraie forêt','50 arbres ont poussé.'], b100:['Forêt primaire','100 arbres ont poussé.'], s3:['Persévérant','Concentré 3 jours d’affilée.'], s7:['Série d’une semaine','Concentré 7 jours d’affilée.'], s30:['Série d’un mois','Concentré 30 jours d’affilée.'], tag3:['Journée active','3 arbres en une journée.'], tag240:['Journée record','4 heures de concentration en une journée.'], m90:['Marathon','Une séance de 90 minutes réussie.'], m180:['Ultramarathon','3 heures de concentration d’affilée.'], bluete:['Première floraison','Fais pousser un arbre en fleurs (à partir de 60 min).'], pracht:['Arbre majestueux','Fais pousser un arbre majestueux avec des oiseaux (à partir de 120 min).'], h10:['10 heures','10 heures de concentration au total.'], h100:['100 heures','100 heures de concentration au total.'], arten:['Biodiversité','Les 5 types d’arbres plantés.'], ok10:['Inarrêtable','10 arbres d’affilée sans qu’aucun ne fane.'], comeback:['Retour en force','Un arbre réussi juste après un arbre fané.'], frueh:['Lève-tôt','Une séance réussie entre 4 h et 7 h du matin.'], nacht:['Oiseau de nuit','Une séance réussie après 23 h.'], we:['Héros du week-end','Concentré le samedi et le dimanche du même week-end.']}
+};
+let SPR = 'de', L = SPRACHEN.de, FORMEN = SPRACHEN.de.formen;
+let DF = null, DFK = null, DFW = null;
+const T = k => L.t[k] || SPRACHEN.de.t[k] || k;
+const NAME = new Proxy({}, {get: (_, k) => L.namen[k]});
+const KURZ = new Proxy({}, {get: (_, k) => L.kurz[k]});
+const DEIN = new Proxy({}, {get: (_, k) => L.dein[k]});
+const DEIN_K = new Proxy({}, {get: (_, k) => L.deinK[k]});   // Akkusativ/klein: „deinen Ahorn“
+const DEIN_N = new Proxy({}, {get: (_, k) => L.deinN[k]});   // Nominativ klein: „dein Ahorn“
+function geraeteSprache(){
+  const liste = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
+  for (const l of liste){ const p = String(l).slice(0,2).toLowerCase(); if (SPRACHEN[p]) return p; }
+  return 'en';
+}
+function geraeteLocale(sp){
+  const liste = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']);
+  return liste.find(l => String(l).toLowerCase().startsWith(sp)) || SPRACHEN[sp].locale;
+}
+// Sprache anwenden: Wörterbuch, Datumsformate, feste Texte im HTML.
+function spracheAnwenden(){
+  SPR = S.set.lang === 'auto' || !SPRACHEN[S.set.lang] ? geraeteSprache() : S.set.lang;
+  L = SPRACHEN[SPR]; FORMEN = L.formen;
+  const loc = geraeteLocale(SPR);
+  try {
+    DF = new Intl.DateTimeFormat(loc, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+    DFK = new Intl.DateTimeFormat(loc, {day:'numeric', month:'short', year:'numeric'});
+    DFW = new Intl.DateTimeFormat(loc, {weekday:'short'});
+  } catch(e){
+    DF = new Intl.DateTimeFormat(L.locale, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+    DFK = new Intl.DateTimeFormat(L.locale, {day:'numeric', month:'short', year:'numeric'});
+    DFW = new Intl.DateTimeFormat(L.locale, {weekday:'short'});
+  }
+  document.documentElement.lang = SPR;
+  for (const el of document.querySelectorAll('[data-i]')) el.textContent = T(el.dataset.i);
+  for (const el of document.querySelectorAll('[data-i-ph]')) el.placeholder = T(el.dataset.iPh);
+  for (const el of document.querySelectorAll('[data-i-aria]')) el.setAttribute('aria-label', T(el.dataset.iAria));
+  if (typeof ERFOLGE !== 'undefined') for (const e of ERFOLGE){
+    if (!e.de) e.de = [e.t, e.d];
+    const x = SPR === 'de' ? e.de : (ERFOLG_TEXTE[SPR] || {})[e.id] || e.de;
+    e.t = x[0]; e.d = x[1];
+  }
+  for (const b of $('sprachen').children) b.setAttribute('aria-pressed', b.dataset.l === S.set.lang);
+}
 // Farben: Krone, Kronenschatten, Licht, Stamm, Stammschatten
 const FARBE = {
   eiche:['#4f9a3c','#356f2b','#88c85c','#7a4f2e','#5b3920'],
@@ -410,7 +722,7 @@ const FARBE = {
 const WELK = ['#94744c','#6f5536','#b39368','#5e4a3a','#45362a'];
 const WELK_BIRKE = ['#b49c66','#8f784a','#cfbb88','#d6d0c0','#ada592'];
 
-const S = {trees:[], del:[], run:null, runAt:0, uid:null, set:{wake:true, sound:true, strict:false, notif:true, theme:'auto'}, erfolge:{}, last:{m:25, s:'eiche', task:'', r:'woche'}};
+const S = {trees:[], del:[], run:null, runAt:0, uid:null, set:{wake:true, sound:true, strict:false, notif:true, theme:'auto', lang:'auto'}, erfolge:{}, last:{m:25, s:'eiche', task:'', r:'woche'}};
 let localOK = false, neuId = null, listN = 30, waldListe = [], waldCols = 0, letzteSchrift = null;
 
 const f1 = n => Math.round(n*10)/10;
@@ -458,7 +770,7 @@ function absorb(d){
   if (d.erfolge && typeof d.erfolge === 'object') for (const k of Object.keys(d.erfolge)){ const v = zahl(d.erfolge[k], 1e12, 1e13); if (v !== null && /^[a-z0-9]{1,20}$/.test(k)) S.erfolge[k] = v; }
   if (d.set){
     for (const k of ['wake','sound','strict','notif']) if (typeof d.set[k] === 'boolean') S.set[k] = d.set[k];
-    if (['auto','hell','dunkel'].includes(d.set.theme)) S.set.theme = d.set.theme;
+    if (['auto','hell','dunkel'].includes(d.set.theme)) S.set.theme = d.set.theme; if (['auto','de','en','fr'].includes(d.set.lang)) S.set.lang = d.set.lang;
   }
   if (d.last){
     if (ARTEN.includes(d.last.s)) S.last.s = d.last.s;
@@ -555,18 +867,6 @@ function baumG(k, g, dead){
 }
 
 /* ---------- Wachstumsstufen: je länger der Timer, desto mehr Stufen und eine prächtigere Endform ---------- */
-const FORMEN = [
-  ['Samen', 'Der Samen liegt in der Erde. Jetzt heißt es: dranbleiben.'],
-  ['Keimling', 'Ein Keimling! Leg das Handy weg und konzentrier dich.'],
-  ['Setzling', 'Dein Setzling bekommt die ersten richtigen Blätter.'],
-  ['Bäumchen', 'Ein kleines Bäumchen. Weiter so!'],
-  ['Junger Baum', 'Der junge Baum streckt sich nach oben.'],
-  ['Baum', 'Ein richtiger Baum! Bleib dran.'],
-  ['Großer Baum', 'Er wird groß und kräftig, die Krone wird dichter.'],
-  ['Blühender Baum', 'Dein Baum fängt an zu blühen.'],
-  ['Früchtebaum', 'Jetzt trägt er sogar Früchte.'],
-  ['Prachtbaum', 'Ein Prachtbaum! Die ersten Vögel ziehen ein.']
-];
 const stufenZahl = m => m < 15 ? 4 : m < 25 ? 5 : m < 45 ? 6 : m < 60 ? 7 : m < 90 ? 8 : m < 120 ? 9 : 10;
 const endStufe = m => stufenZahl(m) - 1;
 const G_STUFE = [0.02, .15, .3, .5, .72, 1];     // Stufe 0–5 auf das stufenlose Wachstum der Zeichnung
@@ -645,8 +945,7 @@ function stufenLeiste(k, N, jetzt){
 const zwei = n => String(n).padStart(2,'0');
 function uhr(sec){ sec = Math.max(0, sec); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60; return h ? `${h}:${zwei(m)}:${zwei(s)}` : `${zwei(m)}:${zwei(s)}`; }
 function dauer(min){ min = Math.round(min); const h = Math.floor(min/60), m = min%60; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
-function minText(f){ return f < 1 ? 'weniger als 1 min' : `${Math.floor(f)} min`; }
-const DF = new Intl.DateTimeFormat('de-DE', {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+function minText(f){ return f < 1 ? T('wenigerMin') : `${Math.floor(f)} min`; }
 const datum = ts => DF.format(new Date(ts));
 const tagKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 function tagStart(off){ const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-off); return d.getTime(); }
@@ -663,11 +962,11 @@ function fortschritt(r, now){ return Math.max(0, Math.min(1, (now - r.start) / (
 /* ---------- Bühne (Timer-Ansicht) ---------- */
 let lastG = -1, lastSec = -1, lastStufe = '';
 const oben = () => { document.querySelector('main').scrollTop = 0; };
-function zeichneBuehne(k, v, dead, geist, L){
-  $('baum').setAttribute('transform', `translate(180 252) scale(${f1(72/skal(L))/100})`);
-  $('baumInnen').innerHTML = (geist ? `<g opacity=".17">${baum(k, L, false)}</g>` : '') + baum(k, v, dead);
+function zeichneBuehne(k, v, dead, geist, endV){
+  $('baum').setAttribute('transform', `translate(180 252) scale(${f1(72/skal(endV))/100})`);
+  $('baumInnen').innerHTML = (geist ? `<g opacity=".17">${baum(k, endV, false)}</g>` : '') + baum(k, v, dead);
   $('buehne').classList.toggle('welk', !!dead); $('bar').classList.toggle('welk', !!dead);
-  $('buehneTitel').textContent = dead ? `${NAME[k]}, verwelkt` : geist ? `${NAME[k]}, noch nicht gepflanzt` : `${NAME[k]}: ${FORMEN[Math.min(9, Math.floor(v + 1e-6))][0]}`;
+  $('buehneTitel').textContent = dead ? L.f.titelWelk(NAME[k]) : geist ? L.f.titelGeist(NAME[k]) : `${NAME[k]}: ${FORMEN[Math.min(9, Math.floor(v + 1e-6))][0]}`;
 }
 function ring(g){ $('balken').style.width = f1(Math.max(0, Math.min(1, g))*100) + '%'; }
 function ruhe(){
@@ -677,9 +976,9 @@ function ruhe(){
   $('setup').hidden = false; $('lauf').hidden = true;
   const N = stufenZahl(S.last.m);
   zeichneBuehne(S.last.s, 0, false, true, N-1); ring(0); stufenLeiste(S.last.s, N, -1);
-  $('phase').textContent = 'Bereit zum Pflanzen';
+  $('phase').textContent = T('bereit');
   $('zeit').textContent = uhr(S.last.m*60);
-  $('hinweis').textContent = `${N} Stufen bis zur Endform „${FORMEN[N-1][0]}“. Je länger du dranbleibst, desto prächtiger wird dein Baum.`;
+  $('hinweis').textContent = L.f.stufenInfo(N, FORMEN[N-1][0]);
   $('tabUhr').textContent = '';
 }
 function laufAnsicht(nachOben){
@@ -704,16 +1003,16 @@ function tick(){
     $('zeit').textContent = uhr(sec);
     $('tabUhr').textContent = ' · ' + uhr(sec);
     const frei = GNADE - (now - r.start);
-    $('aufgeben').textContent = frei > 0 ? `Abbrechen (noch ${Math.ceil(frei/1000)} s ohne Folgen)` : 'Aufgeben';
-    $('laufKlein').textContent = frei > 0 ? 'In den ersten 10 Sekunden kannst du ohne Folgen abbrechen.'
-      : S.set.wake && wachFehlt ? (S.set.strict ? 'Achtung: Der Bildschirm kann hier nicht wach gehalten werden. Geht er aus, welkt der Baum im strengen Modus.' : 'Der Bildschirm kann hier nicht wach gehalten werden. Der Timer läuft trotzdem weiter.')
-      : S.set.sound && !ac ? 'Tippe einmal irgendwo hin, damit am Ende der Ton spielen kann.'
-      : 'Aufgeben lässt den Baum verwelken.';
+    $('aufgeben').textContent = frei > 0 ? L.f.abbrechen(Math.ceil(frei/1000)) : T('aufgeben');
+    $('laufKlein').textContent = frei > 0 ? T('gnade')
+      : S.set.wake && wachFehlt ? (S.set.strict ? T('wachStreng') : T('wachNormal'))
+      : S.set.sound && !ac ? T('tonTippen')
+      : T('aufgebenKlein');
   }
   const N = stufenZahl(r.m), v = g*(N-1), i = Math.min(N-1, Math.floor(v + 1e-6));
   if (lastG < 0 || g - lastG > .003 || i !== lastStufe){
     lastG = g; zeichneBuehne(r.s, v, false, false, N-1); ring(g);
-    $('phase').textContent = `Stufe ${i+1} von ${N} · ${FORMEN[i][0]} · ${Math.floor(g*100)} %`;
+    $('phase').textContent = L.f.stufe(i+1, N, FORMEN[i][0], Math.floor(g*100));
     if (i !== lastStufe){ lastStufe = i; $('hinweis').textContent = FORMEN[i][1]; stufenLeiste(r.s, N, i); }
   }
 }
@@ -742,7 +1041,7 @@ function starten(){
 function abbrechenOhneFolgen(){
   S.run = null; S.runAt = Math.max(Date.now(), S.runAt + 1); save(); wach(false); meldungEnde(false, '', ''); ruhe();
   $('start').focus({preventScroll: true});
-  zeigeToast('Abgebrochen. Es ist kein Baum verwelkt.');
+  zeigeToast(T('abgebrochen'));
 }
 // bei: Zeitpunkt, an dem der Baum verwelkt ist (strenger Modus), sonst jetzt.
 function fertig(ok, why, weg, bei){
@@ -755,13 +1054,13 @@ function fertig(ok, why, weg, bei){
   S.trees.push(t); S.trees.sort(nachZeit);
   S.run = null; S.runAt = Math.max(ok ? Math.min(jetzt, r.end) : now, S.runAt + 1);
   save(); wach(false);
-  meldungEnde(ok, ok ? 'Geschafft!' : 'Dein Baum ist verwelkt', ok ? `${DEIN[t.s]} ist ausgewachsen und steht jetzt in deinem Wald.` : `${DEIN[t.s]} ist verwelkt und kommt nicht in deinen Wald.`);
+  meldungEnde(ok, ok ? T('geschafft') : T('verwelktTitel'), ok ? L.f.notifFertig(DEIN[t.s]) : L.f.notifWelk(DEIN[t.s]));
   const neueErfolge = ok ? pruefeErfolge() : [];
   document.body.classList.remove('laeuft');
   $('tabUhr').textContent = '';
   $('lauf').hidden = true;
   zeichneBuehne(t.s, ok ? t.v : Math.max(t.v, 2), !ok, false, N-1); ring(ok ? 1 : t.g); stufenLeiste(t.s, N, ok ? N-1 : Math.floor(t.v));
-  $('phase').textContent = ok ? `Ausgewachsen · ${FORMEN[N-1][0]}` : 'Verwelkt';
+  $('phase').textContent = ok ? L.f.ausgewachsen(FORMEN[N-1][0]) : T('verwelkt');
   $('zeit').textContent = ok ? uhr(0) : uhr(Math.round((r.end - now)/1000));
   if (ok){ neuId = t.id; if (!weg) klingeln(); }
   zaehler(); if (!$('wald').hidden) renderWald(); if (!$('erfolge').hidden) renderErfolge();
@@ -770,25 +1069,25 @@ function fertig(ok, why, weg, bei){
 function aufgebenKlick(){
   const r = S.run; if (!r){ ruhe(); return; }
   if (Date.now() - r.start < GNADE){ abbrechenOhneFolgen(); return; }
-  dialog({art: 'frage', titel: 'Wirklich aufgeben?', text: `Wenn du jetzt aufhörst, verwelkt ${DEIN[r.s].replace('Dein','dein')} und kommt nicht in deinen Wald.`,
-    knoepfe: [['Weitermachen','btn', () => { if (!S.run) ruhe(); }], ['Aufgeben','btn warn', () => S.run ? fertig(false) : ruhe()]]});
+  dialog({art: 'frage', titel: T('frageTitel'), text: L.f.frageText(DEIN_N[r.s]),
+    knoepfe: [[T('weitermachen'),'btn', () => { if (!S.run) ruhe(); }], [T('aufgeben'),'btn warn', () => S.run ? fertig(false) : ruhe()]]});
 }
 const nochmal = () => { if (location.hash === '#wald' || location.hash === '#erfolge') location.hash = '#fokus'; ruhe(); oben(); };
 const zumWald = () => { location.hash = '#wald'; ruhe(); };
 function ergebnis(t, weg, neu){
-  const name = DEIN[t.s], klein = name.replace('Dein','dein');
+  const name = DEIN[t.s], klein = DEIN_N[t.s];
   if (t.ok){
-    dialog({art: 'ergebnis', titel: 'Geschafft!', bild: baum(t.s, t.v, false), box: box(t.v),
-      text: weg ? `Während du weg warst, ist ${klein} fertig gewachsen. ${t.m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`
-                : `${name} ist ausgewachsen und steht jetzt in deinem Wald. Endform: ${FORMEN[t.v][0]}, ${t.m} Minuten Fokus!`,
-      extra: neu && neu.length ? `<p class="lbl">${neu.length === 1 ? 'Neuer Erfolg' : 'Neue Erfolge'}</p>` + neu.map(e => `<div class="neuerfolg">${medaille(e, true)}<span><b>${e.t}</b>${e.d}</span></div>`).join('') : '',
-      knoepfe: [['Zum Wald','btn', zumWald], ['Noch eine Runde','btn zweit', nochmal]], zu: ruhe});
+    dialog({art: 'ergebnis', titel: T('geschafft'), bild: baum(t.s, t.v, false), box: box(t.v),
+      text: weg ? L.f.wegFertig(klein, t.m)
+                : L.f.fertigText(name, FORMEN[t.v][0], t.m),
+      extra: neu && neu.length ? `<p class="lbl">${L.f.neueErfolge(neu.length)}</p>` + neu.map(e => `<div class="neuerfolg">${medaille(e, true)}<span><b>${e.t}</b>${e.d}</span></div>`).join('') : '',
+      knoepfe: [[T('zumWald'),'btn', zumWald], [T('nochEine'),'btn zweit', nochmal]], zu: ruhe});
   } else {
     const vw = Math.max(t.v, 2);
-    dialog({art: 'ergebnis', titel: 'Dein Baum ist verwelkt', bild: baum(t.s, vw, true), box: box(vw),
-      text: t.why === 'weg' ? `Du warst zu lange außerhalb der App (strenger Modus). Nach ${minText(t.f)} ist ${klein} verwelkt und kommt nicht in den Wald.`
-                            : `Du hast nach ${minText(t.f)} von ${t.m} min aufgegeben. ${name} kommt nicht in deinen Wald. Beim nächsten Mal klappt es!`,
-      knoepfe: [['Nochmal versuchen','btn', nochmal], ['Zum Wald','btn zweit', zumWald]], zu: ruhe});
+    dialog({art: 'ergebnis', titel: T('verwelktTitel'), bild: baum(t.s, vw, true), box: box(vw),
+      text: t.why === 'weg' ? L.f.welkWeg(minText(t.f), klein)
+                            : L.f.welkAuf(minText(t.f), t.m, name),
+      knoepfe: [[T('nochmal'),'btn', nochmal], [T('zumWald'),'btn zweit', zumWald]], zu: ruhe});
   }
 }
 
@@ -878,30 +1177,29 @@ function renderWald(){ renderForest(true); renderZahlen(); renderTage(); renderL
 function renderZahlen(){
   const arr = S.trees.filter(t => imZeitraum(t.t)), ok = arr.filter(t => t.ok), welk = arr.length - ok.length;
   const min = ok.reduce((a,t) => a + t.m, 0), se = serie();
-  const wann = {heute:'Heute', woche:'In den letzten 7 Tagen', monat:'In den letzten 30 Tagen', alle:'Bisher'}[S.last.r];
+  const wann = L.f.wann(S.last.r);
   $('waldSatz').textContent = ok.length
-    ? `${wann} ${ok.length === 1 ? 'ist 1 Baum' : `sind ${ok.length} Bäume`} gewachsen, das sind ${dauer(min)} konzentrierte Zeit.${welk ? ` ${welk} ${welk === 1 ? 'ist' : 'sind'} verwelkt.` : ''}`
-    : (S.trees.some(t => t.ok) ? `${wann} ist noch kein Baum gewachsen. Starte eine Fokuszeit!` : 'Noch steht hier kein einziger Baum. Starte deine erste Fokuszeit, dann wächst dein Wald Baum für Baum.');
-  const Z = [[ok.length, ok.length === 1 ? 'Baum gewachsen' : 'Bäume gewachsen', 'gut'], [welk, 'verwelkt', welk ? 'schlecht' : ''], [dauer(min), 'Fokuszeit', ''], [se, se === 1 ? 'Tag in Folge' : 'Tage in Folge', '']];
+    ? L.f.waldSatz(wann, ok.length, dauer(min), welk)
+    : (S.trees.some(t => t.ok) ? L.f.waldNichts(wann) : T('waldLeer'));
+  const Z = [[ok.length, L.f.zBaum(ok.length), 'gut'], [welk, L.f.zWelk(welk), welk ? 'schlecht' : ''], [dauer(min), T('zFokus'), ''], [se, L.f.zSerie(se), '']];
   $('zahlen').innerHTML = Z.map(([v,l,c]) => `<div class="zahl ${c}"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
 }
 function renderTage(){
-  const WT = ['So','Mo','Di','Mi','Do','Fr','Sa'];
   const tage = [];
   for (let i = 6; i >= 0; i--){
     const a = tagStart(i), b = tagStart(i-1);
     const min = S.trees.filter(t => t.ok && t.t >= a && t.t < b).reduce((s,t) => s + t.m, 0);
-    tage.push({min, wt: WT[new Date(a).getDay()], heute: i === 0});
+    tage.push({min, wt: DFW.format(new Date(a)).replace('.', ''), heute: i === 0});
   }
   const max = Math.max(30, ...tage.map(t => t.min));
-  $('tage').innerHTML = tage.map(t => `<div class="tag${t.heute ? ' heute' : ''}" title="${t.min} min"><div class="saeule"><i style="height:${f1(t.min/max*100)}%"></i></div><b>${t.min || ''}</b><span>${t.heute ? 'Heute' : t.wt}</span></div>`).join('');
+  $('tage').innerHTML = tage.map(t => `<div class="tag${t.heute ? ' heute' : ''}" title="${t.min} min"><div class="saeule"><i style="height:${f1(t.min/max*100)}%"></i></div><b>${t.min || ''}</b><span>${t.heute ? T('heute') : esc(t.wt)}</span></div>`).join('');
 }
 const X_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
 function renderListe(){
   const arr = S.trees.filter(t => imZeitraum(t.t)).sort((a,b) => nachZeit(b,a));
   const zeig = arr.slice(0, listN);
-  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="${box(t.ok ? stufeVon(t) : 4)}" aria-hidden="true"><use href="#${symbol(t)}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? `${FORMEN[stufeVon(t)][0]} · ${t.m} min Fokus` : `verwelkt nach ${minText(t.f)} von ${t.m} min`} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="${esc((t.task || NAME[t.s]) + ' vom ' + datum(t.t) + ' löschen')}">${X_ICON}</button></li>`).join('')
-    : `<li class="nix">Noch keine Einträge in diesem Zeitraum.</li>`;
+  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="${box(t.ok ? stufeVon(t) : 4)}" aria-hidden="true"><use href="#${symbol(t)}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? L.f.okZeile(FORMEN[stufeVon(t)][0], t.m) : L.f.welkZeile(minText(t.f), t.m)} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="${esc(L.f.loeschenAria(t.task || NAME[t.s], datum(t.t)))}">${X_ICON}</button></li>`).join('')
+    : `<li class="nix">${T('keine')}</li>`;
   $('mehr').hidden = arr.length <= listN;
 }
 const WALD_MAX = 400;
@@ -910,11 +1208,11 @@ function renderForest(force){
   const box = $('waldbox'), w = box.clientWidth || 700;
   const alle = S.trees.filter(t => t.ok && imZeitraum(t.t)).sort(nachZeit), list = alle.slice(-WALD_MAX);
   $('waldHinweis').hidden = alle.length <= WALD_MAX;
-  $('waldHinweis').textContent = `Zu sehen sind die neuesten ${WALD_MAX} von ${alle.length} Bäumen. Alle zählen in den Zahlen unten.`;
+  $('waldHinweis').textContent = L.f.waldHinweis(WALD_MAX, alle.length);
   // Bei vielen Bäumen mehr Spalten, damit der Wald in die Breite statt endlos in die Höhe wächst.
   const cols = Math.max(4, Math.min(10, Math.round(w/82)), Math.ceil(Math.sqrt(list.length/2.2)));
   if (!force && cols === waldCols) return;
-  const schluessel = cols + '|' + list.map(t => t.id + ':' + t.v).join();
+  const schluessel = SPR + '|' + cols + '|' + list.map(t => t.id + ':' + t.v).join();
   if (schluessel === waldSchluessel && !neuId) return;
   waldSchluessel = schluessel;
   waldCols = cols; versteckeInfo();
@@ -941,7 +1239,7 @@ function renderForest(force){
   const baeume = pos.map((p,j) => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="${j ? -1 : 0}" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + FORMEN[stufeVon(p.t)][0] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#${symbol(p.t)}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
   const svg = $('forest');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('aria-label', list.length ? `Dein Wald mit ${alle.length} ${alle.length === 1 ? 'Baum' : 'Bäumen'}. Mit den Pfeiltasten von Baum zu Baum.` : 'Dein Wald, noch leer');
+  svg.setAttribute('aria-label', list.length ? L.f.waldAria(alle.length) : T('waldAriaLeer'));
   svg.innerHTML = `<defs><linearGradient id="fh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="h1"/><stop offset="1" class="h2"/></linearGradient><linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="w1"/><stop offset="1" class="w2"/></linearGradient></defs>`
     + `<rect width="${W}" height="${TOP+40}" fill="url(#fh)"/>${sterne}<circle class="sonne" cx="${W-90}" cy="58" r="30"/><circle class="mondloch" cx="${W-78}" cy="49" r="25"/>`
     + `<g class="wolke"><ellipse cx="${f1(W*.18)}" cy="56" rx="46" ry="13"/><ellipse cx="${f1(W*.18+24)}" cy="47" rx="26" ry="14"/><ellipse cx="${f1(W*.55)}" cy="84" rx="34" ry="9"/></g>`
@@ -949,14 +1247,14 @@ function renderForest(force){
     + `<rect y="${TOP+8}" width="${W}" height="${H-TOP-8}" fill="url(#fw)"/><path class="wiese" d="M0 ${TOP+12} C${f1(W*.3)} ${TOP-4} ${f1(W*.7)} ${TOP-4} ${W} ${TOP+12} V${TOP+30} H0Z"/>`
     + deko + baeume;
   $('leer').hidden = list.length > 0;
-  $('leer').querySelector('b').textContent = S.trees.some(t => t.ok) ? 'In diesem Zeitraum ist noch nichts gewachsen' : 'Hier ist noch alles leer';
+  $('leer').querySelector('b').textContent = S.trees.some(t => t.ok) ? T('leerZeitraum') : T('leerB');
   if (neuId && list.some(t => t.id === neuId)) setTimeout(() => { neuId = null; }, 1200);
 }
 let infoVon = null;
 function zeigeInfo(i, el){
   const t = waldListe[i]; if (!t) return;
   const info = $('info');
-  info.innerHTML = `<b>${esc(t.task || NAME[t.s])}</b><span>${esc(NAME[t.s])} · ${FORMEN[stufeVon(t)][0]} · ${t.m} min Fokus</span><span>${esc(datum(t.t))}</span><button type="button" class="linkbtn" id="infoDel">Baum entfernen</button>`;
+  info.innerHTML = `<b>${esc(t.task || NAME[t.s])}</b><span>${esc(NAME[t.s])} · ${FORMEN[stufeVon(t)][0]} · ${L.f.minFokus(t.m)}</span><span>${esc(datum(t.t))}</span><button type="button" class="linkbtn" id="infoDel">${T('baumEntfernen')}</button>`;
   info.hidden = false;
   const bb = $('waldbox').getBoundingClientRect(), r = el.getBoundingClientRect();
   const iw = info.offsetWidth, ih = info.offsetHeight;
@@ -979,7 +1277,7 @@ function loeschen(id){
   const g = monat(t.t) + ':' + id;
   if (!S.del.includes(g)) S.del.push(g);
   save(); zaehler(); renderWald();
-  zeigeToast(t.ok ? 'Baum entfernt.' : 'Eintrag entfernt.', 'Rückgängig', () => {
+  zeigeToast(t.ok ? T('baumEntfernt') : T('eintragEntfernt'), T('rueck'), () => {
     const kopie = {...t, id: neueId()};   // neue id: der Grabstein der alten bleibt, auch auf anderen Geräten
     S.trees.push(kopie); S.trees.sort(nachZeit); save(); zaehler(); renderWald();
   }, true);
@@ -992,11 +1290,11 @@ let coll = null, gesehen = false, busy = false, nochmalPush = false, pushT = 0, 
 const MON_RE = /^m-\d{4}-\d{2}$/;
 function speicherText(){
   $('speicher').textContent = {
-    lokal: localOK ? (window.FokusApp ? 'Gespeichert auf diesem Handy.' : 'Gespeichert in diesem Browser.') : (window.FokusApp ? 'Achtung: Speichern klappt gerade nicht. Dein Wald geht beim Schließen verloren.' : 'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.'),
-    laedt: 'Verbinde mit deinem Konto …',
-    ok: 'In deinem Claude-Konto gesichert, auf all deinen Geräten gleich.',
-    fehler: localOK ? 'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.' : 'Sicherung im Konto klappt gerade nicht, und dieser Browser speichert nichts. Lass die Seite offen, bis es wieder klappt.',
-    voll: 'Die Sicherung im Konto ist voll. Dein Wald bleibt in diesem Browser gespeichert.'
+    lokal: localOK ? (window.FokusApp ? T('sLokalApp') : T('sLokalBrowser')) : (window.FokusApp ? T('sFehlerApp') : T('sFehlerBrowser')),
+    laedt: T('sLaedt'),
+    ok: T('sOk'),
+    fehler: localOK ? T('sFehlerLokal') : T('sFehlerKein'),
+    voll: T('sVoll')
   }[wolke];
 }
 function setWolke(w){ if (wolke === 'voll' && w !== 'voll') return; wolke = w; speicherText(); }
@@ -1073,7 +1371,7 @@ function mischeEin(d, quelle){
   if (jetzt !== hatteLauf){
     if (!$('modal').hidden && dialogArt === 'frage') schliessen();
     if (S.run) fortsetzen();
-    else { wach(false); meldungEnde(false, '', ''); if ($('modal').hidden){ ruhe(); zeigeToast('Diese Runde wurde woanders beendet.'); } }
+    else { wach(false); meldungEnde(false, '', ''); if ($('modal').hidden){ ruhe(); zeigeToast(T('woanders')); } }
   }
   if (sig() !== vorher){ zaehler(); pruefeErfolge(); if (!$('wald').hidden) renderWald(); if (!$('erfolge').hidden) renderErfolge(); }
 }
@@ -1132,12 +1430,12 @@ function notizHinweis(){
   const h = $('notizHinweis'); if (!h) return;
   let t = '';
   if (S.set.notif && MELDER){
-    try { if (MELDER.kannMelden && !MELDER.kannMelden()) t = 'Benachrichtigungen sind für Arbora in den Android-Einstellungen ausgeschaltet.'; } catch(e){}
+    try { if (MELDER.kannMelden && !MELDER.kannMelden()) t = T('notizAus'); } catch(e){}
   }
   if (S.set.notif && !MELDER){
-    if (!webMelden()) t = 'Benachrichtigungen gibt es hier nicht. In der Android-App klappt es.';
-    else if (Notification.permission === 'denied') t = 'Benachrichtigungen sind hier blockiert. In der Android-App klappt es.';
-    else t = 'Im Browser kommt die Meldung nur, solange die Seite offen ist. In der Android-App auch, wenn sie zu ist.';
+    if (!webMelden()) t = T('notizNichtHier');
+    else if (Notification.permission === 'denied') t = T('notizBlockiert');
+    else t = T('notizBrowser');
   }
   h.textContent = t; h.hidden = !t;
   $('notizBtn').hidden = !(t && MELDER && typeof MELDER.einstellungen === 'function');
@@ -1155,8 +1453,8 @@ function meldungPlanen(){
   const r = S.run; if (!r || !MELDER) return;
   try {
     if (!S.set.notif){ MELDER.beenden(false, '', ''); return; }
-    MELDER.planen(r.end, `${DEIN[r.s]} wächst`, r.task ? `${r.task} · bleib dran` : `Bleib dran, dann kommt ${['eiche','tanne','birke'].includes(r.s) ? 'sie' : 'er'} in deinen Wald.`,
-      'Geschafft!', `${DEIN[r.s]} ist ausgewachsen und steht jetzt in deinem Wald.`);
+    MELDER.planen(r.end, L.f.laufTitel(DEIN[r.s]), r.task ? L.f.laufTask(r.task) : L.f.laufText(r.s),
+      T('geschafft'), L.f.notifFertig(DEIN[r.s]));
   } catch(e){}
 }
 function meldungEnde(ok, titel, text){
@@ -1165,7 +1463,7 @@ function meldungEnde(ok, titel, text){
 }
 function meldungWarnen(r){
   if (!S.set.notif) return;
-  const t = 'Komm zurück!', x = `Noch 10 Sekunden, sonst verwelkt ${DEIN[r.s].replace('Dein','dein')}.`;
+  const t = T('komm'), x = L.f.warnText(DEIN_N[r.s]);
   if (MELDER){ try { MELDER.warnen(t, x); } catch(e){} } else webNotiz(t, x);
 }
 
@@ -1247,14 +1545,13 @@ function medaille(e, frei){
   const [hell, dunkel, ink] = frei ? STUFE[e.s] : ['#8a9994','#5b6965','#dfe7e4'];
   return `<svg class="medaille" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="${dunkel}"/><circle cx="32" cy="32" r="26" fill="${hell}"/><path d="M14 24a20 20 0 0 1 14-12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/><g fill="${ink}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="0">${SYMBOL[e.i]}</g></svg>`;
 }
-const DFK = new Intl.DateTimeFormat('de-DE', {day:'numeric', month:'short', year:'numeric'});
 function renderErfolge(){
   const x = statistik(), frei = ERFOLGE.filter(e => S.erfolge[e.id]).length;
-  $('erfolgSatz').textContent = `${frei} von ${ERFOLGE.length} freigeschaltet.` + (frei < ERFOLGE.length ? ' Jede geschaffte Fokuszeit bringt dich näher an den nächsten.' : ' Du hast alle geschafft!');
+  $('erfolgSatz').textContent = L.f.erfolgSatz(frei, ERFOLGE.length);
   const zeile = e => {
     const an = !!S.erfolge[e.id], v = Math.min(e.z, e.w(x)), pct = Math.round(v/e.z*100);
     const wert = e.e === 'h' ? `${Math.floor(v)} / ${e.z} h` : e.e === 'min' ? `${Math.round(v)} / ${e.z} min` : `${v} / ${e.z}`;
-    return `<div class="erfolg glas${an ? ' frei' : ''}">${medaille(e, an)}<div class="etxt"><b>${e.t}</b><span>${e.d}</span>${an ? `<small>Geschafft am ${DFK.format(new Date(S.erfolge[e.id]))}</small>` : `<div class="mini" role="img" aria-label="${pct} Prozent"><i style="width:${pct}%"></i></div><small>${wert}</small>`}</div></div>`;
+    return `<div class="erfolg glas${an ? ' frei' : ''}">${medaille(e, an)}<div class="etxt"><b>${e.t}</b><span>${e.d}</span>${an ? `<small>${L.f.geschafftAm(DFK.format(new Date(S.erfolge[e.id])))}</small>` : `<div class="mini" role="img" aria-label="${L.f.prozent(pct)}"><i style="width:${pct}%"></i></div><small>${wert}</small>`}</div></div>`;
   };
   const sortiert = [...ERFOLGE].sort((a,b) => (!!S.erfolge[b.id]) - (!!S.erfolge[a.id]));
   $('erfolgListe').innerHTML = sortiert.map(zeile).join('');
@@ -1274,11 +1571,20 @@ function thema(){
   root.classList.toggle('ist-hell', !d);
   $('themeColor').setAttribute('content', d ? '#11564f' : '#eef9f5');
   if (window.FokusApp) try { window.FokusApp.farbe(d ? '#11564f' : '#eef9f5'); } catch(e){}
-  $('themaBtn').setAttribute('aria-label', d ? 'Helles Design einschalten' : 'Dunkles Design einschalten');
-  $('themaBtn').title = d ? 'Hell' : 'Dunkel';
+  $('themaBtn').setAttribute('aria-label', d ? T('themaHell') : T('themaDunkel'));
+  $('themaBtn').title = d ? T('hell') : T('dunkel');
   for (const b of $('modi').children) b.setAttribute('aria-pressed', b.dataset.t === S.set.theme);
 }
 function setThema(t){ S.set.theme = t; saveLocal(); thema(); }
+function setSprache(l){
+  S.set.lang = l; saveLocal(); spracheAnwenden();
+  bedienelemente(); zeigeAuswahl(); thema(); notizHinweis(); speicherText(); erfolgZaehler();
+  try { const ver = window.FokusApp && window.FokusApp.version ? window.FokusApp.version() : ''; if (ver) $('appVersion').textContent = L.f.version(ver); } catch(e){}
+  lastG = -1; lastSec = -1; lastStufe = '';
+  if (S.run){ tick(); meldungPlanen(); }
+  if (!$('wald').hidden) renderWald();
+  if (!$('erfolge').hidden) renderErfolge();
+}
 
 /* ---------- Ansichten ---------- */
 function route(){
@@ -1300,8 +1606,8 @@ function zeigeAuswahl(){
   for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.m === S.last.m);
   for (const b of $('arten').children){ const an = b.dataset.k === S.last.s; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; }
   $('dauer').value = S.last.m; $('dauerOut').textContent = S.last.m + ' min';
-  const L = endStufe(S.last.m);
-  for (const b of $('arten').children){ const sv = b.querySelector('svg'); sv.setAttribute('viewBox', box(L)); sv.querySelector('use').setAttribute('href', `#s-${b.dataset.k}-${L}`); }
+  const endV = endStufe(S.last.m);
+  for (const b of $('arten').children){ const sv = b.querySelector('svg'); sv.setAttribute('viewBox', box(endV)); sv.querySelector('use').setAttribute('href', `#s-${b.dataset.k}-${endV}`); }
   $('optWake').checked = S.set.wake; $('optTon').checked = S.set.sound; $('optStreng').checked = S.set.strict; $('optNotiz').checked = S.set.notif;
   if (!S.run && $('modal').hidden) ruhe();
 }
@@ -1359,6 +1665,7 @@ function binden(){
   addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { letzteSchrift = e.newValue; mischeEin(JSON.parse(e.newValue), 'tab'); } catch(_){} });
   $('themaBtn').addEventListener('click', () => setThema(istDunkel() ? 'hell' : 'dunkel'));
   $('modi').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setThema(b.dataset.t); });
+  $('sprachen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSprache(b.dataset.l); });
   if (dunkelMQ.addEventListener) dunkelMQ.addEventListener('change', thema); else if (dunkelMQ.addListener) dunkelMQ.addListener(thema);
   const themaMO = new MutationObserver(thema);
   themaMO.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
@@ -1382,18 +1689,19 @@ function binden(){
 
 /* ---------- Start ---------- */
 load();
+spracheAnwenden();
 $('sprite').innerHTML = ARTEN.map(k => Array.from({length: 10}, (_, i) => `<g id="s-${k}-${i}">${baum(k, i, false)}</g>`).join('') + `<g id="w-${k}">${baum(k, 4, true)}</g>`).join('');
 bedienelemente();
 $('aufgabe').value = S.last.task;
 thema(); zeigeAuswahl(); zaehler(); pruefeErfolge(); erfolgZaehler(); notizHinweis(); binden(); route();
-try { const ver = window.FokusApp && window.FokusApp.version ? window.FokusApp.version() : ''; if (ver) $('appVersion').textContent = 'Version ' + ver; } catch(e){}
+try { const ver = window.FokusApp && window.FokusApp.version ? window.FokusApp.version() : ''; if (ver) $('appVersion').textContent = L.f.version(ver); } catch(e){}
 fortsetzen();
 speicherText();
 const hot = window.claude && window.claude.hot;
 if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => JSON.parse(JSON.stringify(S)));
 const hotDaten = d => {
   if (localOK || !d || typeof d !== 'object' || !Array.isArray(d.trees) || S.trees.length) return;
-  absorb(d); thema(); zaehler(); zeigeAuswahl(); fortsetzen(); if (!$('wald').hidden) renderWald();
+  absorb(d); spracheAnwenden(); bedienelemente(); thema(); zaehler(); zeigeAuswahl(); fortsetzen(); if (!$('wald').hidden) renderWald();
 };
 if (hot && typeof hot.ready === 'function') hot.ready(hotDaten); else if (hot && hot.data) hotDaten(hot.data);
 wolkeStart();

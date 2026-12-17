@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Arbora</string>
+    <string name="kanal_fertig">Baum fertig und Warnungen</string>
+    <string name="kanal_fertig_info">Meldet, wenn dein Baum ausgewachsen ist, und warnt im strengen Modus.</string>
+    <string name="kanal_lauf">Laufender Timer</string>
+    <string name="kanal_lauf_info">Zeigt die verbleibende Zeit, solange ein Baum wächst.</string>
+    <string name="webview_fehlt">Arbora kann gerade nicht starten. Bitte aktualisiere „Android System WebView“ und versuche es erneut.</string>
+</resources>

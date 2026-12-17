@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Arbora – Datenschutz</title>
-<meta name="claude:search" content="Datenschutzerklärung der Fokus-Timer-App Arbora: welche Daten die App speichert, dass alles nur auf dem eigenen Gerät bleibt, welche Berechtigungen sie nutzt und wie man Daten löscht.">
+<meta name="claude:search" content="Datenschutzerklärung der Fokus-Timer-App Arbora auf Deutsch, Englisch und Französisch: welche Daten die App speichert, dass alles nur auf dem eigenen Gerät bleibt, welche Berechtigungen sie nutzt und wie man Daten löscht.">
 <link rel="stylesheet" href="fonts.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#eef9f5,#0b332f);--ink:light-dark(#0c3b35,#f1fbf8);--muted:light-dark(#3a675e,#b4dbd0);--card:light-dark(#ffffffb3,#ffffff12);--line:light-dark(#0c3b3524,#ffffff24);--acc:light-dark(#11806a,#7ef5c6)}
@@ -14,6 +14,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system
 main{max-width:720px;margin:0 auto;padding:28px max(18px,env(safe-area-inset-right,0px)) 48px max(18px,env(safe-area-inset-left,0px))}
 a{color:var(--acc);font-weight:700}
 .zurueck{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.kopfzeile{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.spr{display:flex;gap:4px}.spr a{min-width:44px;min-height:44px;display:inline-grid;place-items:center;border-radius:12px;text-decoration:none}.spr a[aria-current=true]{background:var(--card);border:1px solid var(--line)}
+[hidden]{display:none!important}
 h1{font-size:clamp(30px,6vw,42px);line-height:1.1;margin:8px 0 6px;font-weight:800;letter-spacing:-.02em}
 .stand{color:var(--muted);margin:0 0 20px}
 .kurz{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;margin-bottom:8px}
@@ -26,7 +29,9 @@ li{margin:4px 0}
 </head>
 <body>
 <main>
-  <a class="zurueck" href="index.html" onclick="if (history.length > 1) { history.back(); return false; }">← Zurück zur App</a>
+  <div class="kopfzeile"><a class="zurueck" href="index.html" onclick="if (history.length > 1) { history.back(); return false; }"><span data-z="de">← Zurück zur App</span><span data-z="en">← Back to the app</span><span data-z="fr">← Retour à l’app</span></a>
+    <nav class="spr" aria-label="Sprache / Language / Langue"><a href="#de" lang="de">DE</a><a href="#en" lang="en">EN</a><a href="#fr" lang="fr">FR</a></nav></div>
+  <article id="de" lang="de">
   <h1>Datenschutzerklärung</h1>
   <p class="stand">Arbora · Stand: 17. Dezember 2026</p>
 
@@ -41,7 +46,7 @@ li{margin:4px 0}
     <li>deine Fokuszeiten: Dauer, Zeitpunkt, Baumart, ob der Baum gewachsen oder verwelkt ist,</li>
     <li>den freiwilligen Text „Woran arbeitest du?“,</li>
     <li>deine freigeschalteten Erfolge,</li>
-    <li>deine Einstellungen (zum Beispiel Design, Ton, strenger Modus).</li>
+    <li>deine Einstellungen (zum Beispiel Design, Sprache, Ton, strenger Modus).</li>
   </ul>
   <p>Diese Daten liegen nur im Speicher der App auf deinem Gerät. Die App schickt sie nicht an den Anbieter oder an Dritte und stellt keine Verbindungen zu Servern her. Schriften und Bilder sind in der App enthalten.</p>
 
@@ -67,6 +72,113 @@ li{margin:4px 0}
 
   <h2>Änderungen</h2>
   <p>Wenn sich an der App etwas ändert, das den Datenschutz betrifft, wird diese Erklärung angepasst. Die aktuelle Fassung findest du immer in der App unter „Einstellungen“ → „Datenschutz“.</p>
+  </article>
+  <article id="en" lang="en">
+  <h1>Privacy policy</h1>
+  <p class="stand">Arbora · Last updated: 17 December 2026</p>
+
+  <div class="kurz"><p>In short: Arbora does not collect any personal data. There is no account, no advertising, no tracking and no analytics. Everything you enter in the app stays on your device.</p></div>
+
+  <h2>Who is responsible?</h2>
+  <p>Provider of the app: Severin v. N.<br>Contact for privacy questions: <a href="mailto:KONTAKT_EMAIL">KONTAKT_EMAIL</a></p>
+
+  <h2>What data does the app store?</h2>
+  <p>So that your forest and your badges are kept, the app stores on your device:</p>
+  <ul>
+    <li>your focus sessions: duration, time, tree type, and whether the tree grew or withered,</li>
+    <li>the optional text “What are you working on?”,</li>
+    <li>your unlocked badges,</li>
+    <li>your settings (for example theme, language, sound, strict mode).</li>
+  </ul>
+  <p>This data is kept only in the app’s storage on your device. The app does not send it to the provider or to third parties and does not connect to any servers. Fonts and images are included in the app.</p>
+
+  <h2>Android backup</h2>
+  <p>If you have turned on backup to your Google account on your Android device, Android may include the app’s storage in that backup so your forest is back on a new phone. This backup belongs to your Google account; the provider has no access to it. You can turn it off in Android settings.</p>
+
+  <h2>Permissions</h2>
+  <ul>
+    <li><b>Notifications:</b> to tell you when your tree has finished growing, to show the remaining time and to warn you in strict mode. You can turn them off in the app or in Android at any time.</li>
+    <li><b>Alarms &amp; reminders (exact time):</b> so the notification arrives exactly when your timer ends, even if the app is closed.</li>
+    <li><b>Vibration:</b> for a short vibration when the timer ends.</li>
+    <li><b>Internet:</b> part of Android’s display component (WebView). Arbora loads all content from the app itself and sends no data.</li>
+  </ul>
+
+  <h2>Deleting data</h2>
+  <p>You can delete individual entries in the app under “Forest” → “History”. To delete all data, choose “Clear storage” for Arbora in Android settings or uninstall the app.</p>
+
+  <h2>Children</h2>
+  <p>The app does not collect personal data from anyone, including children.</p>
+
+  <h2>Web version</h2>
+  <p>This policy applies to the Android app. If you open Arbora through a link in Claude instead, your forest may be saved in your Claude account; Anthropic’s privacy policy applies to that.</p>
+
+  <h2>Changes</h2>
+  <p>If anything changes in the app that affects privacy, this policy will be updated. You can always find the current version in the app under “Settings” → “Privacy”.</p>
+  </article>
+  <article id="fr" lang="fr">
+  <h1>Politique de confidentialité</h1>
+  <p class="stand">Arbora · Mise à jour : 17 décembre 2026</p>
+
+  <div class="kurz"><p>En bref : Arbora ne collecte aucune donnée personnelle. Pas de compte, pas de publicité, pas de suivi, pas d’outils d’analyse. Tout ce que tu saisis dans l’app reste sur ton appareil.</p></div>
+
+  <h2>Qui est responsable ?</h2>
+  <p>Éditeur de l’application : Severin v. N.<br>Contact pour les questions de confidentialité : <a href="mailto:KONTAKT_EMAIL">KONTAKT_EMAIL</a></p>
+
+  <h2>Quelles données l’app enregistre-t-elle ?</h2>
+  <p>Pour conserver ta forêt et tes succès, l’app enregistre sur ton appareil :</p>
+  <ul>
+    <li>tes séances de concentration : durée, moment, type d’arbre, et si l’arbre a poussé ou fané,</li>
+    <li>le texte facultatif « Sur quoi travailles-tu ? »,</li>
+    <li>tes succès débloqués,</li>
+    <li>tes réglages (par exemple thème, langue, son, mode strict).</li>
+  </ul>
+  <p>Ces données restent uniquement dans le stockage de l’app sur ton appareil. L’app ne les envoie ni à l’éditeur ni à des tiers et ne se connecte à aucun serveur. Les polices et les images sont incluses dans l’app.</p>
+
+  <h2>Sauvegarde Android</h2>
+  <p>Si tu as activé la sauvegarde dans ton compte Google sur ton appareil Android, Android peut inclure le stockage de l’app dans cette sauvegarde, pour que ta forêt soit de retour sur un nouveau téléphone. Cette sauvegarde appartient à ton compte Google ; l’éditeur n’y a pas accès. Tu peux la désactiver dans les réglages Android.</p>
+
+  <h2>Autorisations</h2>
+  <ul>
+    <li><b>Notifications :</b> pour te prévenir quand ton arbre a fini de pousser, afficher le temps restant et t’avertir en mode strict. Tu peux les désactiver à tout moment dans l’app ou dans Android.</li>
+    <li><b>Alarmes et rappels (heure exacte) :</b> pour que la notification arrive pile à la fin de ton minuteur, même si l’app est fermée.</li>
+    <li><b>Vibration :</b> pour une courte vibration à la fin du minuteur.</li>
+    <li><b>Internet :</b> fait partie du composant d’affichage d’Android (WebView). Arbora charge tout son contenu depuis l’app elle-même et n’envoie aucune donnée.</li>
+  </ul>
+
+  <h2>Supprimer les données</h2>
+  <p>Tu peux supprimer des entrées dans l’app sous « Forêt » → « Historique ». Pour tout supprimer, choisis « Vider le stockage » pour Arbora dans les réglages Android ou désinstalle l’app.</p>
+
+  <h2>Enfants</h2>
+  <p>L’app ne collecte de données personnelles auprès de personne, y compris des enfants.</p>
+
+  <h2>Version web</h2>
+  <p>Cette politique s’applique à l’application Android. Si tu ouvres Arbora via un lien dans Claude, ta forêt peut être enregistrée dans ton compte Claude ; la politique de confidentialité d’Anthropic s’applique alors.</p>
+
+  <h2>Modifications</h2>
+  <p>Si quelque chose change dans l’app en matière de confidentialité, cette politique sera mise à jour. Tu trouveras toujours la version actuelle dans l’app sous « Réglages » → « Confidentialité ».</p>
+  </article>
 </main>
+<script>
+{
+  const da = ['de','en','fr'];
+  function wahl(){
+    const h = location.hash.slice(1);
+    if (da.includes(h)) return h;
+    try { const s = JSON.parse(localStorage.getItem('fokuswald-v1') || 'null'); const l = s && s.set && s.set.lang; if (da.includes(l)) return l; } catch(e){}
+    for (const l of (navigator.languages || [navigator.language || 'en'])){ const p = String(l).slice(0,2).toLowerCase(); if (da.includes(p)) return p; }
+    return 'en';
+  }
+  function zeigen(){
+    const l = wahl();
+    document.documentElement.lang = l;
+    for (const a of document.querySelectorAll('article')) a.hidden = a.id !== l;
+    for (const z of document.querySelectorAll('[data-z]')) z.hidden = z.dataset.z !== l;
+    for (const a of document.querySelectorAll('.spr a')) a.setAttribute('aria-current', a.getAttribute('href') === '#' + l ? 'true' : 'false');
+    document.title = {de:'Arbora – Datenschutz', en:'Arbora – Privacy policy', fr:'Arbora – Confidentialité'}[l];
+  }
+  zeigen();
+  addEventListener('hashchange', zeigen);
+}
+</script>
 </body>
 </html>

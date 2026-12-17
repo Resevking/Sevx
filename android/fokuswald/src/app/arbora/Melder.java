@@ -25,10 +25,10 @@ final class Melder {
 
     static void kanaele(Context c) {
         NotificationManager m = nm(c);
-        NotificationChannel fertig = new NotificationChannel("fokus", "Baum fertig und Warnungen", NotificationManager.IMPORTANCE_HIGH);
-        fertig.setDescription("Meldet, wenn dein Baum ausgewachsen ist, und warnt im strengen Modus.");
-        NotificationChannel lauf = new NotificationChannel("lauf", "Laufender Timer", NotificationManager.IMPORTANCE_LOW);
-        lauf.setDescription("Zeigt die verbleibende Zeit, solange ein Baum wächst.");
+        NotificationChannel fertig = new NotificationChannel("fokus", c.getString(R.string.kanal_fertig), NotificationManager.IMPORTANCE_HIGH);
+        fertig.setDescription(c.getString(R.string.kanal_fertig_info));
+        NotificationChannel lauf = new NotificationChannel("lauf", c.getString(R.string.kanal_lauf), NotificationManager.IMPORTANCE_LOW);
+        lauf.setDescription(c.getString(R.string.kanal_lauf_info));
         lauf.setShowBadge(false);
         m.createNotificationChannel(fertig);
         m.createNotificationChannel(lauf);

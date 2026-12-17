@@ -13,6 +13,7 @@ Stand: 17. Dezember 2026. Diese Anleitung geht Schritt für Schritt durch die Pl
 | Benachrichtigungen: Erlaubnis erst fragen, wenn sie gebraucht wird | Arbora fragt beim ersten Start eines Timers |
 | Datenschutzerklärung in der App | Einstellungen → „Datenschutz“ |
 | Anpassbares App-Symbol inkl. einfarbiger Variante | vorhanden |
+| Sprachen | Deutsch, Englisch, Französisch; startet in der Sprache des Handys (sonst Englisch), umstellbar unter Einstellungen → Sprache |
 | Keine Werbung, kein Tracking, keine Verbindungen nach außen | die App lädt alles aus sich selbst |
 
 ## Dateien
@@ -23,9 +24,9 @@ Stand: 17. Dezember 2026. Diese Anleitung geht Schritt für Schritt durch die Pl
 | `Arbora.apk` | nur zum direkten Testen auf deinem Handy (nicht hochladen) |
 | `upload/arbora-upload.jks` + `upload/passwort.txt` | dein **Upload-Schlüssel**. Nicht im Repo, gut aufbewahren (z. B. Passwort-Manager + Cloud-Speicher). Ohne ihn kannst du keine Updates hochladen (Google kann ihn auf Anfrage zurücksetzen, das dauert aber Tage). |
 | `store/icon-512.png` | App-Symbol für den Store (512 × 512) |
-| `store/feature-grafik-1024x500.png` | Feature-Grafik |
-| `store/screenshot-*.png` | 6 Handy-Screenshots (1080 × 1920) |
-| `store/store-texte.md` | Name, Kurz- und Langbeschreibung |
+| `store/feature-grafik-de/en/fr-1024x500.png` | Feature-Grafik je Sprache |
+| `store/screenshot-de-*.png`, `-en-*`, `-fr-*` | je 6 Handy-Screenshots (1080 × 1920) pro Sprache |
+| `store/store-texte.md` | Name, Kurz- und Langbeschreibung auf Deutsch, Englisch und Französisch |
 
 ## 1. Entwicklerkonto
 
@@ -59,10 +60,11 @@ Beim ersten Hochladen fragt Google nach **Play App-Signatur**: „Google soll de
 
 ## 4. Store-Eintrag („Wachsen“ → „Store-Präsenz“ → „Haupt-Store-Eintrag“)
 
-- Texte aus `store/store-texte.md` einfügen.
+- Texte aus `store/store-texte.md` (Abschnitt Deutsch) einfügen.
 - App-Symbol: `store/icon-512.png`
-- Feature-Grafik: `store/feature-grafik-1024x500.png`
-- Handy-Screenshots: alle 6 aus `store/`
+- Feature-Grafik: `store/feature-grafik-de-1024x500.png`
+- Handy-Screenshots: die 6 Bilder `store/screenshot-de-*.png`
+- Danach „Übersetzungen verwalten“ → „Eigene Übersetzungen hinzufügen“ → Englisch (USA) und Französisch (Frankreich): dort die englischen bzw. französischen Texte, Feature-Grafiken und Screenshots hochladen. (Optional zusätzlich Englisch (UK) und Französisch (Kanada) mit denselben Dateien.)
 - Kategorie: Produktivität
 - Kontaktdaten: deine E-Mail (Pflicht, öffentlich sichtbar)
 

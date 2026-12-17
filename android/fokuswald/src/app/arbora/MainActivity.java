@@ -67,7 +67,7 @@ public class MainActivity extends Activity {
             web = new WebView(this);
         } catch (Exception e) {
             // WebView fehlt oder wird gerade aktualisiert
-            Toast.makeText(this, "Arbora kann gerade nicht starten. Bitte aktualisiere „Android System WebView“ und versuche es erneut.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, R.string.webview_fehlt, Toast.LENGTH_LONG).show();
             finish();
             return;
         }

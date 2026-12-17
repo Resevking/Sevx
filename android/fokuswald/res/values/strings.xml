@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Arbora</string>
+    <string name="kanal_fertig">Tree finished and warnings</string>
+    <string name="kanal_fertig_info">Tells you when your tree has finished growing and warns you in strict mode.</string>
+    <string name="kanal_lauf">Running timer</string>
+    <string name="kanal_lauf_info">Shows the remaining time while a tree is growing.</string>
+    <string name="webview_fehlt">Arbora can’t start right now. Please update “Android System WebView” and try again.</string>
+</resources>
