@@ -1,4 +1,4 @@
-package app.fokuswald;
+package app.arbora;
 
 import android.app.AlarmManager;
 import android.app.Notification;

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="app.fokuswald"
+    package="app.arbora"
     android:versionCode="5"
     android:versionName="1.4">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Fokuswald ist eine Timer-App: Die Meldung „Baum fertig“ muss pünktlich zum Ende des Timers kommen. -->
+    <!-- Arbora ist eine Timer-App: Die Meldung „Baum fertig“ muss pünktlich zum Ende des Timers kommen. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <application
-        android:label="Fokuswald"
+        android:label="Arbora"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/App"

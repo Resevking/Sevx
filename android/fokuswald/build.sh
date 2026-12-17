@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Baut Fokuswald aus public/fokuswald/ – ohne Gradle, mit dem offiziellen Android-SDK (API 36).
-#   ./build.sh            -> Fokuswald.apk  (zum direkten Installieren, Test-Schlüssel)
-#   ./build.sh play       -> zusätzlich Fokuswald.aab (für Google Play, mit dem Upload-Schlüssel)
+# Baut Arbora aus public/fokuswald/ – ohne Gradle, mit dem offiziellen Android-SDK (API 36).
+#   ./build.sh            -> Arbora.apk  (zum direkten Installieren, Test-Schlüssel)
+#   ./build.sh play       -> zusätzlich Arbora.aab (für Google Play, mit dem Upload-Schlüssel)
 # Braucht: ANDROID_HOME mit platforms;android-36 und build-tools;36.1.0, bundletool.jar dort, JDK 17+.
 # Upload-Schlüssel für Play: upload/fokuswald-upload.jks und upload/passwort.txt (nie ins Repo!).
 set -euo pipefail
@@ -41,9 +41,9 @@ cp $B/basis.apk $B/unsigned.apk
 $BT/zipalign -f -p 4 $B/unsigned.apk $B/aligned.apk
 [ -f fokuswald.keystore ] || keytool -genkeypair -keystore fokuswald.keystore -storepass android -keypass android \
   -alias fokuswald -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Fokuswald" >/dev/null 2>&1
-$BT/apksigner sign --ks fokuswald.keystore --ks-pass pass:android --key-pass pass:android --out Fokuswald.apk $B/aligned.apk
-$BT/apksigner verify Fokuswald.apk
-echo "APK: $(ls -la Fokuswald.apk)"
+$BT/apksigner sign --ks fokuswald.keystore --ks-pass pass:android --key-pass pass:android --out Arbora.apk $B/aligned.apk
+$BT/apksigner verify Arbora.apk
+echo "APK: $(ls -la Arbora.apk)"
 
 # 5. App Bundle (.aab) für Google Play
 if [ "${1:-}" = "play" ]; then
@@ -54,12 +54,12 @@ if [ "${1:-}" = "play" ]; then
   mv $B/base/AndroidManifest.xml $B/base/manifest/AndroidManifest.xml
   cp $B/dex/classes.dex $B/base/dex/
   (cd $B/base && zip -q -r ../base.zip .)
-  rm -f Fokuswald.aab
-  java -jar "$BUNDLETOOL" build-bundle --modules=$B/base.zip --output=Fokuswald.aab
+  rm -f Arbora.aab
+  java -jar "$BUNDLETOOL" build-bundle --modules=$B/base.zip --output=Arbora.aab
   [ -f upload/fokuswald-upload.jks ] || { echo "Upload-Schlüssel fehlt: upload/fokuswald-upload.jks"; exit 1; }
   PW=$(cat upload/passwort.txt)
-  jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload/fokuswald-upload.jks -storepass "$PW" -keypass "$PW" Fokuswald.aab upload >/dev/null
-  jarsigner -verify Fokuswald.aab | tail -1
-  java -jar "$BUNDLETOOL" validate --bundle=Fokuswald.aab | head -5
-  echo "AAB: $(ls -la Fokuswald.aab)"
+  jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload/fokuswald-upload.jks -storepass "$PW" -keypass "$PW" Arbora.aab upload >/dev/null
+  jarsigner -verify Arbora.aab | tail -1
+  java -jar "$BUNDLETOOL" validate --bundle=Arbora.aab | head -5
+  echo "AAB: $(ls -la Arbora.aab)"
 fi

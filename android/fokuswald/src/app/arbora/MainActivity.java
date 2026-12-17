@@ -1,4 +1,4 @@
-package app.fokuswald;
+package app.arbora;
 
 import android.app.Activity;
 import android.content.Context;
@@ -28,7 +28,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Fokuswald als App: zeigt die Seite aus assets/www unter einer festen https-Adresse,
+/** Arbora als App: zeigt die Seite aus assets/www unter einer festen https-Adresse,
  *  damit localStorage, Ton und Dark Mode wie im Browser funktionieren – ganz ohne Internet.
  *  Randlos (Android 15/16): Die Systemleisten liegen über dem Rahmen, der Inhalt wird um sie herum eingerückt. */
 public class MainActivity extends Activity {
