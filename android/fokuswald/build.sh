@@ -3,7 +3,7 @@
 #   ./build.sh            -> Arbora.apk  (zum direkten Installieren, Test-Schlüssel)
 #   ./build.sh play       -> zusätzlich Arbora.aab (für Google Play, mit dem Upload-Schlüssel)
 # Braucht: ANDROID_HOME mit platforms;android-36 und build-tools;36.1.0, bundletool.jar dort, JDK 17+.
-# Upload-Schlüssel für Play: upload/fokuswald-upload.jks und upload/passwort.txt (nie ins Repo!).
+# Upload-Schlüssel für Play: upload/arbora-upload.jks und upload/passwort.txt (nie ins Repo!).
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK=${ANDROID_HOME:-/opt/android-sdk}
@@ -56,9 +56,9 @@ if [ "${1:-}" = "play" ]; then
   (cd $B/base && zip -q -r ../base.zip .)
   rm -f Arbora.aab
   java -jar "$BUNDLETOOL" build-bundle --modules=$B/base.zip --output=Arbora.aab
-  [ -f upload/fokuswald-upload.jks ] || { echo "Upload-Schlüssel fehlt: upload/fokuswald-upload.jks"; exit 1; }
+  [ -f upload/arbora-upload.jks ] || { echo "Upload-Schlüssel fehlt: upload/arbora-upload.jks"; exit 1; }
   PW=$(cat upload/passwort.txt)
-  jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload/fokuswald-upload.jks -storepass "$PW" -keypass "$PW" Arbora.aab upload >/dev/null
+  jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore upload/arbora-upload.jks -storepass "$PW" -keypass "$PW" Arbora.aab upload >/dev/null
   jarsigner -verify Arbora.aab | tail -1
   java -jar "$BUNDLETOOL" validate --bundle=Arbora.aab | head -5
   echo "AAB: $(ls -la Arbora.aab)"

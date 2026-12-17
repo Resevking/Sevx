@@ -165,7 +165,7 @@ h1{font-size:clamp(34px,6vw,48px);line-height:1.05;margin:0;font-weight:800;lett
 .info b{font-size:16px;overflow-wrap:anywhere}
 .info span{color:var(--muted)}
 .linkbtn{align-self:flex-start;border:0;background:transparent;padding:4px 0 0;min-height:44px;color:var(--rot);font-weight:800;text-decoration:underline}
-.unten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;margin-top:22px}
+.unten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;margin-top:22px;align-items:start}
 @media(max-width:720px){.unten{grid-template-columns:minmax(0,1fr)}}
 .teil{padding:18px 20px}
 .zahlen{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:18px 20px}
@@ -349,6 +349,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
     <div class="info" id="info" hidden></div>
   </div>
   <div class="sockel" aria-hidden="true"></div>
+  <p class="klein" id="waldHinweis" style="margin-top:10px" hidden></p>
   <div class="unten">
     <div class="zahlen glas" id="zahlen"></div>
     <div class="glas teil">
@@ -708,10 +709,11 @@ function tick(){
     $('aufgeben').textContent = frei > 0 ? `Abbrechen (noch ${Math.ceil(frei/1000)} s ohne Folgen)` : 'Aufgeben';
     $('laufKlein').textContent = frei > 0 ? 'In den ersten 10 Sekunden kannst du ohne Folgen abbrechen.'
       : S.set.wake && wachFehlt ? (S.set.strict ? 'Achtung: Der Bildschirm kann hier nicht wach gehalten werden. Geht er aus, welkt der Baum im strengen Modus.' : 'Der Bildschirm kann hier nicht wach gehalten werden. Der Timer läuft trotzdem weiter.')
+      : S.set.sound && !ac ? 'Tippe einmal irgendwo hin, damit am Ende der Ton spielen kann.'
       : 'Aufgeben lässt den Baum verwelken.';
   }
-  if (lastG < 0 || g - lastG > .003){
-    const N = stufenZahl(r.m), v = g*(N-1), i = Math.min(N-1, Math.floor(v + 1e-6));
+  const N = stufenZahl(r.m), v = g*(N-1), i = Math.min(N-1, Math.floor(v + 1e-6));
+  if (lastG < 0 || g - lastG > .003 || i !== lastStufe){
     lastG = g; zeichneBuehne(r.s, v, false, false, N-1); ring(g);
     $('phase').textContent = `Stufe ${i+1} von ${N} · ${FORMEN[i][0]} · ${Math.floor(g*100)} %`;
     if (i !== lastStufe){ lastStufe = i; $('hinweis').textContent = FORMEN[i][1]; stufenLeiste(r.s, N, i); }
@@ -726,7 +728,6 @@ function fortsetzen(){
   else {
     if (document.hidden){ if (!r.away) r.away = now; } else delete r.away;
     saveLocal(); laufAnsicht();
-    if (S.set.sound && !ac) $('laufKlein').textContent = 'Tippe einmal irgendwo hin, damit am Ende der Ton spielen kann.';
   }
 }
 
@@ -774,7 +775,7 @@ function aufgebenKlick(){
   dialog({art: 'frage', titel: 'Wirklich aufgeben?', text: `Wenn du jetzt aufhörst, verwelkt ${DEIN[r.s].replace('Dein','dein')} und kommt nicht in deinen Wald.`,
     knoepfe: [['Weitermachen','btn', () => { if (!S.run) ruhe(); }], ['Aufgeben','btn warn', () => S.run ? fertig(false) : ruhe()]]});
 }
-const nochmal = () => { if (location.hash === '#wald') location.hash = '#fokus'; ruhe(); oben(); };
+const nochmal = () => { if (location.hash === '#wald' || location.hash === '#erfolge') location.hash = '#fokus'; ruhe(); oben(); };
 const zumWald = () => { location.hash = '#wald'; ruhe(); };
 function ergebnis(t, weg, neu){
   const name = DEIN[t.s], klein = name.replace('Dein','dein');
@@ -905,12 +906,19 @@ function renderListe(){
     : `<li class="nix">Noch keine Einträge in diesem Zeitraum.</li>`;
   $('mehr').hidden = arr.length <= listN;
 }
+const WALD_MAX = 400;
+let waldSchluessel = '';
 function renderForest(force){
   const box = $('waldbox'), w = box.clientWidth || 700;
-  const list = S.trees.filter(t => t.ok && imZeitraum(t.t)).sort(nachZeit);
+  const alle = S.trees.filter(t => t.ok && imZeitraum(t.t)).sort(nachZeit), list = alle.slice(-WALD_MAX);
+  $('waldHinweis').hidden = alle.length <= WALD_MAX;
+  $('waldHinweis').textContent = `Zu sehen sind die neuesten ${WALD_MAX} von ${alle.length} Bäumen. Alle zählen in den Zahlen unten.`;
   // Bei vielen Bäumen mehr Spalten, damit der Wald in die Breite statt endlos in die Höhe wächst.
   const cols = Math.max(4, Math.min(10, Math.round(w/82)), Math.ceil(Math.sqrt(list.length/2.2)));
   if (!force && cols === waldCols) return;
+  const schluessel = cols + '|' + list.map(t => t.id + ':' + t.v).join();
+  if (schluessel === waldSchluessel && !neuId) return;
+  waldSchluessel = schluessel;
   waldCols = cols; versteckeInfo();
   waldListe = list;
   const CW = 100, W = cols*CW, TOP = 160, RH = 58, BL = 3, per = cols*BL;
@@ -935,7 +943,7 @@ function renderForest(force){
   const baeume = pos.map((p,j) => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="${j ? -1 : 0}" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + FORMEN[stufeVon(p.t)][0] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#${symbol(p.t)}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
   const svg = $('forest');
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.setAttribute('aria-label', list.length ? `Dein Wald mit ${list.length} ${list.length === 1 ? 'Baum' : 'Bäumen'}. Mit den Pfeiltasten von Baum zu Baum.` : 'Dein Wald, noch leer');
+  svg.setAttribute('aria-label', list.length ? `Dein Wald mit ${alle.length} ${alle.length === 1 ? 'Baum' : 'Bäumen'}. Mit den Pfeiltasten von Baum zu Baum.` : 'Dein Wald, noch leer');
   svg.innerHTML = `<defs><linearGradient id="fh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="h1"/><stop offset="1" class="h2"/></linearGradient><linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="w1"/><stop offset="1" class="w2"/></linearGradient></defs>`
     + `<rect width="${W}" height="${TOP+40}" fill="url(#fh)"/>${sterne}<circle class="sonne" cx="${W-90}" cy="58" r="30"/><circle class="mondloch" cx="${W-78}" cy="49" r="25"/>`
     + `<g class="wolke"><ellipse cx="${f1(W*.18)}" cy="56" rx="46" ry="13"/><ellipse cx="${f1(W*.18+24)}" cy="47" rx="26" ry="14"/><ellipse cx="${f1(W*.55)}" cy="84" rx="34" ry="9"/></g>`
@@ -986,7 +994,7 @@ let coll = null, gesehen = false, busy = false, nochmalPush = false, pushT = 0, 
 const MON_RE = /^m-\d{4}-\d{2}$/;
 function speicherText(){
   $('speicher').textContent = {
-    lokal: localOK ? (window.FokusApp ? 'Gespeichert auf diesem Handy.' : 'Gespeichert in diesem Browser.') : 'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.',
+    lokal: localOK ? (window.FokusApp ? 'Gespeichert auf diesem Handy.' : 'Gespeichert in diesem Browser.') : (window.FokusApp ? 'Achtung: Speichern klappt gerade nicht. Dein Wald geht beim Schließen verloren.' : 'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.'),
     laedt: 'Verbinde mit deinem Konto …',
     ok: 'In deinem Claude-Konto gesichert, auf all deinen Geräten gleich.',
     fehler: localOK ? 'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.' : 'Sicherung im Konto klappt gerade nicht, und dieser Browser speichert nichts. Lass die Seite offen, bis es wieder klappt.',
@@ -1125,6 +1133,9 @@ function meldenErlauben(){
 function notizHinweis(){
   const h = $('notizHinweis'); if (!h) return;
   let t = '';
+  if (S.set.notif && MELDER){
+    try { if (MELDER.kannMelden && !MELDER.kannMelden()) t = 'Benachrichtigungen sind für Arbora in den Android-Einstellungen ausgeschaltet.'; } catch(e){}
+  }
   if (S.set.notif && !MELDER){
     if (!webMelden()) t = 'Benachrichtigungen gibt es hier nicht. In der Android-App klappt es.';
     else if (Notification.permission === 'denied') t = 'Benachrichtigungen sind hier blockiert. In der Android-App klappt es.';
@@ -1145,7 +1156,7 @@ function meldungPlanen(){
   const r = S.run; if (!r || !MELDER) return;
   try {
     if (!S.set.notif){ MELDER.beenden(false, '', ''); return; }
-    MELDER.planen(r.end, `${DEIN[r.s]} wächst`, r.task ? `${r.task} · bleib dran` : 'Bleib dran, dann kommt er in deinen Wald.',
+    MELDER.planen(r.end, `${DEIN[r.s]} wächst`, r.task ? `${r.task} · bleib dran` : `Bleib dran, dann kommt ${['eiche','tanne','birke'].includes(r.s) ? 'sie' : 'er'} in deinen Wald.`,
       'Geschafft!', `${DEIN[r.s]} ist ausgewachsen und steht jetzt in deinem Wald.`);
   } catch(e){}
 }
@@ -1272,6 +1283,7 @@ function setThema(t){ S.set.theme = t; saveLocal(); thema(); }
 
 /* ---------- Ansichten ---------- */
 function route(){
+  if (!$('modal').hidden && dialogArt === 'ergebnis') schliessen();
   const h = location.hash === '#wald' ? 'wald' : location.hash === '#erfolge' ? 'erfolge' : 'fokus';
   for (const [v, tab] of [['fokus','tabFokus'],['wald','tabWald'],['erfolge','tabErfolge']]){
     $(v).hidden = v !== h;
@@ -1353,6 +1365,7 @@ function binden(){
   // Nach einem Neuladen braucht der Ton eine Berührung, bevor er spielen darf.
   for (const ev of ['click','keydown']) document.addEventListener(ev, () => { if (S.run && S.set.sound) tonBereit(); }, {capture: true, passive: true});
   document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) notizHinweis();
     const r = S.run; if (!r) return;
     const now = Date.now();
     if (document.hidden){ if (!r.away) r.away = now; saveLocal(); if (S.set.strict && r.dev === DEV) meldungWarnen(r); return; }
