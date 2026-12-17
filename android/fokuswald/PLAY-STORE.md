@@ -20,7 +20,7 @@ Stand: 17. Dezember 2026. Diese Anleitung geht Schritt für Schritt durch die Pl
 
 | Datei | Wofür |
 |---|---|
-| `Arbora.aab` | das, was du in der Play Console hochlädst |
+| `Arbora.aab` | das, was du in der Play Console hochlädst (Version 1.5, versionCode 6) |
 | `Arbora.apk` | nur zum direkten Testen auf deinem Handy (nicht hochladen) |
 | `upload/arbora-upload.jks` + `upload/passwort.txt` | dein **Upload-Schlüssel**. Nicht im Repo, gut aufbewahren (z. B. Passwort-Manager + Cloud-Speicher). Ohne ihn kannst du keine Updates hochladen (Google kann ihn auf Anfrage zurücksetzen, das dauert aber Tage). |
 | `store/icon-512.png` | App-Symbol für den Store (512 × 512) |
@@ -49,7 +49,7 @@ Beim ersten Hochladen fragt Google nach **Play App-Signatur**: „Google soll de
 
 | Abschnitt | Antwort |
 |---|---|
-| Datenschutzerklärung | den öffentlichen Link zur Datenschutzerklärung eintragen (siehe unten) |
+| Datenschutzerklärung | **https://claude.ai/artifact/MhHGuUQweHjYMfKtjdhSKm** eintragen. Vorher in Claude öffnen → „Teilen“ → Zugriff auf **„Jeder mit dem Link“ (öffentlich)** stellen und im privaten Browserfenster prüfen, dass die Seite ohne Anmeldung aufgeht. |
 | App-Zugriff | „Alle Funktionen sind ohne besondere Zugriffsrechte verfügbar“ |
 | Anzeigen | „Nein, meine App enthält keine Anzeigen“ |
 | Einstufung des Inhalts | Fragebogen: Kategorie „Alle anderen App-Typen“ (Produktivität). Gewalt, Sexualität, Sprache, Drogen, Glücksspiel: überall **Nein**. Nutzer können nicht miteinander interagieren oder Inhalte teilen: **Nein**. Standort teilen: **Nein**. Digitale Käufe: **Nein**. Ergebnis: USK 0 / PEGI 3 / „Jeder“. |
@@ -66,7 +66,7 @@ Beim ersten Hochladen fragt Google nach **Play App-Signatur**: „Google soll de
 - Handy-Screenshots: die 6 Bilder `store/screenshot-de-*.png`
 - Danach „Übersetzungen verwalten“ → „Eigene Übersetzungen hinzufügen“ → Englisch (USA) und Französisch (Frankreich): dort die englischen bzw. französischen Texte, Feature-Grafiken und Screenshots hochladen. (Optional zusätzlich Englisch (UK) und Französisch (Kanada) mit denselben Dateien.)
 - Kategorie: Produktivität
-- Kontaktdaten: deine E-Mail (Pflicht, öffentlich sichtbar)
+- Kontaktdaten: support@truecloud.online (Pflicht, öffentlich sichtbar)
 
 ## 5. Geschlossener Test (Pflicht für neue private Konten)
 
