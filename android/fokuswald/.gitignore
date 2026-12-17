@@ -1,1 +1,4 @@
 build/
+upload/
+*.aab
+*.idsig

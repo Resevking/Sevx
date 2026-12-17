@@ -2,9 +2,12 @@
 <resources>
     <style name="App" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/grund</item>
-        <item name="android:statusBarColor">@color/grund</item>
-        <item name="android:navigationBarColor">@color/grund</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
     <color name="grund">#eef9f5</color>
+    <color name="ic_hell">#22907c</color>
+    <color name="ic_dunkel">#0b3f3b</color>
 </resources>

@@ -2,39 +2,31 @@ package app.fokuswald;
 
 import android.app.AlarmManager;
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Method;
 
-/** Benachrichtigungen: laufender Timer (mit Countdown) und „Baum fertig“ per Wecker – auch wenn die App zu ist.
- *  Gebaut gegen API 23, daher Kanäle und Countdown über Reflection. */
+/** Benachrichtigungen: laufender Timer (mit Countdown) und „Baum fertig“ per Wecker – auch wenn die App zu ist. */
 final class Melder {
     static final int LAUF = 1, ENDE = 2;
     static volatile boolean vorne = false;
 
+    private Melder() { }
+
     static NotificationManager nm(Context c) { return (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE); }
 
     static void kanaele(Context c) {
-        if (Build.VERSION.SDK_INT < 26) return;
-        try {
-            Class<?> k = Class.forName("android.app.NotificationChannel");
-            Constructor<?> neu = k.getConstructor(String.class, CharSequence.class, int.class);
-            Method anlegen = NotificationManager.class.getMethod("createNotificationChannel", k);
-            anlegen.invoke(nm(c), neu.newInstance("fokus", "Baum fertig und Warnungen", 4));
-            anlegen.invoke(nm(c), neu.newInstance("lauf", "Laufender Timer", 2));
-        } catch (Exception e) { }
-    }
-
-    static Notification.Builder bauer(Context c, String kanal) {
-        kanaele(c);
-        if (Build.VERSION.SDK_INT >= 26) {
-            try { return Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, kanal); } catch (Exception e) { }
-        }
-        return new Notification.Builder(c);
+        NotificationManager m = nm(c);
+        NotificationChannel fertig = new NotificationChannel("fokus", "Baum fertig und Warnungen", NotificationManager.IMPORTANCE_HIGH);
+        fertig.setDescription("Meldet, wenn dein Baum ausgewachsen ist, und warnt im strengen Modus.");
+        NotificationChannel lauf = new NotificationChannel("lauf", "Laufender Timer", NotificationManager.IMPORTANCE_LOW);
+        lauf.setDescription("Zeigt die verbleibende Zeit, solange ein Baum wächst.");
+        lauf.setShowBadge(false);
+        m.createNotificationChannel(fertig);
+        m.createNotificationChannel(lauf);
     }
 
     static PendingIntent oeffnen(Context c) {
@@ -42,28 +34,28 @@ final class Melder {
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    @SuppressWarnings("deprecation")
     static void melden(Context c, String titel, String text) {
-        Notification.Builder b = bauer(c, "fokus")
+        kanaele(c);
+        Notification n = new Notification.Builder(c, "fokus")
             .setSmallIcon(R.drawable.ic_stat).setColor(0xFF11806A)
             .setContentTitle(titel).setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text))
             .setAutoCancel(true).setContentIntent(oeffnen(c))
-            .setCategory(Notification.CATEGORY_REMINDER);
-        if (Build.VERSION.SDK_INT < 26) { b.setPriority(Notification.PRIORITY_HIGH); b.setDefaults(Notification.DEFAULT_ALL); }
-        try { nm(c).cancel(LAUF); nm(c).notify(ENDE, b.build()); } catch (Exception e) { }
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .build();
+        try { nm(c).cancel(LAUF); nm(c).notify(ENDE, n); } catch (SecurityException e) { }
     }
 
-    @SuppressWarnings("deprecation")
     static void laufend(Context c, long ende, String titel, String text) {
-        Notification.Builder b = bauer(c, "lauf")
+        kanaele(c);
+        Notification n = new Notification.Builder(c, "lauf")
             .setSmallIcon(R.drawable.ic_stat).setColor(0xFF11806A)
             .setContentTitle(titel).setContentText(text)
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(oeffnen(c))
-            .setWhen(ende).setShowWhen(true).setUsesChronometer(true);
-        try { Notification.Builder.class.getMethod("setChronometerCountDown", boolean.class).invoke(b, true); } catch (Exception e) { }
-        if (Build.VERSION.SDK_INT < 26) b.setPriority(Notification.PRIORITY_LOW);
-        try { nm(c).notify(LAUF, b.build()); } catch (Exception e) { }
+            .setWhen(ende).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            .build();
+        try { nm(c).notify(LAUF, n); } catch (SecurityException e) { }
     }
 
     static PendingIntent wecker(Context c, String titel, String text) {
@@ -74,19 +66,16 @@ final class Melder {
     static void stellen(Context c, long ende, String titel, String text) {
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
         PendingIntent pi = wecker(c, titel, text);
-        boolean genau = true;
-        if (Build.VERSION.SDK_INT >= 31) {
-            try { genau = (Boolean) AlarmManager.class.getMethod("canScheduleExactAlarms").invoke(am); } catch (Exception e) { genau = false; }
-        }
+        boolean genau = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
         try {
             if (genau) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ende, pi);
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ende, pi);
-        } catch (Exception e) {
-            try { am.set(AlarmManager.RTC_WAKEUP, ende, pi); } catch (Exception e2) { }
+        } catch (SecurityException e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ende, pi);
         }
     }
 
     static void wegStellen(Context c) {
-        try { ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).cancel(wecker(c, "", "")); } catch (Exception e) { }
+        ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).cancel(wecker(c, "", ""));
     }
 }

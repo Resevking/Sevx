@@ -112,6 +112,8 @@ main{flex:1;overflow-y:auto;overflow-x:hidden}
 .wofuer{font-size:17px;font-weight:700;overflow-wrap:anywhere;margin:0}
 .wofuer:empty{display:none}
 .klein{font-size:14px;color:var(--muted);margin:0}
+.rechtliches{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:6px 0 4px}
+.rechtliches a{color:var(--acc);font-weight:700;min-height:44px;display:inline-flex;align-items:center}
 
 #buehne .innen1{stop-color:var(--in1)}#buehne .innen2{stop-color:var(--in2)}
 .erde{fill:var(--erde)}.erde2{fill:var(--erde2)}.moos{fill:var(--moos)}.moos2{fill:var(--moos2)}.stein{fill:var(--stein)}
@@ -315,6 +317,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
           <label class="sw"><input type="checkbox" id="optNotiz"> <span>Benachrichtigung, wenn der Baum fertig ist</span></label>
           <p class="klein" id="notizHinweis" hidden></p>
           <label class="sw"><input type="checkbox" id="optStreng"> <span>Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken</span></label>
+          <p class="klein rechtliches"><a href="datenschutz.html" id="dsLink">Datenschutz</a><span id="appVersion"></span></p>
         </details>
       </div>
 
@@ -1369,6 +1372,7 @@ $('sprite').innerHTML = ARTEN.map(k => Array.from({length: 10}, (_, i) => `<g id
 bedienelemente();
 $('aufgabe').value = S.last.task;
 thema(); zeigeAuswahl(); zaehler(); pruefeErfolge(); erfolgZaehler(); notizHinweis(); binden(); route();
+try { const ver = window.FokusApp && window.FokusApp.version ? window.FokusApp.version() : ''; if (ver) $('appVersion').textContent = 'Version ' + ver; } catch(e){}
 fortsetzen();
 speicherText();
 const hot = window.claude && window.claude.hot;
