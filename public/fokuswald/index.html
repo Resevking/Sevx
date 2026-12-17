@@ -316,6 +316,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
           <label class="sw"><input type="checkbox" id="optTon"> <span>Ton, wenn der Baum fertig gewachsen ist</span></label>
           <label class="sw"><input type="checkbox" id="optNotiz"> <span>Benachrichtigung, wenn der Baum fertig ist</span></label>
           <p class="klein" id="notizHinweis" hidden></p>
+          <button type="button" class="btn zweit" id="notizBtn" style="min-height:44px;font-size:16px;margin:4px 0 8px" hidden>Android-Einstellungen öffnen</button>
           <label class="sw"><input type="checkbox" id="optStreng"> <span>Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken</span></label>
           <p class="klein rechtliches"><a href="datenschutz.html" id="dsLink">Datenschutz</a><span id="appVersion"></span></p>
         </details>
@@ -1142,6 +1143,7 @@ function notizHinweis(){
     else t = 'Im Browser kommt die Meldung nur, solange die Seite offen ist. In der Android-App auch, wenn sie zu ist.';
   }
   h.textContent = t; h.hidden = !t;
+  $('notizBtn').hidden = !(t && MELDER && typeof MELDER.einstellungen === 'function');
 }
 function webNotiz(titel, text){
   if (!S.set.notif || !webMelden() || Notification.permission !== 'granted') return;
@@ -1326,6 +1328,7 @@ function binden(){
   $('optWake').addEventListener('change', e => { S.set.wake = e.target.checked; saveLocal(); wach(e.target.checked); });
   $('optTon').addEventListener('change', e => { S.set.sound = e.target.checked; saveLocal(); if (e.target.checked) tonBereit(); });
   $('optStreng').addEventListener('change', e => { S.set.strict = e.target.checked; saveLocal(); });
+  $('notizBtn').addEventListener('click', () => { try { MELDER.einstellungen(); } catch(e){} });
   $('optNotiz').addEventListener('change', e => { S.set.notif = e.target.checked; saveLocal(); if (S.set.notif) meldenErlauben(); notizHinweis(); if (S.run) meldungPlanen(); });
   $('zeitraum').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.last.r = b.dataset.r; listN = 30; saveLocal(); renderWald(); });
   $('mehr').addEventListener('click', () => { listN += 30; renderListe(); });
@@ -1370,6 +1373,7 @@ function binden(){
     const now = Date.now();
     if (document.hidden){ if (!r.away) r.away = now; saveLocal(); if (S.set.strict && r.dev === DEV) meldungWarnen(r); return; }
     if (zuLangeWeg(r, now)){ fertig(false, 'weg', false, r.away + GNADE); return; }
+    if (now >= r.end){ fertig(true, null, true); return; }   // im Hintergrund fertig geworden: Meldung kam schon
     delete r.away; saveLocal(); tick(); wach(true); if (S.run) meldungPlanen();
   });
   if (window.ResizeObserver){

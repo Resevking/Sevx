@@ -10,6 +10,8 @@ public class Wecker extends BroadcastReceiver {
     public void onReceive(Context c, Intent i) {
         String t = i.getStringExtra("t"), x = i.getStringExtra("x");
         if (t == null || t.isEmpty()) return;
+        if (Melder.vorne) return;          // App ist offen: sie zeigt das Ergebnis selbst
+        Melder.endeGemeldet = true;
         Melder.melden(c, t, x == null ? "" : x);
     }
 }

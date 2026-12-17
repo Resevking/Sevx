@@ -13,6 +13,11 @@ import android.os.Build;
 final class Melder {
     static final int LAUF = 1, ENDE = 2;
     static volatile boolean vorne = false;
+    /** Hat der Wecker „Geschafft!“ für die laufende Runde schon gemeldet? Verhindert doppelte Meldungen. */
+    static volatile boolean endeGemeldet = false;
+    /** Zuletzt geplante Runde, um die laufende Anzeige nach erteilter Erlaubnis neu zu zeigen. */
+    static volatile long planEnde = 0;
+    static volatile String planTitel = "", planText = "";
 
     private Melder() { }
 
@@ -54,6 +59,7 @@ final class Melder {
             .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(oeffnen(c))
             .setWhen(ende).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
+            .setTimeoutAfter(Math.max(0, ende - System.currentTimeMillis()) + 60000)
             .build();
         try { nm(c).notify(LAUF, n); } catch (SecurityException e) { }
     }
@@ -73,6 +79,14 @@ final class Melder {
         } catch (SecurityException e) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ende, pi);
         }
+    }
+
+    /** Dürfen Meldungen erscheinen (App-Benachrichtigungen an, Kanal „fokus“ nicht stumm)? */
+    static boolean erlaubt(Context c) {
+        NotificationManager m = nm(c);
+        if (!m.areNotificationsEnabled()) return false;
+        NotificationChannel k = m.getNotificationChannel("fokus");
+        return k == null || k.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     static void wegStellen(Context c) {

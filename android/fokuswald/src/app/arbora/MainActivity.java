@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
+import android.provider.Settings;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -16,12 +17,14 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
@@ -44,12 +47,30 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         Melder.kanaele(this);
         Window w = getWindow();
-        if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
-        else w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        if (Build.VERSION.SDK_INT >= 30) {
+            w.setDecorFitsSystemWindows(false);
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            w.setAttributes(lp);
+        } else {
+            w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            if (Build.VERSION.SDK_INT >= 28) {
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                w.setAttributes(lp);
+            }
+        }
 
         rahmen = new FrameLayout(this);
-        web = new WebView(this);
+        try {
+            web = new WebView(this);
+        } catch (Exception e) {
+            // WebView fehlt oder wird gerade aktualisiert
+            Toast.makeText(this, "Arbora kann gerade nicht starten. Bitte aktualisiere „Android System WebView“ und versuche es erneut.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -68,7 +89,7 @@ public class MainActivity extends Activity {
                 }
                 String p = u.getPath();
                 if (p == null || p.isEmpty() || p.equals("/")) p = "/index.html";
-                if (p.contains("..")) return null;
+                if (p.contains("..")) return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0]));
                 try {
                     InputStream in = getAssets().open("www" + p);
                     String m = mime(p);
@@ -91,6 +112,18 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 zurueckPruefen();
+            }
+
+            /** Stürzt die Anzeige ab, startet Arbora sie neu, statt mit abzustürzen. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view == web && web != null) {
+                    rahmen.removeView(web);
+                    web.destroy();
+                    web = null;
+                }
+                recreate();
+                return true;
             }
         });
         web.addJavascriptInterface(new Bruecke(), "FokusApp");
@@ -195,6 +228,8 @@ public class MainActivity extends Activity {
         /** Timer läuft: Countdown in der Leiste und Wecker fürs Ende. */
         @JavascriptInterface
         public void planen(double ende, String laufTitel, String laufText, String endTitel, String endText) {
+            Melder.endeGemeldet = false;
+            Melder.planEnde = (long) ende; Melder.planTitel = laufTitel; Melder.planText = laufText;
             Melder.nm(ctx).cancel(Melder.ENDE);
             Melder.laufend(ctx, (long) ende, laufTitel, laufText);
             Melder.stellen(ctx, (long) ende, endTitel, endText);
@@ -203,6 +238,7 @@ public class MainActivity extends Activity {
         /** Strenger Modus: App verlassen – sofort warnen, der Ende-Wecker gilt nicht mehr. */
         @JavascriptInterface
         public void warnen(String titel, String text) {
+            if (isChangingConfigurations()) return;   // nur Drehen/Designwechsel, kein Verlassen
             Melder.wegStellen(ctx);
             Melder.melden(ctx, titel, text);
         }
@@ -211,13 +247,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void beenden(boolean ok, String titel, String text) {
             Melder.wegStellen(ctx);
+            Melder.planEnde = 0;
             Melder.nm(ctx).cancel(Melder.LAUF);
             if (Melder.vorne || titel == null || titel.isEmpty()) Melder.nm(ctx).cancel(Melder.ENDE);
-            else Melder.melden(ctx, titel, text);
+            else if (!(ok && Melder.endeGemeldet)) Melder.melden(ctx, titel, text);
         }
 
         @JavascriptInterface
-        public boolean kannMelden() { return true; }
+        public boolean kannMelden() { return Melder.erlaubt(ctx); }
+
+        /** Öffnet die Android-Einstellungen für Arboras Benachrichtigungen. */
+        @JavascriptInterface
+        public void einstellungen() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } catch (Exception e) { }
+                }
+            });
+        }
 
         @JavascriptInterface
         public String version() {
@@ -235,18 +284,27 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Erst onStop heißt „App verlassen“: Ein Erlaubnis-Dialog oder Designwechsel pausiert nur, das zählt nicht. */
     @Override
-    protected void onPause() {
-        super.onPause();
+    protected void onStop() {
+        super.onStop();
+        if (isChangingConfigurations()) return;
         Melder.vorne = false;
         if (web != null) web.onPause();
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
+    protected void onStart() {
+        super.onStart();
         Melder.vorne = true;
         if (web != null) web.onResume();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] rechte, int[] ergebnis) {
+        super.onRequestPermissionsResult(code, rechte, ergebnis);
+        boolean ja = ergebnis.length > 0 && ergebnis[0] == PackageManager.PERMISSION_GRANTED;
+        if (ja && Melder.planEnde > System.currentTimeMillis()) Melder.laufend(this, Melder.planEnde, Melder.planTitel, Melder.planText);
     }
 
     @Override
