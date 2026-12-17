@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fokuswald</title>
-<meta name="claude:search" content="Fokuswald ist ein Fokus-Timer: Du stellst eine Zeit ein, und während sie abläuft, wächst ein gezeichneter Baum in einer gläsernen Terrarium-Kugel vom Samen bis zur Krone. Ist die Zeit um, kommt der Baum in deinen Wald, der mit jeder geschafften Runde dichter wird; wer vorher aufgibt, lässt den Baum verwelken. Dunkelgrüner Glas-Look mit Hell- und Dunkelmodus, Baumarten, Statistik, Wochenbalken und Verlauf, ähnlich wie Pomodoro- und Fokus-Baum-Apps.">
+<meta name="claude:search" content="Fokuswald ist ein Fokus-Timer: Du stellst eine Zeit ein, und während sie abläuft, wächst ein gezeichneter Baum in einer gläsernen Terrarium-Kugel vom Samen bis zur Krone. Ist die Zeit um, kommt der Baum in deinen Wald, der mit jeder geschafften Runde dichter wird; wer vorher aufgibt, lässt den Baum verwelken. Dunkelgrüner Glas-Look mit Hell- und Dunkelmodus, Erfolgen mit Medaillen, Erinnerungen, Baumarten, Statistik, Wochenbalken und Verlauf, ähnlich wie Pomodoro- und Fokus-Baum-Apps.">
 <meta name="theme-color" id="themeColor" content="#eef9f5">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -202,6 +202,26 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
 .toast button{border:0;background:transparent;color:light-dark(#7ef5c6,#0b6b57);font-weight:800;min-height:44px;padding:0 12px;border-radius:999px;text-decoration:underline}
 .toast button:empty{display:none}
 @media(max-width:600px){.toast{bottom:calc(max(10px,env(safe-area-inset-bottom,0px)) + 74px)}}
+.erfolge{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.erfolg{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:22px}
+.erfolg .medaille{width:58px;height:58px;flex:none;opacity:.55}
+.erfolg.frei .medaille{opacity:1}
+.etxt{display:flex;flex-direction:column;line-height:1.35;flex:1}
+.etxt b{font-weight:800;font-size:16px}
+.etxt span{color:var(--muted);font-size:14px}
+.etxt small{font-size:13px;color:var(--muted);margin-top:4px}
+.erfolg.frei small{color:var(--acc);font-weight:700}
+.mini{height:6px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}
+.mini i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--k1),var(--k2))}
+.mextra:empty{display:none}
+.mextra{margin:-6px 0 16px;text-align:left}
+.mextra .lbl{margin-bottom:8px;text-align:center}
+.neuerfolg{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--glaslinie);border-radius:18px;padding:10px 12px;margin-top:8px}
+.neuerfolg .medaille{width:46px;height:46px;flex:none}
+.neuerfolg span{display:flex;flex-direction:column;font-size:14px;color:var(--muted);line-height:1.3}
+.neuerfolg b{color:var(--ink);font-size:16px}
+@media(max-width:600px){.tabs{gap:2px}.tabs a{padding:0 6px;font-size:15px;gap:5px}.tabs .n{padding:0 6px}}
+@media(max-width:380px){.tabs .uhr{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -216,6 +236,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
   <nav class="tabs" aria-label="Ansicht">
     <a href="#fokus" id="tabFokus">Fokus<span class="uhr" id="tabUhr"></span></a>
     <a href="#wald" id="tabWald">Wald <span class="n" id="anzahl">0</span></a>
+    <a href="#erfolge" id="tabErfolge">Erfolge <span class="n" id="erfolgN">0</span></a>
   </nav>
   <button type="button" class="icon" id="themaBtn" aria-label="Dunkles Design einschalten">
     <svg class="sonnei" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -286,6 +307,8 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
           <div class="modi" id="modi" role="group" aria-labelledby="modusLbl"><button type="button" data-t="auto">Automatisch</button><button type="button" data-t="hell">Hell</button><button type="button" data-t="dunkel">Dunkel</button></div>
           <label class="sw"><input type="checkbox" id="optWake"> <span>Bildschirm bleibt an, solange der Timer läuft</span></label>
           <label class="sw"><input type="checkbox" id="optTon"> <span>Ton, wenn der Baum fertig gewachsen ist</span></label>
+          <label class="sw"><input type="checkbox" id="optNotiz"> <span>Benachrichtigung, wenn der Baum fertig ist</span></label>
+          <p class="klein" id="notizHinweis" hidden></p>
           <label class="sw"><input type="checkbox" id="optStreng"> <span>Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken</span></label>
         </details>
       </div>
@@ -336,6 +359,16 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
     <button type="button" class="btn zweit" id="neu" style="min-height:44px;font-size:17px">Neuen Baum pflanzen</button>
   </div>
 </section>
+
+<section id="erfolge" class="view" aria-label="Erfolge" hidden>
+  <div class="kopf">
+    <div>
+      <h1>Erfolge</h1>
+      <p class="satz" id="erfolgSatz"></p>
+    </div>
+  </div>
+  <div class="erfolge" id="erfolgListe"></div>
+</section>
 </main>
 
 <div class="modal" id="modal" hidden>
@@ -343,6 +376,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
     <svg id="mBild" viewBox="-120 -272 240 290" aria-hidden="true"></svg>
     <h2 id="mTitel"></h2>
     <p id="mText"></p>
+    <div id="mExtra" class="mextra"></div>
     <div class="knoepfe" id="mKnoepfe"></div>
   </div>
 </div>
@@ -376,7 +410,7 @@ const STUFEN = [
   [2,'Fast ausgewachsen','Gleich geschafft, nur noch ein kleines Stück.']
 ];
 
-const S = {trees:[], del:[], run:null, runAt:0, uid:null, set:{wake:true, sound:true, strict:false, theme:'auto'}, last:{m:25, s:'eiche', task:'', r:'woche'}};
+const S = {trees:[], del:[], run:null, runAt:0, uid:null, set:{wake:true, sound:true, strict:false, notif:true, theme:'auto'}, erfolge:{}, last:{m:25, s:'eiche', task:'', r:'woche'}};
 let localOK = false, neuId = null, listN = 30, waldListe = [], waldCols = 0, letzteSchrift = null;
 
 const f1 = n => Math.round(n*10)/10;
@@ -419,8 +453,9 @@ function absorb(d){
   if (Array.isArray(d.del)) S.del = d.del.filter(x => typeof x === 'string' && DEL_RE.test(x));
   S.run = cleanRun(d.run); S.runAt = zahl(d.runAt, 0, 1e13) || 0;
   if (typeof d.uid === 'string') S.uid = d.uid.slice(0,200);
+  if (d.erfolge && typeof d.erfolge === 'object') for (const k of Object.keys(d.erfolge)){ const v = zahl(d.erfolge[k], 1e12, 1e13); if (v !== null && /^[a-z0-9]{1,20}$/.test(k)) S.erfolge[k] = v; }
   if (d.set){
-    for (const k of ['wake','sound','strict']) if (typeof d.set[k] === 'boolean') S.set[k] = d.set[k];
+    for (const k of ['wake','sound','strict','notif']) if (typeof d.set[k] === 'boolean') S.set[k] = d.set[k];
     if (['auto','hell','dunkel'].includes(d.set.theme)) S.set.theme = d.set.theme;
   }
   if (d.last){
@@ -564,7 +599,7 @@ function laufAnsicht(nachOben){
   $('wofuer').textContent = r.task;
   if (nachOben) oben();
   lastG = -1; lastSec = -1; lastStufe = '';
-  tick(); wach(true);
+  tick(); wach(true); meldungPlanen();
 }
 // Strenger Modus: nur für Runden dieses Geräts, wenn man länger als GNADE weg war (vor dem Ende).
 const zuLangeWeg = (r, now) => S.set.strict && r.dev === DEV && !!r.away && Math.min(now, r.end) - r.away > GNADE;
@@ -611,11 +646,11 @@ function starten(){
   S.last.task = $('aufgabe').value.trim().slice(0,60);
   S.run = {id: neueId(), s: S.last.s, m, start: now, end: now + m*60000, task: S.last.task, dev: DEV};
   S.runAt = Math.max(now, S.runAt + 1);
-  save(); tonBereit(); laufAnsicht(true);
+  save(); tonBereit(); meldenErlauben(); laufAnsicht(true);
   $('aufgeben').focus({preventScroll: true});
 }
 function abbrechenOhneFolgen(){
-  S.run = null; S.runAt = Math.max(Date.now(), S.runAt + 1); save(); wach(false); ruhe();
+  S.run = null; S.runAt = Math.max(Date.now(), S.runAt + 1); save(); wach(false); meldungEnde(false, '', ''); ruhe();
   $('start').focus({preventScroll: true});
   zeigeToast('Abgebrochen. Es ist kein Baum verwelkt.');
 }
@@ -629,6 +664,8 @@ function fertig(ok, why, weg, bei){
   S.trees.push(t); S.trees.sort(nachZeit);
   S.run = null; S.runAt = Math.max(ok ? Math.min(jetzt, r.end) : now, S.runAt + 1);
   save(); wach(false);
+  meldungEnde(ok, ok ? 'Geschafft!' : 'Dein Baum ist verwelkt', ok ? `${DEIN[t.s]} ist ausgewachsen und steht jetzt in deinem Wald.` : `${DEIN[t.s]} ist verwelkt und kommt nicht in deinen Wald.`);
+  const neueErfolge = ok ? pruefeErfolge() : [];
   document.body.classList.remove('laeuft');
   $('tabUhr').textContent = '';
   $('lauf').hidden = true;
@@ -636,8 +673,8 @@ function fertig(ok, why, weg, bei){
   $('phase').textContent = ok ? 'Ausgewachsen' : 'Verwelkt';
   $('zeit').textContent = ok ? uhr(0) : uhr(Math.round((r.end - now)/1000));
   if (ok){ neuId = t.id; if (!weg) klingeln(); }
-  zaehler(); if (!$('wald').hidden) renderWald();
-  ergebnis(t, weg);
+  zaehler(); if (!$('wald').hidden) renderWald(); if (!$('erfolge').hidden) renderErfolge();
+  ergebnis(t, weg, neueErfolge);
 }
 function aufgebenKlick(){
   const r = S.run; if (!r){ ruhe(); return; }
@@ -647,12 +684,13 @@ function aufgebenKlick(){
 }
 const nochmal = () => { if (location.hash === '#wald') location.hash = '#fokus'; ruhe(); oben(); };
 const zumWald = () => { location.hash = '#wald'; ruhe(); };
-function ergebnis(t, weg){
+function ergebnis(t, weg, neu){
   const name = DEIN[t.s], klein = name.replace('Dein','dein');
   if (t.ok){
     dialog({art: 'ergebnis', titel: 'Geschafft!', bild: baum(t.s, 1, false), box: '-120 -272 240 290',
       text: weg ? `Während du weg warst, ist ${klein} fertig gewachsen. ${t.m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`
                 : `${name} ist ausgewachsen und steht jetzt in deinem Wald. ${t.m} Minuten Fokus!`,
+      extra: neu && neu.length ? `<p class="lbl">${neu.length === 1 ? 'Neuer Erfolg' : 'Neue Erfolge'}</p>` + neu.map(e => `<div class="neuerfolg">${medaille(e, true)}<span><b>${e.t}</b>${e.d}</span></div>`).join('') : '',
       knoepfe: [['Zum Wald','btn', zumWald], ['Noch eine Runde','btn zweit', nochmal]], zu: ruhe});
   } else {
     const gw = Math.max(t.g, .3), ew = gw < .25 ? 0 : 1 - Math.pow(1 - (gw-.25)/.75, 1.6), hb = Math.max(110, 100 + 175*ew);
@@ -665,11 +703,12 @@ function ergebnis(t, weg){
 
 /* ---------- Dialog und Toast ---------- */
 let dialogZu = null, vorFokus = null, dialogArt = '';
-function dialog({art, titel, text, bild, box, knoepfe, zu}){
+function dialog({art, titel, text, bild, box, extra, knoepfe, zu}){
   if ($('modal').hidden) vorFokus = document.activeElement;
   dialogArt = art || '';
   $('mTitel').textContent = titel; $('mText').textContent = text;
   $('mBild').innerHTML = bild || '';
+  $('mExtra').innerHTML = extra || '';
   if (box) $('mBild').setAttribute('viewBox', box);
   $('mKnoepfe').innerHTML = knoepfe.map(([l,c],i) => `<button type="button" class="${c}" data-i="${i}">${esc(l)}</button>`).join('');
   dialogZu = zu || knoepfe[0][2];
@@ -924,6 +963,7 @@ function mischeEin(d, quelle){
   for (const t of rt) if (!tot.has(t.id) && !map.has(t.id)) map.set(t.id, t);
   S.trees = [...map.values()].sort(nachZeit);
   S.del = [...del];
+  if (d.erfolge && typeof d.erfolge === 'object') for (const k of Object.keys(d.erfolge)){ const v = zahl(d.erfolge[k], 1e12, 1e13); if (v !== null && /^[a-z0-9]{1,20}$/.test(k) && (!S.erfolge[k] || v < S.erfolge[k])) S.erfolge[k] = v; }
   const hatteLauf = S.run ? S.run.id : null;
   if (quelle !== 'cache'){
     const rAt = zahl(d.runAt, 0, 1e13) || 0;
@@ -935,9 +975,9 @@ function mischeEin(d, quelle){
   if (jetzt !== hatteLauf){
     if (!$('modal').hidden && dialogArt === 'frage') schliessen();
     if (S.run) fortsetzen();
-    else { wach(false); if ($('modal').hidden){ ruhe(); zeigeToast('Diese Runde wurde woanders beendet.'); } }
+    else { wach(false); meldungEnde(false, '', ''); if ($('modal').hidden){ ruhe(); zeigeToast('Diese Runde wurde woanders beendet.'); } }
   }
-  if (sig() !== vorher){ zaehler(); if (!$('wald').hidden) renderWald(); }
+  if (sig() !== vorher){ zaehler(); pruefeErfolge(); if (!$('wald').hidden) renderWald(); if (!$('erfolge').hidden) renderErfolge(); }
 }
 function sollDokumente(){
   const out = {};
@@ -979,6 +1019,141 @@ async function schreibe(k, body){
   }
 }
 
+/* ---------- Benachrichtigungen ---------- */
+// Android-App: echte Benachrichtigungen über window.FokusApp. Browser: nur wenn erlaubt und die Seite noch läuft.
+const MELDER = window.FokusApp && typeof window.FokusApp.planen === 'function' ? window.FokusApp : null;
+const webMelden = () => !MELDER && 'Notification' in window;
+function meldenErlauben(){
+  if (!S.set.notif) return;
+  try {
+    if (MELDER) MELDER.erlauben();
+    else if (webMelden() && Notification.permission === 'default') Notification.requestPermission().then(notizHinweis).catch(() => {});
+  } catch(e){}
+}
+function notizHinweis(){
+  const h = $('notizHinweis'); if (!h) return;
+  let t = '';
+  if (S.set.notif && !MELDER){
+    if (!webMelden()) t = 'Benachrichtigungen gibt es hier nicht. In der Android-App klappt es.';
+    else if (Notification.permission === 'denied') t = 'Benachrichtigungen sind hier blockiert. In der Android-App klappt es.';
+    else t = 'Im Browser kommt die Meldung nur, solange die Seite offen ist. In der Android-App auch, wenn sie zu ist.';
+  }
+  h.textContent = t; h.hidden = !t;
+}
+function webNotiz(titel, text){
+  if (!S.set.notif || !webMelden() || Notification.permission !== 'granted') return;
+  try {
+    const opt = {body: text, icon: 'icon-192.png', tag: 'fokuswald'};
+    const sw = navigator.serviceWorker;
+    if (sw && sw.getRegistration) sw.getRegistration().then(reg => reg ? reg.showNotification(titel, opt) : new Notification(titel, opt)).catch(() => {});
+    else new Notification(titel, opt);
+  } catch(e){}
+}
+function meldungPlanen(){
+  const r = S.run; if (!r || !MELDER) return;
+  try {
+    if (!S.set.notif){ MELDER.beenden(false, '', ''); return; }
+    MELDER.planen(r.end, `${DEIN[r.s]} wächst`, r.task ? `${r.task} · bleib dran` : 'Bleib dran, dann kommt er in deinen Wald.',
+      'Geschafft!', `${DEIN[r.s]} ist ausgewachsen und steht jetzt in deinem Wald.`);
+  } catch(e){}
+}
+function meldungEnde(ok, titel, text){
+  if (MELDER){ try { MELDER.beenden(ok, S.set.notif ? titel : '', text); } catch(e){} }
+  else if (titel && document.hidden) webNotiz(titel, text);
+}
+function meldungWarnen(r){
+  if (!S.set.notif) return;
+  const t = 'Komm zurück!', x = `Noch 10 Sekunden, sonst verwelkt ${DEIN[r.s].replace('Dein','dein')}.`;
+  if (MELDER){ try { MELDER.warnen(t, x); } catch(e){} } else webNotiz(t, x);
+}
+
+/* ---------- Erfolge ---------- */
+const ERFOLGE = [
+  {id:'erster', t:'Erster Baum', d:'Lass deinen ersten Baum wachsen.', i:'spross', s:1, w:x => x.anzahl, z:1},
+  {id:'b10', t:'Kleines Wäldchen', d:'10 Bäume sind gewachsen.', i:'baeume', s:1, w:x => x.anzahl, z:10},
+  {id:'b50', t:'Echter Wald', d:'50 Bäume sind gewachsen.', i:'wald', s:2, w:x => x.anzahl, z:50},
+  {id:'b100', t:'Urwald', d:'100 Bäume sind gewachsen.', i:'krone', s:3, w:x => x.anzahl, z:100},
+  {id:'s3', t:'Dranbleiber', d:'3 Tage hintereinander fokussiert.', i:'flamme', s:1, w:x => x.serie, z:3},
+  {id:'s7', t:'Wochenserie', d:'7 Tage hintereinander fokussiert.', i:'flamme', s:2, w:x => x.serie, z:7},
+  {id:'s30', t:'Monatsserie', d:'30 Tage hintereinander fokussiert.', i:'flamme', s:3, w:x => x.serie, z:30},
+  {id:'tag3', t:'Fleißiger Tag', d:'3 Bäume an einem Tag.', i:'baum', s:1, w:x => x.tagBaeume, z:3},
+  {id:'tag240', t:'Rekordtag', d:'4 Stunden Fokus an einem Tag.', i:'stern', s:2, w:x => x.tagMin, z:240, e:'min'},
+  {id:'m90', t:'Marathon', d:'Eine Fokuszeit von 90 Minuten geschafft.', i:'uhr', s:2, w:x => x.laengste, z:90, e:'min'},
+  {id:'m180', t:'Ultramarathon', d:'3 Stunden am Stück fokussiert.', i:'uhr', s:3, w:x => x.laengste, z:180, e:'min'},
+  {id:'h10', t:'10 Stunden', d:'Insgesamt 10 Stunden Fokus.', i:'sanduhr', s:1, w:x => x.minuten/60, z:10, e:'h'},
+  {id:'h100', t:'100 Stunden', d:'Insgesamt 100 Stunden Fokus.', i:'sanduhr', s:3, w:x => x.minuten/60, z:100, e:'h'},
+  {id:'arten', t:'Artenvielfalt', d:'Alle 5 Baumarten gepflanzt.', i:'blatt', s:2, w:x => x.arten, z:5},
+  {id:'ok10', t:'Unaufhaltsam', d:'10 Bäume hintereinander, ohne dass einer verwelkt.', i:'schild', s:2, w:x => x.okFolge, z:10},
+  {id:'comeback', t:'Comeback', d:'Direkt nach einem verwelkten Baum einen geschafft.', i:'pfeil', s:1, w:x => x.comeback, z:1},
+  {id:'frueh', t:'Frühaufsteher', d:'Eine Fokuszeit zwischen 4 und 7 Uhr morgens geschafft.', i:'sonne', s:1, w:x => x.frueh, z:1},
+  {id:'nacht', t:'Nachteule', d:'Eine Fokuszeit nach 23 Uhr geschafft.', i:'mond', s:1, w:x => x.nacht, z:1},
+  {id:'we', t:'Wochenendheld', d:'Am Samstag und Sonntag desselben Wochenendes fokussiert.', i:'kalender', s:1, w:x => x.wochenende, z:1}
+];
+function statistik(){
+  const ok = S.trees.filter(t => t.ok), alle = [...S.trees].sort(nachZeit);
+  const tage = new Map();
+  for (const t of ok){ const d = new Date(t.t), k = tagKey(d), e = tage.get(k) || {n: 0, min: 0, d}; e.n++; e.min += t.m; tage.set(k, e); }
+  const keys = new Set(tage.keys());
+  let serie = 0, wochenende = 0, tagBaeume = 0, tagMin = 0;
+  for (const e of tage.values()){
+    tagBaeume = Math.max(tagBaeume, e.n); tagMin = Math.max(tagMin, e.min);
+    const vor = new Date(e.d); vor.setDate(vor.getDate()-1);
+    if (!keys.has(tagKey(vor))){ let n = 0; const c = new Date(e.d); while (keys.has(tagKey(c))){ n++; c.setDate(c.getDate()+1); } serie = Math.max(serie, n); }
+    if (e.d.getDay() === 6){ const so = new Date(e.d); so.setDate(so.getDate()+1); if (keys.has(tagKey(so))) wochenende = 1; }
+  }
+  let okFolge = 0, lauf = 0, comeback = 0, laengste = 0, minuten = 0, frueh = 0, nacht = 0;
+  alle.forEach((t, i) => { if (t.ok){ lauf++; okFolge = Math.max(okFolge, lauf); if (i > 0 && !alle[i-1].ok) comeback = 1; } else lauf = 0; });
+  for (const t of ok){
+    laengste = Math.max(laengste, t.m); minuten += t.m;
+    const h = new Date(t.t).getHours();
+    if (h >= 4 && h < 7) frueh = 1;
+    if (h >= 23 || h < 4) nacht = 1;
+  }
+  return {anzahl: ok.length, serie, tagBaeume, tagMin, laengste, minuten, arten: new Set(ok.map(t => t.s)).size, okFolge, comeback, frueh, nacht, wochenende};
+}
+// Einmal erreicht, bleibt ein Erfolg – auch wenn später Bäume gelöscht werden.
+function pruefeErfolge(){
+  const x = statistik(), neu = [];
+  for (const e of ERFOLGE) if (!S.erfolge[e.id] && e.w(x) >= e.z){ S.erfolge[e.id] = Date.now(); neu.push(e); }
+  if (neu.length){ saveLocal(); erfolgZaehler(); }
+  return neu;
+}
+function erfolgZaehler(){ $('erfolgN').textContent = ERFOLGE.filter(e => S.erfolge[e.id]).length; }
+const STUFE = {1: ['#f3b98a','#b8703f','#ffffff'], 2: ['#f1f6f8','#9fb0b7','#2f4650'], 3: ['#ffe58a','#d59c12','#6b4600']};
+const SYMBOL = {
+  spross: '<path d="M32 46V31" stroke-width="3.4" fill="none"/><path d="M32 33c-9 1-13-4-13-10 7 0 12 3 13 10zM32 30c1-8 6-12 14-12 0 8-6 12-14 12z"/>',
+  baum: '<rect x="29.5" y="34" width="5" height="13" rx="2"/><circle cx="32" cy="27" r="11"/>',
+  baeume: '<rect x="20" y="36" width="3.6" height="9" rx="1.5"/><circle cx="21.8" cy="31" r="7"/><rect x="40.4" y="36" width="3.6" height="9" rx="1.5"/><circle cx="42.2" cy="31" r="7"/><rect x="30" y="33" width="4.4" height="13" rx="2"/><circle cx="32.2" cy="25" r="9"/>',
+  wald: '<path d="M20 44l6-20 6 20zM32 44l6-24 6 24zM14 46h36" stroke-width="2.6"/><path d="M24 46l5-16 5 16z"/>',
+  krone: '<path d="M17 42l-2-18 9 8 8-12 8 12 9-8-2 18z"/><rect x="17" y="44" width="30" height="4" rx="2"/>',
+  flamme: '<path d="M32 15c6 8 13 12 11 23a11 11 0 0 1-22 0c-1-7 4-10 5-16 3 4 4 6 6-7z"/>',
+  uhr: '<circle cx="32" cy="32" r="13" fill="none" stroke-width="3.4"/><path d="M32 24v9l6 4" fill="none" stroke-width="3.4"/>',
+  sanduhr: '<path d="M22 17h20M22 47h20" stroke-width="3.4"/><path d="M24 18h16c0 7-5 10-8 14 3 4 8 7 8 14H24c0-7 5-10 8-14-3-4-8-7-8-14z"/>',
+  stern: '<path d="M32 15l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/>',
+  blatt: '<path d="M18 46C18 28 28 18 46 18c0 18-10 28-28 28z"/><path d="M20 44L38 26" stroke-width="2.4" fill="none" opacity=".5"/>',
+  schild: '<path d="M32 15l13 5v10c0 9-6 15-13 19-7-4-13-10-13-19V20z"/>',
+  pfeil: '<path d="M42 26a12 12 0 1 0 2 10" fill="none" stroke-width="3.6"/><path d="M45 16v11H34z"/>',
+  sonne: '<circle cx="32" cy="36" r="8"/><path d="M32 18v6M18 36h6M40 36h6M22 26l4 4M42 26l-4 4M16 46h32" stroke-width="3" fill="none"/>',
+  mond: '<path d="M38 16a16 16 0 1 0 10 25A13 13 0 0 1 38 16z"/>',
+  kalender: '<rect x="17" y="20" width="30" height="27" rx="5" fill="none" stroke-width="3.2"/><path d="M17 28h30M24 15v8M40 15v8" stroke-width="3.2"/><circle cx="25" cy="36" r="2.6"/><circle cx="32" cy="36" r="2.6"/><circle cx="39" cy="36" r="2.6"/>'
+};
+function medaille(e, frei){
+  const [hell, dunkel, ink] = frei ? STUFE[e.s] : ['#8a9994','#5b6965','#dfe7e4'];
+  return `<svg class="medaille" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="${dunkel}"/><circle cx="32" cy="32" r="26" fill="${hell}"/><path d="M14 24a20 20 0 0 1 14-12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/><g fill="${ink}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="0">${SYMBOL[e.i]}</g></svg>`;
+}
+const DFK = new Intl.DateTimeFormat('de-DE', {day:'numeric', month:'short', year:'numeric'});
+function renderErfolge(){
+  const x = statistik(), frei = ERFOLGE.filter(e => S.erfolge[e.id]).length;
+  $('erfolgSatz').textContent = `${frei} von ${ERFOLGE.length} freigeschaltet.` + (frei < ERFOLGE.length ? ' Jede geschaffte Fokuszeit bringt dich näher an den nächsten.' : ' Du hast alle geschafft!');
+  const zeile = e => {
+    const an = !!S.erfolge[e.id], v = Math.min(e.z, e.w(x)), pct = Math.round(v/e.z*100);
+    const wert = e.e === 'h' ? `${Math.floor(v)} / ${e.z} h` : e.e === 'min' ? `${Math.round(v)} / ${e.z} min` : `${v} / ${e.z}`;
+    return `<div class="erfolg glas${an ? ' frei' : ''}">${medaille(e, an)}<div class="etxt"><b>${e.t}</b><span>${e.d}</span>${an ? `<small>Geschafft am ${DFK.format(new Date(S.erfolge[e.id]))}</small>` : `<div class="mini" role="img" aria-label="${pct} Prozent"><i style="width:${pct}%"></i></div><small>${wert}</small>`}</div></div>`;
+  };
+  const sortiert = [...ERFOLGE].sort((a,b) => (!!S.erfolge[b.id]) - (!!S.erfolge[a.id]));
+  $('erfolgListe').innerHTML = sortiert.map(zeile).join('');
+}
+
 /* ---------- Hell / Dunkel ---------- */
 const dunkelMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : {matches: false};
 function istDunkel(){
@@ -1001,11 +1176,13 @@ function setThema(t){ S.set.theme = t; saveLocal(); thema(); }
 
 /* ---------- Ansichten ---------- */
 function route(){
-  const wald = location.hash === '#wald';
-  $('fokus').hidden = wald; $('wald').hidden = !wald;
-  if (wald){ $('tabWald').setAttribute('aria-current','page'); $('tabFokus').removeAttribute('aria-current'); }
-  else { $('tabFokus').setAttribute('aria-current','page'); $('tabWald').removeAttribute('aria-current'); }
-  if (wald) renderWald(); else versteckeInfo();
+  const h = location.hash === '#wald' ? 'wald' : location.hash === '#erfolge' ? 'erfolge' : 'fokus';
+  for (const [v, tab] of [['fokus','tabFokus'],['wald','tabWald'],['erfolge','tabErfolge']]){
+    $(v).hidden = v !== h;
+    if (v === h) $(tab).setAttribute('aria-current','page'); else $(tab).removeAttribute('aria-current');
+  }
+  if (h === 'wald') renderWald(); else versteckeInfo();
+  if (h === 'erfolge') renderErfolge();
   oben();
 }
 function bedienelemente(){
@@ -1016,7 +1193,7 @@ function zeigeAuswahl(){
   for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.m === S.last.m);
   for (const b of $('arten').children){ const an = b.dataset.k === S.last.s; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; }
   $('dauer').value = S.last.m; $('dauerOut').textContent = S.last.m + ' min';
-  $('optWake').checked = S.set.wake; $('optTon').checked = S.set.sound; $('optStreng').checked = S.set.strict;
+  $('optWake').checked = S.set.wake; $('optTon').checked = S.set.sound; $('optStreng').checked = S.set.strict; $('optNotiz').checked = S.set.notif;
   if (!S.run && $('modal').hidden) ruhe();
 }
 function setDauer(m){ S.last.m = m; saveLocal(); zeigeAuswahl(); }
@@ -1039,6 +1216,7 @@ function binden(){
   $('optWake').addEventListener('change', e => { S.set.wake = e.target.checked; saveLocal(); wach(e.target.checked); });
   $('optTon').addEventListener('change', e => { S.set.sound = e.target.checked; saveLocal(); if (e.target.checked) tonBereit(); });
   $('optStreng').addEventListener('change', e => { S.set.strict = e.target.checked; saveLocal(); });
+  $('optNotiz').addEventListener('change', e => { S.set.notif = e.target.checked; saveLocal(); if (S.set.notif) meldenErlauben(); notizHinweis(); if (S.run) meldungPlanen(); });
   $('zeitraum').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.last.r = b.dataset.r; listN = 30; saveLocal(); renderWald(); });
   $('mehr').addEventListener('click', () => { listN += 30; renderListe(); });
   $('liste').addEventListener('click', e => { const b = e.target.closest('.x'); if (b) loeschen(b.dataset.id); });
@@ -1079,9 +1257,9 @@ function binden(){
   document.addEventListener('visibilitychange', () => {
     const r = S.run; if (!r) return;
     const now = Date.now();
-    if (document.hidden){ if (!r.away) r.away = now; saveLocal(); return; }
+    if (document.hidden){ if (!r.away) r.away = now; saveLocal(); if (S.set.strict && r.dev === DEV) meldungWarnen(r); return; }
     if (zuLangeWeg(r, now)){ fertig(false, 'weg', false, r.away + GNADE); return; }
-    delete r.away; saveLocal(); tick(); wach(true);
+    delete r.away; saveLocal(); tick(); wach(true); if (S.run) meldungPlanen();
   });
   if (window.ResizeObserver){
     const waldRO = new ResizeObserver(() => requestAnimationFrame(() => { if (!$('wald').hidden) renderForest(false); }));
@@ -1095,7 +1273,7 @@ load();
 $('sprite').innerHTML = ARTEN.map(k => `<g id="s-${k}">${baum(k, 1, false)}</g><g id="w-${k}">${baum(k, .7, true)}</g>`).join('');
 bedienelemente();
 $('aufgabe').value = S.last.task;
-thema(); zeigeAuswahl(); zaehler(); binden(); route();
+thema(); zeigeAuswahl(); zaehler(); pruefeErfolge(); erfolgZaehler(); notizHinweis(); binden(); route();
 fortsetzen();
 speicherText();
 const hot = window.claude && window.claude.hot;

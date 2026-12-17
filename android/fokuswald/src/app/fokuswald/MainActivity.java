@@ -1,7 +1,10 @@
 package app.fokuswald;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -28,6 +31,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Melder.kanaele(this);
         web = new WebView(this);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -82,6 +86,45 @@ public class MainActivity extends Activity {
 
     /** Wird von der Seite als window.FokusApp aufgerufen. */
     private class Bruecke {
+        private final Context ctx = getApplicationContext();
+
+        /** Timer läuft: Countdown in der Leiste und Wecker fürs Ende. */
+        @JavascriptInterface
+        public void planen(double ende, String laufTitel, String laufText, String endTitel, String endText) {
+            Melder.nm(ctx).cancel(Melder.ENDE);
+            Melder.laufend(ctx, (long) ende, laufTitel, laufText);
+            Melder.stellen(ctx, (long) ende, endTitel, endText);
+        }
+
+        /** Strenger Modus: App verlassen – sofort warnen, der Ende-Wecker gilt nicht mehr. */
+        @JavascriptInterface
+        public void warnen(String titel, String text) {
+            Melder.wegStellen(ctx);
+            Melder.melden(ctx, titel, text);
+        }
+
+        /** Runde vorbei: aufräumen; ist die App gerade im Hintergrund, Ergebnis melden. */
+        @JavascriptInterface
+        public void beenden(boolean ok, String titel, String text) {
+            Melder.wegStellen(ctx);
+            Melder.nm(ctx).cancel(Melder.LAUF);
+            if (Melder.vorne || titel == null || titel.isEmpty()) Melder.nm(ctx).cancel(Melder.ENDE);
+            else Melder.melden(ctx, titel, text);
+        }
+
+        @JavascriptInterface
+        public boolean kannMelden() { return true; }
+
+        /** Android 13+: Erlaubnis für Benachrichtigungen erfragen. */
+        @JavascriptInterface
+        public void erlauben() {
+            if (Build.VERSION.SDK_INT < 33) return;
+            if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1); }
+            });
+        }
+
         @JavascriptInterface
         public void wach(final boolean an) {
             runOnUiThread(new Runnable() {
@@ -127,12 +170,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        Melder.vorne = false;
         if (web != null) web.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        Melder.vorne = true;
         if (web != null) web.onResume();
     }
 
