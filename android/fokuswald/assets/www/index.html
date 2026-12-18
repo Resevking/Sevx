@@ -989,7 +989,7 @@ function zeichneBuehne(k, v, dead, geist, endV){
 }
 function ring(g){ $('balken').style.width = f1(Math.max(0, Math.min(1, g))*100) + '%'; }
 function ruhe(){
-  if (!S.run && location.hash === '#gross') location.replace('#fokus');
+  if (!S.run) grossVerlassen();
   if (S.run){ laufAnsicht(); return; }
   lastG = -1; lastSec = -1; lastStufe = '';
   document.body.classList.remove('laeuft');
@@ -1079,7 +1079,7 @@ function fertig(ok, why, weg, bei){
   document.body.classList.remove('laeuft');
   $('tabUhr').textContent = '';
   $('lauf').hidden = true;
-  if (location.hash === '#gross') location.replace('#fokus');
+  grossVerlassen();
   zeichneBuehne(t.s, ok ? t.v : Math.max(t.v, 2), !ok, false, N-1); ring(ok ? 1 : t.g); stufenLeiste(t.s, N, ok ? N-1 : Math.floor(t.v));
   $('phase').textContent = ok ? L.f.ausgewachsen(FORMEN[N-1][0]) : T('verwelkt');
   $('zeit').textContent = ok ? uhr(0) : uhr(Math.round((r.end - now)/1000));
@@ -1608,10 +1608,14 @@ function setSprache(l){
 }
 
 /* ---------- Ansichten ---------- */
+let routeHash = null;
 function route(){
-  if (!$('modal').hidden && dialogArt === 'ergebnis') schliessen();
+  const ziel = location.hash || '#fokus';
+  if (ziel === routeHash) return;   // verspätetes hashchange ohne echten Wechsel
+  routeHash = ziel;
+  if (!$('modal').hidden && dialogArt === 'ergebnis' && location.hash !== '#gross'){ const fn = dialogZu; schliessen(); if (fn) fn(); }
   const h = location.hash === '#wald' ? 'wald' : location.hash === '#erfolge' ? 'erfolge' : 'fokus';
-  if (location.hash === '#gross' && !S.run){ location.replace('#fokus'); return; }
+  if (location.hash === '#gross' && !S.run) grossVerlassen();
   grossSetzen(location.hash === '#gross');
   for (const [v, tab] of [['fokus','tabFokus'],['wald','tabWald'],['erfolge','tabErfolge']]){
     $(v).hidden = v !== h;
@@ -1620,6 +1624,11 @@ function route(){
   if (h === 'wald') renderWald(); else versteckeInfo();
   if (h === 'erfolge') renderErfolge();
   oben();
+}
+// Großansicht sofort verlassen (ohne verzögertes hashchange, das sonst einen gerade geöffneten Dialog schließen würde).
+function grossVerlassen(){
+  if (location.hash === '#gross'){ routeHash = '#fokus'; try { history.replaceState(null, '', '#fokus'); } catch(e){ location.replace('#fokus'); } }
+  if (document.body.classList.contains('gross')) grossSetzen(false);
 }
 // Großansicht: nur die Zeit, groß; Systemleisten weg (App) bzw. Vollbild (Browser).
 let grossVonKnopf = false;
@@ -1727,7 +1736,7 @@ function binden(){
   // Nach einem Neuladen braucht der Ton eine Berührung, bevor er spielen darf.
   for (const ev of ['click','keydown']) document.addEventListener(ev, () => { if (S.run && S.set.sound) tonBereit(); }, {capture: true, passive: true});
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) notizHinweis();
+    if (!document.hidden){ notizHinweis(); if (!S.run) meldungEnde(false, '', ''); }
     const r = S.run; if (!r) return;
     const now = Date.now();
     if (document.hidden){ if (!r.away) r.away = now; saveLocal(); if (S.set.strict && r.dev === DEV) meldungWarnen(r); return; }
@@ -1751,6 +1760,7 @@ $('aufgabe').value = S.last.task;
 thema(); zeigeAuswahl(); zaehler(); pruefeErfolge(); erfolgZaehler(); notizHinweis(); binden(); route();
 try { const ver = window.FokusApp && window.FokusApp.version ? window.FokusApp.version() : ''; if (ver) $('appVersion').textContent = L.f.version(ver); } catch(e){}
 fortsetzen();
+if (!S.run) meldungEnde(false, '', '');   // alte Countdown-/Wecker-Reste aufräumen
 speicherText();
 const hot = window.claude && window.claude.hot;
 if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => JSON.parse(JSON.stringify(S)));

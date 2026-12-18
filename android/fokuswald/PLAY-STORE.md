@@ -20,7 +20,7 @@ Stand: 17. Dezember 2026. Diese Anleitung geht Schritt für Schritt durch die Pl
 
 | Datei | Wofür |
 |---|---|
-| `Arbora.aab` | das, was du in der Play Console hochlädst (Version 1.8, versionCode 9) |
+| `Arbora.aab` | das, was du in der Play Console hochlädst (Version 1.9, versionCode 10) |
 | `Arbora.apk` | nur zum direkten Testen auf deinem Handy (nicht hochladen) |
 | `upload/arbora-upload.jks` + `upload/passwort.txt` | dein **Upload-Schlüssel**. Nicht im Repo, gut aufbewahren (z. B. Passwort-Manager + Cloud-Speicher). Ohne ihn kannst du keine Updates hochladen (Google kann ihn auf Anfrage zurücksetzen, das dauert aber Tage). |
 | `store/icon-512.png` | App-Symbol für den Store (512 × 512) |
