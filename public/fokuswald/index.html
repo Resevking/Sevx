@@ -229,6 +229,18 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
 .neuerfolg b{color:var(--ink);font-size:16px}
 @media(max-width:600px){.tabs{gap:2px}.tabs a{padding:0 6px;font-size:15px;gap:5px}.tabs .n{padding:0 6px}}
 @media(max-width:380px){.tabs .uhr{display:none}}
+.gross-zu{display:none}
+body.gross .top,body.gross .tabs,body.gross #buehne,body.gross .stufen,body.gross .hinweis,body.gross #lauf,body.gross #toast{display:none!important}
+body.gross main{padding-bottom:0}
+body.gross #fokus{min-height:100%;display:flex;align-items:center;justify-content:center;max-width:none}
+body.gross .fgrid{display:block;width:100%}
+body.gross .rechts.glas{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+body.gross .zeit{font-size:clamp(90px,min(30vw,42vh),340px);letter-spacing:-.04em;margin:10px 0}
+body.gross .zeit.lang{font-size:clamp(64px,min(21vw,34vh),260px)}
+body.gross .phase{font-size:clamp(16px,2.6vw,26px)}
+body.gross .bar{max-width:min(720px,80vw);margin:26px auto 0;height:10px}
+body.gross .gross-zu{display:grid;position:fixed;z-index:9;top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px))}
+#grossBtn{gap:10px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -327,6 +339,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
 
       <div id="lauf" hidden>
         <p class="wofuer" id="wofuer"></p>
+        <button type="button" id="grossBtn" class="btn zweit"><svg viewBox="0 0 20 20" aria-hidden="true" style="width:18px;height:18px"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i="grossBtn">Großansicht</span></button>
         <button type="button" id="aufgeben" class="btn zweit" data-i="aufgeben">Aufgeben</button>
         <p class="klein" id="laufKlein" data-i="aufgebenKlein">Aufgeben lässt den Baum verwelken.</p>
       </div>
@@ -393,6 +406,7 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
     <div class="knoepfe" id="mKnoepfe"></div>
   </div>
 </div>
+<button type="button" class="icon gross-zu" id="grossZu" aria-label="Großansicht schließen" data-i-aria="grossZu"><svg viewBox="0 0 20 20" aria-hidden="true" style="width:20px;height:20px"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
 <div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastBtn"></button></div>
 
 <script>
@@ -460,7 +474,7 @@ const SPRACHEN = {
       notizNichtHier:'Benachrichtigungen gibt es hier nicht. In der Android-App klappt es.',
       notizBlockiert:'Benachrichtigungen sind hier blockiert. In der Android-App klappt es.',
       notizBrowser:'Im Browser kommt die Meldung nur, solange die Seite offen ist. In der Android-App auch, wenn sie zu ist.',
-      komm:'Komm zurück!', themaHell:'Helles Design einschalten', themaDunkel:'Dunkles Design einschalten'
+      komm:'Komm zurück!', grossBtn:'Großansicht', grossZu:'Großansicht schließen', themaHell:'Helles Design einschalten', themaDunkel:'Dunkles Design einschalten'
     },
     f: {
       stufenInfo: (N, form) => `${N} Stufen bis zur Endform „${form}“. Je länger du dranbleibst, desto prächtiger wird dein Baum.`,
@@ -548,7 +562,7 @@ const SPRACHEN = {
       notizNichtHier:'Notifications aren’t available here. They work in the Android app.',
       notizBlockiert:'Notifications are blocked here. They work in the Android app.',
       notizBrowser:'In the browser, the notification only appears while the page is open. In the Android app it also works when the app is closed.',
-      komm:'Come back!', themaHell:'Switch to light theme', themaDunkel:'Switch to dark theme'
+      komm:'Come back!', grossBtn:'Big view', grossZu:'Close big view', themaHell:'Switch to light theme', themaDunkel:'Switch to dark theme'
     },
     f: {
       stufenInfo: (N, form) => `${N} stages to the final form “${form}”. The longer you stay focused, the more magnificent your tree becomes.`,
@@ -636,7 +650,7 @@ const SPRACHEN = {
       notizNichtHier:'Les notifications ne sont pas disponibles ici. Elles fonctionnent dans l’app Android.',
       notizBlockiert:'Les notifications sont bloquées ici. Elles fonctionnent dans l’app Android.',
       notizBrowser:'Dans le navigateur, la notification n’apparaît que si la page est ouverte. Dans l’app Android, elle fonctionne même app fermée.',
-      komm:'Reviens !', themaHell:'Passer au thème clair', themaDunkel:'Passer au thème sombre'
+      komm:'Reviens !', grossBtn:'Grand affichage', grossZu:'Fermer le grand affichage', themaHell:'Passer au thème clair', themaDunkel:'Passer au thème sombre'
     },
     f: {
       stufenInfo: (N, form) => `${N} étapes jusqu’à la forme finale « ${form} ». Plus tu restes concentré, plus ton arbre sera magnifique.`,
@@ -974,6 +988,7 @@ function zeichneBuehne(k, v, dead, geist, endV){
 }
 function ring(g){ $('balken').style.width = f1(Math.max(0, Math.min(1, g))*100) + '%'; }
 function ruhe(){
+  if (!S.run && location.hash === '#gross') location.replace('#fokus');
   if (S.run){ laufAnsicht(); return; }
   lastG = -1; lastSec = -1; lastStufe = '';
   document.body.classList.remove('laeuft');
@@ -1004,7 +1019,7 @@ function tick(){
   const g = fortschritt(r, now), sec = Math.ceil((r.end - now)/1000);
   if (sec !== lastSec){
     lastSec = sec;
-    $('zeit').textContent = uhr(sec);
+    $('zeit').textContent = uhr(sec); $('zeit').classList.toggle('lang', sec >= 3600);
     $('tabUhr').textContent = ' · ' + uhr(sec);
     const frei = GNADE - (now - r.start);
     $('aufgeben').textContent = frei > 0 ? L.f.abbrechen(Math.ceil(frei/1000)) : T('aufgeben');
@@ -1063,6 +1078,7 @@ function fertig(ok, why, weg, bei){
   document.body.classList.remove('laeuft');
   $('tabUhr').textContent = '';
   $('lauf').hidden = true;
+  if (location.hash === '#gross') location.replace('#fokus');
   zeichneBuehne(t.s, ok ? t.v : Math.max(t.v, 2), !ok, false, N-1); ring(ok ? 1 : t.g); stufenLeiste(t.s, N, ok ? N-1 : Math.floor(t.v));
   $('phase').textContent = ok ? L.f.ausgewachsen(FORMEN[N-1][0]) : T('verwelkt');
   $('zeit').textContent = ok ? uhr(0) : uhr(Math.round((r.end - now)/1000));
@@ -1594,6 +1610,8 @@ function setSprache(l){
 function route(){
   if (!$('modal').hidden && dialogArt === 'ergebnis') schliessen();
   const h = location.hash === '#wald' ? 'wald' : location.hash === '#erfolge' ? 'erfolge' : 'fokus';
+  if (location.hash === '#gross' && !S.run){ location.replace('#fokus'); return; }
+  grossSetzen(location.hash === '#gross');
   for (const [v, tab] of [['fokus','tabFokus'],['wald','tabWald'],['erfolge','tabErfolge']]){
     $(v).hidden = v !== h;
     if (v === h) $(tab).setAttribute('aria-current','page'); else $(tab).removeAttribute('aria-current');
@@ -1601,6 +1619,25 @@ function route(){
   if (h === 'wald') renderWald(); else versteckeInfo();
   if (h === 'erfolge') renderErfolge();
   oben();
+}
+// Großansicht: nur die Zeit, groß; Systemleisten weg (App) bzw. Vollbild (Browser).
+let grossVonKnopf = false;
+function grossSetzen(an){
+  const war = document.body.classList.contains('gross');
+  document.body.classList.toggle('gross', an);
+  if (an === war) return;
+  try { if (window.FokusApp && window.FokusApp.vollbild) window.FokusApp.vollbild(an); } catch(e){}
+  if (!window.FokusApp){
+    try {
+      if (an && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      if (!an && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    } catch(e){}
+  }
+  if (!an) grossVonKnopf = false;
+}
+function grossZu(){
+  if (location.hash !== '#gross') return;
+  if (grossVonKnopf && history.length > 1) history.back(); else location.replace('#fokus');
 }
 function bedienelemente(){
   $('chips').innerHTML = VORGABEN.map(m => `<button type="button" class="chip" data-m="${m}">${m} min</button>`).join('');
@@ -1632,6 +1669,9 @@ function binden(){
   $('start').addEventListener('click', starten);
   $('aufgeben').addEventListener('click', aufgebenKlick);
   $('neu').addEventListener('click', () => { location.hash = '#fokus'; });
+  $('grossBtn').addEventListener('click', () => { grossVonKnopf = true; location.hash = '#gross'; });
+  $('grossZu').addEventListener('click', grossZu);
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && location.hash === '#gross' && !window.FokusApp) grossZu(); });
   $('optWake').addEventListener('change', e => { S.set.wake = e.target.checked; saveLocal(); wach(e.target.checked); });
   $('optTon').addEventListener('change', e => { S.set.sound = e.target.checked; saveLocal(); if (e.target.checked) tonBereit(); });
   $('optStreng').addEventListener('change', e => { S.set.strict = e.target.checked; saveLocal(); });
@@ -1658,6 +1698,7 @@ function binden(){
     if (e.key === 'Escape'){
       if (!$('modal').hidden && dialogZu){ const fn = dialogZu; schliessen(); fn(); }
       else if (!$('info').hidden) versteckeInfo();
+      else if (location.hash === '#gross') grossZu();
       return;
     }
     if (e.key === 'Tab' && !$('modal').hidden){   // Fokus im Dialog halten

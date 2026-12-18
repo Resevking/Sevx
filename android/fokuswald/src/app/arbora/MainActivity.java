@@ -218,6 +218,29 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Großansicht: Status- und Navigationsleiste aus- oder einblenden (Wischen zeigt sie kurz). */
+        @JavascriptInterface
+        public void vollbild(final boolean an) {
+            runOnUiThread(new Runnable() {
+                @Override @SuppressWarnings("deprecation")
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        WindowInsetsController ic = getWindow().getInsetsController();
+                        if (ic == null) return;
+                        if (an) {
+                            ic.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                            ic.hide(WindowInsets.Type.systemBars());
+                        } else ic.show(WindowInsets.Type.systemBars());
+                    } else {
+                        View d = getWindow().getDecorView();
+                        int basis = View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                        int hell = d.getSystemUiVisibility() & (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                        d.setSystemUiVisibility(basis | hell | (an ? (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) : 0));
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void farbe(final String hex) {
             final int c;
