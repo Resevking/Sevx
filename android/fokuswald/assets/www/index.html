@@ -1,0 +1,1778 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arbora</title>
+<meta name="claude:search" content="Arbora ist ein Fokus-Timer: Du stellst eine Zeit ein, und während sie abläuft, wächst ein gezeichneter Baum in einer gläsernen Terrarium-Kugel vom Samen bis zur Krone; je länger der Timer, desto mehr Stufen bis hin zum blühenden Früchte- und Prachtbaum mit Vögeln. Ist die Zeit um, kommt der Baum in deinen Wald, der mit jeder geschafften Runde dichter wird; wer vorher aufgibt, lässt den Baum verwelken. Dunkelgrüner Glas-Look mit Hell- und Dunkelmodus, Erfolgen mit Medaillen, Erinnerungen, Baumarten, Statistik, Wochenbalken und Verlauf, ähnlich wie Pomodoro- und Fokus-Baum-Apps.">
+<meta name="theme-color" id="themeColor" content="#eef9f5">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{color-scheme:light dark;
+--g1:light-dark(#ffffff,#1f8a78);--g2:light-dark(#d9f2eb,#0d4d4a);--g3:light-dark(#a3d9c9,#06221f);--glow:light-dark(#ffffffb0,#43e0a340);
+--bg:light-dark(#eaf8f3,#0b332f);--ink:light-dark(#0c3b35,#f1fbf8);--muted:light-dark(#3a675e,#b4dbd0);
+--glas:light-dark(#ffffffa8,#ffffff14);--glaslinie:light-dark(#ffffffeb,#ffffff2e);--glasstark:light-dark(#ffffffd9,#ffffff26);
+--card:light-dark(#ffffff8c,#ffffff12);--line:light-dark(#0c3b3524,#ffffff24);
+--acc:light-dark(#11806a,#7ef5c6);--acc-ink:light-dark(#ffffff,#06221f);
+--k1:light-dark(#11806a,#7ef5c6);--k2:light-dark(#3b9b4d,#e7ff8a);
+--sun:light-dark(#9a6b00,#e7ff8a);--rot:light-dark(#b2452b,#ff9b85);
+--schatten:light-dark(#0c3b3524,#00000059);
+--in1:light-dark(#f6fcfa,#14605a);--in2:light-dark(#cdeee2,#0a2f2b);
+--erde:light-dark(#7a5638,#3d2a1e);--erde2:light-dark(#5e412b,#2b1d14);--moos:light-dark(#72c05a,#5aa84d);--moos2:light-dark(#4f9a3c,#3a8538);
+--stein:light-dark(#a7b5ad,#6a7a72);--holz:light-dark(#7d5137,#2a1d16);--holz2:light-dark(#a8714c,#4a3528);--funke:light-dark(#ffffff,#e7ff8a);
+--sky1:light-dark(#a3dde8,#071f1d);--sky2:light-dark(#e6f8f4,#12524a);
+--berg1:light-dark(#bce3d1,#11423c);--berg2:light-dark(#94d09d,#0e382e);
+--wiese:light-dark(#7cbd5f,#1d5a3a);--huegel:light-dark(#5a9e48,#11442a);--gras:light-dark(#46883a,#0f3a22);
+--sonne:light-dark(#ffe28a,#efe9cf);--mondloch:light-dark(#0000,#0b302c);--stern:light-dark(#0000,#ffffffd0);
+--wolke:light-dark(#ffffffde,#ffffff12);--blume1:light-dark(#ffffff,#b9c7b2);--blume2:light-dark(#ffd24a,#c9d66a);--blume3:light-dark(#f59ac0,#8a5f74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-modus=hell]{color-scheme:light}:root[data-modus=dunkel]{color-scheme:dark}
+@supports not (color:light-dark(#000,#fff)){:root{--g1:#fff;--g2:#d9f2eb;--g3:#a3d9c9;--glow:#ffffffb0;--bg:#eaf8f3;--ink:#0c3b35;--muted:#3a675e;--glas:#ffffffa8;--glaslinie:#ffffffeb;--glasstark:#ffffffd9;--card:#ffffff8c;--line:#0c3b3524;--acc:#11806a;--acc-ink:#fff;--k1:#11806a;--k2:#3b9b4d;--sun:#9a6b00;--rot:#b2452b;--schatten:#0c3b3524;--in1:#f6fcfa;--in2:#cdeee2;--erde:#7a5638;--erde2:#5e412b;--moos:#72c05a;--moos2:#4f9a3c;--stein:#a7b5ad;--holz:#7d5137;--holz2:#a8714c;--funke:#fff;--sky1:#a3dde8;--sky2:#e6f8f4;--berg1:#bce3d1;--berg2:#94d09d;--wiese:#7cbd5f;--huegel:#5a9e48;--gras:#46883a;--sonne:#ffe28a;--mondloch:#0000;--stern:#0000;--wolke:#ffffffde;--blume1:#fff;--blume2:#ffd24a;--blume3:#f59ac0}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;display:flex;flex-direction:column;
+ background:radial-gradient(45% 32% at 30% 34%,var(--glow) 0,#0000 100%),radial-gradient(130% 90% at 15% 0%,var(--g1) 0,var(--g2) 45%,var(--g3) 100%) var(--bg)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid light-dark(#0c3b35,#e7ff8a);outline-offset:2px}
+claude-share{--claude-color:var(--ink);--claude-background:var(--glas);--claude-radius:999px;--claude-height:44px;--claude-font-family:Manrope,system-ui,sans-serif}
+[hidden]{display:none!important}
+.glas{background:var(--glas);border:1px solid var(--glaslinie);border-radius:28px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 12px 40px light-dark(#0c3b3514,#00000038)}
+
+.top{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));padding-top:max(12px,env(safe-area-inset-top,0px))}
+.marke{display:flex;align-items:center;gap:9px;font-weight:800;font-size:22px;letter-spacing:-.01em;color:var(--ink);text-decoration:none;margin-right:auto;line-height:1}
+.marke svg{width:34px;height:34px;flex:none}
+.tabs{display:flex;gap:4px;background:var(--glas);border:1px solid var(--glaslinie);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);padding:4px;border-radius:999px}
+.tabs a{padding:0 16px;min-height:44px;border-radius:999px;color:var(--ink);text-decoration:none;font-weight:700;display:flex;align-items:center;gap:7px;white-space:nowrap}
+.tabs a[aria-current=page]{background:var(--acc);color:var(--acc-ink)}
+.tabs .n{font-size:13px;font-weight:800;background:var(--bg);color:var(--ink);border-radius:99px;padding:0 7px;line-height:20px;font-variant-numeric:tabular-nums}
+.tabs .uhr{font-variant-numeric:tabular-nums}
+.icon{width:46px;height:46px;flex:none;border-radius:50%;border:1px solid var(--glaslinie);background:var(--glas);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);display:grid;place-items:center;padding:0}
+.icon svg{width:22px;height:22px}
+.icon .mond{display:none}
+:root.ist-hell .icon .mond{display:block}:root.ist-hell .icon .sonnei{display:none}
+@media(max-width:600px){
+ .tabs{position:fixed;z-index:8;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:max(10px,env(safe-area-inset-bottom,0px));background:var(--glasstark);box-shadow:0 10px 30px #0003}
+ .tabs a{flex:1;justify-content:center;min-height:50px}
+ main{padding-bottom:86px;scroll-padding-bottom:98px}
+}
+main{flex:1;overflow-y:auto;overflow-x:hidden}
+.view{max-width:1120px;margin:0 auto;padding:clamp(8px,2.5vw,32px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+
+.fgrid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(18px,4vw,56px);align-items:center}
+@media(max-width:780px){.fgrid{grid-template-columns:minmax(0,1fr);gap:4px}}
+#buehne{display:block;width:100%;max-width:min(520px,50vh);margin:0 auto;height:auto;aspect-ratio:360/380}
+.rechts{display:flex;flex-direction:column;gap:14px}
+.rechts.glas{padding:clamp(18px,3vw,26px)}
+.anzeige{text-align:center}
+.phase{margin:0;font-size:15px;font-weight:600;color:var(--muted)}
+.zeit{font-size:clamp(56px,13vw,84px);line-height:1;font-weight:800;letter-spacing:-.025em;font-variant-numeric:tabular-nums;margin:6px 0 0}
+.bar{height:8px;border-radius:9px;background:var(--line);margin:16px 0 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,var(--k1),var(--k2));transition:width .5s linear}
+.bar.welk i{background:var(--rot)}
+.stufen{display:flex;gap:4px;align-items:flex-end;margin-top:12px;height:46px}
+.stufen svg{flex:1;height:100%;min-width:0;opacity:.28;border-radius:10px;padding:2px 0}
+.stufen svg.da{opacity:1}
+.stufen svg.jetzt{background:var(--card);box-shadow:inset 0 0 0 1px var(--glaslinie)}
+.hinweis{margin:12px auto 0;max-width:36ch;color:var(--muted);font-size:16px}
+.lbl{display:block;font-weight:700;font-size:15px;margin:0 0 6px}
+.feld{display:flex;flex-direction:column}
+#aufgabe{width:100%;min-height:50px;padding:10px 16px;border-radius:16px;border:1px solid var(--glaslinie);background:var(--card);font-size:16px}
+#aufgabe::placeholder{color:var(--muted);opacity:.8}
+#aufgabe:focus{border-color:var(--acc);outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 15px;border-radius:999px;border:1px solid var(--glaslinie);background:var(--card);font-weight:700;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.regler{display:flex;align-items:center;gap:12px;margin-top:6px}
+#dauer{flex:1;height:44px;accent-color:var(--acc)}
+#dauerOut{min-width:72px;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.arten{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.art{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 6px;border-radius:18px;border:1px solid var(--glaslinie);background:var(--card);min-height:44px}
+.art svg{width:100%;height:clamp(52px,9vw,68px);display:block}
+.art span{font-size:13px;font-weight:700;line-height:1.2}
+.art[aria-checked=true]{border:2px solid var(--acc);background:var(--glasstark)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:54px;padding:0 28px;border-radius:999px;border:1px solid transparent;background:linear-gradient(90deg,var(--k1),var(--k2));color:var(--acc-ink);font-size:18px;font-weight:800;transition:transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn.zweit{background:var(--card);color:var(--ink);border-color:var(--glaslinie);font-weight:700}
+.btn.warn{background:var(--rot);color:var(--acc-ink)}
+.btn.voll{width:100%}
+.opts{border-top:1px solid var(--line);padding-top:4px}
+.opts summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer;color:var(--muted)}
+.sw{display:flex;gap:12px;align-items:flex-start;padding:8px 0;font-size:16px}
+.sw input{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--acc)}
+.modi{display:flex;flex-wrap:wrap;gap:2px;background:var(--card);border:1px solid var(--glaslinie);border-radius:999px;padding:4px;margin:4px 0 8px;width:max-content;max-width:100%}
+.modi button{border:0;background:transparent;min-height:44px;padding:0 14px;border-radius:999px;font-weight:700}
+.modi button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+#lauf{display:flex;flex-direction:column;gap:12px}
+.wofuer{font-size:17px;font-weight:700;overflow-wrap:anywhere;margin:0;text-align:center}
+#laufKlein{text-align:center}
+.wofuer:empty{display:none}
+.klein{font-size:14px;color:var(--muted);margin:0}
+.rechtliches{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;padding:6px 0 4px}
+.rechtliches a{color:var(--acc);font-weight:700;min-height:44px;display:inline-flex;align-items:center}
+
+#buehne .innen1{stop-color:var(--in1)}#buehne .innen2{stop-color:var(--in2)}
+.erde{fill:var(--erde)}.erde2{fill:var(--erde2)}.moos{fill:var(--moos)}.moos2{fill:var(--moos2)}.stein{fill:var(--stein)}
+.holz{fill:var(--holz)}.holz2{fill:var(--holz2)}.bodenschatten{fill:var(--schatten)}
+.glasrand{fill:none;stroke:var(--glaslinie);stroke-width:2}
+.lichtbogen{fill:none;stroke:#fff;stroke-width:7;stroke-linecap:round;opacity:.55}
+.lichtbogen.klein2{stroke-width:4;opacity:.3}
+.tropfen{fill:#fff;opacity:.55}
+.licht{fill:#fff;opacity:.06}
+.beschlag{fill:#fff;opacity:0;transition:opacity .6s}
+.welk .beschlag{opacity:.16}
+.welk{--in1:light-dark(#f1ebde,#2d2922);--in2:light-dark(#dacfb8,#1b1814);--moos:light-dark(#aa9c6c,#6b603f);--moos2:light-dark(#8f8257,#564c31)}
+#forest .h1{stop-color:var(--sky1)}#forest .h2{stop-color:var(--sky2)}
+.w1{stop-color:var(--wiese)}.w2{stop-color:var(--huegel)}
+.berg1{fill:var(--berg1)}.berg2{fill:var(--berg2)}.wiese{fill:var(--wiese)}.huegel{fill:var(--huegel)}.gras{fill:var(--gras)}
+.sonne{fill:var(--sonne)}.mondloch{fill:var(--mondloch)}.stern{fill:var(--stern)}.wolke{fill:var(--wolke)}
+.b1{fill:var(--blume1)}.b2{fill:var(--blume2)}.b3{fill:var(--blume3)}
+.gs{fill:var(--schatten)}
+.pollen{opacity:0}
+.laeuft .pollen{opacity:1}
+.pollen circle{fill:var(--funke)}
+@keyframes wiegen{0%,100%{transform:rotate(-1.1deg)}50%{transform:rotate(1.1deg)}}
+@keyframes schweben{0%{transform:translate(0,0);opacity:0}15%{opacity:.9}100%{transform:translate(14px,-110px);opacity:0}}
+@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+.wiegen{transform-box:fill-box;transform-origin:50% 100%}
+.laeuft .wiegen{animation:wiegen 5s ease-in-out infinite}
+.laeuft .pollen circle{animation:schweben 7s linear infinite}
+.pollen circle:nth-child(2){animation-delay:-1.6s!important}.pollen circle:nth-child(3){animation-delay:-3.1s!important}.pollen circle:nth-child(4){animation-delay:-4.4s!important}.pollen circle:nth-child(5){animation-delay:-5.7s!important}
+.neu .pop{animation:pop 1.1s ease-out both;transform-box:fill-box;transform-origin:50% 100%}
+
+.kopf{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin:6px 0 18px}
+h1{font-size:clamp(34px,6vw,48px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.satz{margin:8px 0 0;color:var(--muted);font-size:16px;max-width:60ch}
+.seg{display:flex;flex-wrap:nowrap;background:var(--glas);border:1px solid var(--glaslinie);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-radius:999px;padding:4px;gap:2px}
+.seg button{flex:1 1 auto;border:0;background:transparent;min-height:44px;padding:0 12px;border-radius:999px;font-weight:700;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink)}
+@media(max-width:420px){.seg{width:100%}.seg button{padding:0 8px}}
+.waldbox{position:relative;border-radius:30px;overflow:hidden;background:var(--sky2);border:1px solid var(--glaslinie);box-shadow:inset 0 0 0 5px #ffffff12,0 18px 50px light-dark(#0c3b3522,#00000059)}
+.waldbox::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;background:linear-gradient(115deg,#ffffff00 7%,#ffffff3d 9%,#ffffff00 15%),linear-gradient(115deg,#ffffff2e 0%,#ffffff00 28%,#ffffff00 74%,#ffffff17 100%)}
+.sockel{height:16px;margin:0 5%;border-radius:0 0 14px 14px;background:linear-gradient(var(--holz2),var(--holz));box-shadow:0 10px 24px var(--schatten)}
+#forest{display:block;width:100%;height:auto}
+.ft{cursor:pointer}
+.ft:focus{outline:none}
+.ft:focus-visible{outline:3px solid light-dark(#0c3b35,#e7ff8a)}
+.leer{position:absolute;z-index:3;left:50%;top:62%;transform:translate(-50%,-50%);width:min(88%,380px);text-align:center;background:var(--glasstark);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--glaslinie);padding:14px 18px;border-radius:22px}
+.leer b{display:block;font-weight:800;font-size:19px;line-height:1.2}
+.leer span{color:var(--muted);font-size:15px}
+.info{position:absolute;z-index:4;width:min(250px,80%);background:var(--bg);color:var(--ink);border:1px solid var(--glaslinie);border-radius:18px;padding:12px 14px;box-shadow:0 12px 34px #0004;display:flex;flex-direction:column;gap:1px;font-size:15px}
+.info b{font-size:16px;overflow-wrap:anywhere}
+.info span{color:var(--muted)}
+.linkbtn{align-self:flex-start;border:0;background:transparent;padding:4px 0 0;min-height:44px;color:var(--rot);font-weight:800;text-decoration:underline}
+.unten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;margin-top:22px;align-items:start}
+@media(max-width:720px){.unten{grid-template-columns:minmax(0,1fr)}}
+.teil{padding:18px 20px}
+.zahlen{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;padding:18px 20px}
+@media(max-width:540px){.zahlen{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.zahl b{display:block;font-size:clamp(30px,5vw,42px);line-height:1.05;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.zahl span{color:var(--muted);font-size:15px}
+.zahl.gut b{color:var(--acc)}.zahl.schlecht b{color:var(--rot)}
+h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
+.tage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;height:170px}
+.tag{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
+.saeule{flex:1;width:100%;max-width:44px;background:var(--card);border:1px solid var(--glaslinie);border-radius:12px;display:flex;align-items:flex-end;overflow:hidden}
+.saeule i{display:block;width:100%;background:linear-gradient(0deg,var(--k1),var(--k2));border-radius:11px 11px 0 0}
+.tag.heute .saeule{border:2px solid var(--acc)}
+.tag b{font-size:13px;font-variant-numeric:tabular-nums;min-height:20px}
+.tag span{font-size:13px;color:var(--muted)}
+.tag.heute span{color:var(--ink);font-weight:800}
+#liste{list-style:none;margin:0;padding:0}
+#liste li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+#liste li:last-child{border-bottom:0}
+#liste svg{width:42px;height:46px;flex:none}
+.txt{flex:1;display:flex;flex-direction:column;line-height:1.35}
+.txt b{font-weight:700;overflow-wrap:anywhere}
+.txt span{font-size:14px;color:var(--muted)}
+#liste li.welk .txt span{color:var(--rot)}
+#liste li.nix{color:var(--muted);border:0}
+.x{width:44px;height:44px;flex:none;border:0;background:transparent;border-radius:50%;color:var(--muted);display:grid;place-items:center}
+.x:hover{background:var(--card)}
+.x svg{width:18px!important;height:18px!important}
+#mehr{margin-top:12px;min-height:44px}
+.fuss{margin-top:24px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+
+.modal{position:fixed;inset:0;background:light-dark(#0c3b3566,#021412b8);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;z-index:20}
+.karte{background:light-dark(#f4fbf8,#0d3d38);color:var(--ink);border:1px solid var(--glaslinie);border-radius:30px;padding:26px 24px 22px;width:min(100%,420px);text-align:center;box-shadow:0 24px 70px #0006;max-height:100%;overflow:auto}
+#mBild{width:150px;height:160px;display:block;margin:0 auto 6px}
+#mBild:empty{display:none}
+.karte h2{font-size:26px;margin:0 0 8px}
+.karte p{margin:0 0 18px;color:var(--muted);font-size:17px}
+.knoepfe{display:flex;flex-direction:column;gap:10px}
+.toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:30;background:light-dark(#0c3b35,#e9fbf5);color:light-dark(#ffffff,#06221f);border-radius:999px;padding:6px 8px 6px 20px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 30px #0004;width:max-content;max-width:calc(100% - 32px);font-weight:700}
+.toast button{border:0;background:transparent;color:light-dark(#7ef5c6,#0b6b57);font-weight:800;min-height:44px;padding:0 12px;border-radius:999px;text-decoration:underline}
+.toast button:empty{display:none}
+@media(max-width:600px){.toast{bottom:calc(max(10px,env(safe-area-inset-bottom,0px)) + 74px)}}
+.erfolge{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.erfolg{display:flex;gap:14px;align-items:center;padding:14px 16px;border-radius:22px}
+.erfolg .medaille{width:58px;height:58px;flex:none;opacity:.55}
+.erfolg.frei .medaille{opacity:1}
+.etxt{display:flex;flex-direction:column;line-height:1.35;flex:1}
+.etxt b{font-weight:800;font-size:16px}
+.etxt span{color:var(--muted);font-size:14px}
+.etxt small{font-size:13px;color:var(--muted);margin-top:4px}
+.erfolg.frei small{color:var(--acc);font-weight:700}
+.mini{height:6px;border-radius:9px;background:var(--line);margin-top:8px;overflow:hidden}
+.mini i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--k1),var(--k2))}
+.mextra:empty{display:none}
+.mextra{margin:-6px 0 16px;text-align:left}
+.mextra .lbl{margin-bottom:8px;text-align:center}
+.neuerfolg{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--glaslinie);border-radius:18px;padding:10px 12px;margin-top:8px}
+.neuerfolg .medaille{width:46px;height:46px;flex:none}
+.neuerfolg span{display:flex;flex-direction:column;font-size:14px;color:var(--muted);line-height:1.3}
+.neuerfolg b{color:var(--ink);font-size:16px}
+@media(max-width:600px){.tabs{gap:2px}.tabs a{padding:0 6px;font-size:15px;gap:5px}.tabs .n{padding:0 6px}}
+@media(max-width:380px){.tabs .uhr{display:none}}
+.gross-zu{display:none;transition:opacity .5s}
+body.gross .gross-zu.weg{opacity:0;pointer-events:none}
+body.gross .top,body.gross .tabs,body.gross .phase,body.gross .bar,body.gross .stufen,body.gross .hinweis,body.gross #lauf,body.gross #toast{display:none!important}
+body.gross main{padding-bottom:0}
+body.gross #fokus{min-height:100%;display:flex;align-items:center;justify-content:center;max-width:none}
+body.gross .fgrid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(8px,3vh,32px);width:100%}
+body.gross #buehne{max-width:min(78vw,50vh)}
+@media(orientation:landscape){body.gross .fgrid{flex-direction:row;gap:5vw}body.gross #buehne{max-width:min(42vw,82vh)}}
+body.gross .rechts.glas{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0}
+body.gross .zeit{font-size:clamp(64px,min(26vw,17vh),300px);letter-spacing:-.04em;margin:10px 0}
+body.gross .zeit.lang{font-size:clamp(48px,min(18vw,13vh),230px)}
+@media(orientation:landscape){body.gross .zeit{font-size:clamp(64px,min(14vw,38vh),300px)}body.gross .zeit.lang{font-size:clamp(48px,min(10vw,28vh),230px)}}
+body.gross .phase{font-size:clamp(16px,2.6vw,26px)}
+body.gross .bar{max-width:min(720px,80vw);margin:26px auto 0;height:10px}
+body.gross .gross-zu{display:grid;position:fixed;z-index:9;top:max(14px,env(safe-area-inset-top,0px),calc(var(--rand-oben,0px) + 8px));right:max(14px,env(safe-area-inset-right,0px),calc(var(--rand-rechts,0px) + 8px))}
+#grossBtn{gap:10px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="sprite"></defs></svg>
+
+<header class="top">
+  <a class="marke" href="#fokus" aria-label="Arbora – zum Timer" data-i-aria="zumTimer">
+    <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="16" r="15" fill="var(--glas)" stroke="var(--glaslinie)" stroke-width="1.5"/><rect x="15.6" y="15" width="2.8" height="10" rx="1.2" fill="#7a4f2e"/><circle cx="17" cy="13" r="7" fill="#46b36a"/><circle cx="14.6" cy="10.8" r="2" fill="#8be39b"/><path d="M8 11 A10 10 0 0 1 13 5.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/><rect x="9" y="28" width="16" height="4" rx="2" fill="#7d5137"/></svg>
+    Arbora
+  </a>
+  <nav class="tabs" aria-label="Ansicht" data-i-aria="ansicht">
+    <a href="#fokus" id="tabFokus"><span data-i="tabFokus">Fokus</span><span class="uhr" id="tabUhr"></span></a>
+    <a href="#wald" id="tabWald"><span data-i="tabWald">Wald</span> <span class="n" id="anzahl">0</span></a>
+    <a href="#erfolge" id="tabErfolge"><span data-i="tabErfolge">Erfolge</span> <span class="n" id="erfolgN">0</span></a>
+  </nav>
+  <button type="button" class="icon" id="themaBtn" aria-label="Dunkles Design einschalten">
+    <svg class="sonnei" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    <svg class="mond" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" fill="currentColor"/></svg>
+  </button>
+  <claude-share></claude-share>
+</header>
+
+<main>
+<section id="fokus" class="view" aria-label="Fokus-Timer" data-i-aria="fokusTimer">
+  <div class="fgrid">
+    <svg id="buehne" viewBox="0 0 360 380" role="img" aria-labelledby="buehneTitel">
+      <title id="buehneTitel" data-i="deinBaum">Dein Baum</title>
+      <defs>
+        <linearGradient id="innen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="innen1"/><stop offset="1" class="innen2"/></linearGradient>
+        <radialGradient id="glanz" cx="35%" cy="28%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".36"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset=".86" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></radialGradient>
+        <clipPath id="kugel"><circle cx="180" cy="172" r="150"/></clipPath>
+      </defs>
+      <ellipse class="bodenschatten" cx="180" cy="360" rx="124" ry="13"/>
+      <g clip-path="url(#kugel)">
+        <rect x="28" y="20" width="304" height="306" fill="url(#innen)"/>
+        <path class="licht" d="M120 20 L170 20 L120 260 L60 260Z M200 20 L230 20 L200 240 L160 240Z"/>
+        <path class="erde" d="M20 260 C90 242 270 242 340 260 V330 H20Z"/>
+        <path class="erde2" d="M20 292 C100 280 260 280 340 292 V330 H20Z"/>
+        <path class="moos2" d="M20 256 C90 236 270 236 340 256 V268 C270 250 90 250 20 270Z"/>
+        <path class="moos" d="M20 252 C90 232 270 232 340 252 V260 C270 242 90 242 20 262Z"/>
+        <circle class="stein" cx="98" cy="258" r="9"/><circle class="stein" cx="262" cy="254" r="12"/><circle class="stein" cx="243" cy="262" r="6"/>
+        <g><rect x="122" y="246" width="3" height="8" rx="1" fill="#efe6d4"/><path d="M117 247 a6.5 5 0 0 1 13 0z" fill="#e05a45"/><circle cx="121" cy="245" r="1" fill="#fff"/><rect x="290" y="246" width="2.4" height="6" rx="1" fill="#efe6d4"/><path d="M286.5 247 a5 4 0 0 1 9.4 0z" fill="#e05a45"/></g>
+        <g id="baum" transform="translate(180 252) scale(.72)"><g class="wiegen" id="baumInnen"></g></g>
+        <g class="pollen"><circle cx="128" cy="232" r="2.4"/><circle cx="222" cy="224" r="2"/><circle cx="158" cy="196" r="1.8"/><circle cx="246" cy="240" r="2.2"/><circle cx="108" cy="212" r="1.6"/></g>
+      </g>
+      <circle class="beschlag" cx="180" cy="172" r="150"/>
+      <circle cx="180" cy="172" r="150" fill="url(#glanz)"/>
+      <circle class="glasrand" cx="180" cy="172" r="150"/>
+      <path class="lichtbogen" d="M76 114 A118 118 0 0 1 160 40"/>
+      <path class="lichtbogen klein2" d="M296 222 A120 120 0 0 1 270 262"/>
+      <ellipse class="tropfen" cx="270" cy="196" rx="4" ry="6"/><ellipse class="tropfen" cx="256" cy="232" rx="3" ry="5"/><ellipse class="tropfen" cx="88" cy="198" rx="3" ry="4.5"/>
+      <path class="holz" d="M104 312 h152 a12 12 0 0 1 12 12 v10 a14 14 0 0 1 -14 14 h-148 a14 14 0 0 1 -14 -14 v-10 a12 12 0 0 1 12 -12z"/>
+      <rect class="holz2" x="104" y="312" width="152" height="8" rx="4"/>
+    </svg>
+
+    <div class="rechts glas">
+      <div class="anzeige">
+        <p class="phase" id="phase">Bereit zum Pflanzen</p>
+        <div class="zeit" id="zeit">25:00</div>
+        <div class="bar" id="bar"><i id="balken"></i></div>
+        <div class="stufen" id="stufen" aria-hidden="true"></div>
+        <p class="hinweis" id="hinweis">Stell die Zeit ein und starte. Dein Baum wächst, solange du dranbleibst.</p>
+      </div>
+
+      <div id="setup" class="rechts">
+        <div class="feld">
+          <label class="lbl" for="aufgabe"><span data-i="aufgabeLbl">Woran arbeitest du?</span> <span class="klein" data-i="freiwillig">(freiwillig)</span></label>
+          <input type="text" id="aufgabe" maxlength="60" placeholder="z. B. Mathe lernen" data-i-ph="aufgabePh" autocomplete="off" enterkeyhint="go">
+        </div>
+        <div>
+          <span class="lbl" id="dauerLbl" data-i="dauer">Dauer</span>
+          <div class="chips" id="chips" role="group" aria-labelledby="dauerLbl"></div>
+          <div class="regler"><input type="range" id="dauer" min="5" max="180" step="5" value="25" aria-label="Dauer in Minuten" data-i-aria="dauerAria"><output id="dauerOut" for="dauer">25 min</output></div>
+        </div>
+        <div>
+          <span class="lbl" id="artLbl" data-i="baumart">Baumart</span>
+          <div class="arten" id="arten" role="radiogroup" aria-labelledby="artLbl"></div>
+        </div>
+        <button type="button" id="start" class="btn voll" data-i="start">Pflanzen und starten</button>
+        <details class="opts" id="opts">
+          <summary data-i="einstellungen">Einstellungen</summary>
+          <span class="lbl" id="sprachLbl" style="margin-top:4px" data-i="sprache">Sprache</span>
+          <div class="modi" id="sprachen" role="group" aria-labelledby="sprachLbl"><button type="button" data-l="auto" data-i="auto">Automatisch</button><button type="button" data-l="de" lang="de">Deutsch</button><button type="button" data-l="en" lang="en">English</button><button type="button" data-l="fr" lang="fr">Français</button></div>
+          <span class="lbl" id="modusLbl" data-i="design">Design</span>
+          <div class="modi" id="modi" role="group" aria-labelledby="modusLbl"><button type="button" data-t="auto" data-i="auto">Automatisch</button><button type="button" data-t="hell" data-i="hell">Hell</button><button type="button" data-t="dunkel" data-i="dunkel">Dunkel</button></div>
+          <label class="sw"><input type="checkbox" id="optWake"> <span data-i="optWake">Bildschirm bleibt an, solange der Timer läuft</span></label>
+          <label class="sw"><input type="checkbox" id="optTon"> <span data-i="optTon">Ton, wenn der Baum fertig gewachsen ist</span></label>
+          <label class="sw"><input type="checkbox" id="optNotiz"> <span data-i="optNotiz">Benachrichtigung, wenn der Baum fertig ist</span></label>
+          <p class="klein" id="notizHinweis" hidden></p>
+          <button type="button" class="btn zweit" id="notizBtn" style="min-height:44px;font-size:16px;margin:4px 0 8px" hidden data-i="notizBtn">Android-Einstellungen öffnen</button>
+          <label class="sw"><input type="checkbox" id="optStreng"> <span data-i="optStreng">Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken</span></label>
+          <p class="klein rechtliches"><a href="datenschutz.html" id="dsLink" data-i="datenschutz">Datenschutz</a><span id="appVersion"></span></p>
+        </details>
+      </div>
+
+      <div id="lauf" hidden>
+        <p class="wofuer" id="wofuer"></p>
+        <button type="button" id="grossBtn" class="btn zweit"><svg viewBox="0 0 20 20" aria-hidden="true" style="width:18px;height:18px"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i="grossBtn">Großansicht</span></button>
+        <button type="button" id="aufgeben" class="btn zweit" data-i="aufgeben">Aufgeben</button>
+        <p class="klein" id="laufKlein" data-i="aufgebenKlein">Aufgeben lässt den Baum verwelken.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="wald" class="view" aria-label="Dein Wald" data-i-aria="deinWald" hidden>
+  <div class="kopf">
+    <div>
+      <h1 data-i="deinWald">Dein Wald</h1>
+      <p class="satz" id="waldSatz"></p>
+    </div>
+    <div class="seg" id="zeitraum" role="group" aria-label="Zeitraum" data-i-aria="zeitraum">
+      <button type="button" data-r="heute" data-i="heute">Heute</button>
+      <button type="button" data-r="woche" data-i="tage7">7 Tage</button>
+      <button type="button" data-r="monat" data-i="tage30">30 Tage</button>
+      <button type="button" data-r="alle" data-i="alles">Alles</button>
+    </div>
+  </div>
+  <div class="waldbox" id="waldbox">
+    <svg id="forest" role="img" aria-label="Dein Wald" viewBox="0 0 800 380"></svg>
+    <div class="leer" id="leer" hidden><b>Hier ist noch alles leer</b><span data-i="leerS">Jede Fokuszeit, die du durchziehst, pflanzt hier einen Baum.</span></div>
+    <div class="info" id="info" hidden></div>
+  </div>
+  <div class="sockel" aria-hidden="true"></div>
+  <p class="klein" id="waldHinweis" style="margin-top:10px" hidden></p>
+  <div class="unten">
+    <div class="zahlen glas" id="zahlen"></div>
+    <div class="glas teil">
+      <h2 data-i="letzte7">Letzte 7 Tage</h2>
+      <div class="tage" id="tage"></div>
+      <p class="klein" style="margin-top:8px" data-i="proTag">Minuten Fokus pro Tag, nur gewachsene Bäume.</p>
+    </div>
+    <div class="glas teil">
+      <h2 id="verlaufTitel" tabindex="-1" data-i="verlauf">Verlauf</h2>
+      <ol id="liste"></ol>
+      <button type="button" id="mehr" class="btn zweit" hidden data-i="mehr">Mehr anzeigen</button>
+    </div>
+  </div>
+  <div class="fuss">
+    <p class="klein" id="speicher">Gespeichert in diesem Browser.</p>
+    <button type="button" class="btn zweit" id="neu" style="min-height:44px;font-size:17px" data-i="neu">Neuen Baum pflanzen</button>
+  </div>
+</section>
+
+<section id="erfolge" class="view" aria-label="Erfolge" data-i-aria="erfolge" hidden>
+  <div class="kopf">
+    <div>
+      <h1 data-i="erfolge">Erfolge</h1>
+      <p class="satz" id="erfolgSatz"></p>
+    </div>
+  </div>
+  <div class="erfolge" id="erfolgListe"></div>
+</section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="karte" role="dialog" aria-modal="true" aria-labelledby="mTitel" aria-describedby="mText">
+    <svg id="mBild" viewBox="-120 -272 240 290" aria-hidden="true"></svg>
+    <h2 id="mTitel"></h2>
+    <p id="mText"></p>
+    <div id="mExtra" class="mextra"></div>
+    <div class="knoepfe" id="mKnoepfe"></div>
+  </div>
+</div>
+<button type="button" class="icon gross-zu" id="grossZu" aria-label="Großansicht schließen" data-i-aria="grossZu"><svg viewBox="0 0 20 20" aria-hidden="true" style="width:20px;height:20px"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastBtn"></button></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'fokuswald-v1';
+const GNADE = 10000;            // ms: so lange darf man ohne Folgen abbrechen / im strengen Modus weg sein
+const ARTEN = ['eiche','tanne','kirsche','birke','ahorn'];
+const VORGABEN = [10,15,25,45,60,90];
+/* ---------- Sprachen: Deutsch, Englisch, Französisch ---------- */
+const SPRACHEN = {
+  de: {
+    locale: 'de-DE',
+    namen: {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirschbaum',birke:'Birke',ahorn:'Ahorn'},
+    kurz: {eiche:'Eiche',tanne:'Tanne',kirsche:'Kirsche',birke:'Birke',ahorn:'Ahorn'},
+    dein: {eiche:'Deine Eiche',tanne:'Deine Tanne',kirsche:'Dein Kirschbaum',birke:'Deine Birke',ahorn:'Dein Ahorn'},
+    deinK: {eiche:'deine Eiche',tanne:'deine Tanne',kirsche:'deinen Kirschbaum',birke:'deine Birke',ahorn:'deinen Ahorn'},
+    deinN: {eiche:'deine Eiche',tanne:'deine Tanne',kirsche:'dein Kirschbaum',birke:'deine Birke',ahorn:'dein Ahorn'},
+    formen: [
+      ['Samen', 'Der Samen liegt in der Erde. Jetzt heißt es: dranbleiben.'],
+      ['Keimling', 'Ein Keimling! Leg das Handy weg und konzentrier dich.'],
+      ['Setzling', 'Dein Setzling bekommt die ersten richtigen Blätter.'],
+      ['Bäumchen', 'Ein kleines Bäumchen. Weiter so!'],
+      ['Junger Baum', 'Der junge Baum streckt sich nach oben.'],
+      ['Baum', 'Ein richtiger Baum! Bleib dran.'],
+      ['Großer Baum', 'Er wird groß und kräftig, die Krone wird dichter.'],
+      ['Blühender Baum', 'Dein Baum fängt an zu blühen.'],
+      ['Früchtebaum', 'Jetzt trägt er sogar Früchte.'],
+      ['Prachtbaum', 'Ein Prachtbaum! Die ersten Vögel ziehen ein.']
+    ],
+    t: {
+      zumTimer:'Arbora – zum Timer', ansicht:'Ansicht', tabFokus:'Fokus', tabWald:'Wald', tabErfolge:'Erfolge',
+      fokusTimer:'Fokus-Timer', deinBaum:'Dein Baum', bereit:'Bereit zum Pflanzen',
+      aufgabeLbl:'Woran arbeitest du?', freiwillig:'(freiwillig)', aufgabePh:'z. B. Mathe lernen',
+      dauer:'Dauer', dauerAria:'Dauer in Minuten', baumart:'Baumart', start:'Pflanzen und starten',
+      einstellungen:'Einstellungen', design:'Design', auto:'Automatisch', hell:'Hell', dunkel:'Dunkel', sprache:'Sprache',
+      optWake:'Bildschirm bleibt an, solange der Timer läuft', optTon:'Ton, wenn der Baum fertig gewachsen ist',
+      optNotiz:'Benachrichtigung, wenn der Baum fertig ist', notizBtn:'Android-Einstellungen öffnen',
+      optStreng:'Strenger Modus: Wer die App länger als 10 Sekunden verlässt, lässt den Baum welken',
+      datenschutz:'Datenschutz', aufgeben:'Aufgeben', aufgebenKlein:'Aufgeben lässt den Baum verwelken.',
+      deinWald:'Dein Wald', zeitraum:'Zeitraum', heute:'Heute', tage7:'7 Tage', tage30:'30 Tage', alles:'Alles',
+      leerB:'Hier ist noch alles leer', leerS:'Jede Fokuszeit, die du durchziehst, pflanzt hier einen Baum.',
+      leerZeitraum:'In diesem Zeitraum ist noch nichts gewachsen', letzte7:'Letzte 7 Tage',
+      proTag:'Minuten Fokus pro Tag, nur gewachsene Bäume.', verlauf:'Verlauf', mehr:'Mehr anzeigen',
+      neu:'Neuen Baum pflanzen', erfolge:'Erfolge',
+      gnade:'In den ersten 10 Sekunden kannst du ohne Folgen abbrechen.',
+      wachStreng:'Achtung: Der Bildschirm kann hier nicht wach gehalten werden. Geht er aus, welkt der Baum im strengen Modus.',
+      wachNormal:'Der Bildschirm kann hier nicht wach gehalten werden. Der Timer läuft trotzdem weiter.',
+      tonTippen:'Tippe einmal irgendwo hin, damit am Ende der Ton spielen kann.',
+      abgebrochen:'Abgebrochen. Es ist kein Baum verwelkt.', geschafft:'Geschafft!', verwelktTitel:'Dein Baum ist verwelkt',
+      verwelkt:'Verwelkt', frageTitel:'Wirklich aufgeben?', weitermachen:'Weitermachen', zumWald:'Zum Wald',
+      nochEine:'Noch eine Runde', nochmal:'Nochmal versuchen', wenigerMin:'weniger als 1 min',
+      keine:'Noch keine Einträge in diesem Zeitraum.', baumEntfernt:'Baum entfernt.', eintragEntfernt:'Eintrag entfernt.',
+      rueck:'Rückgängig', baumEntfernen:'Baum entfernen', woanders:'Diese Runde wurde woanders beendet.',
+      waldLeer:'Noch steht hier kein einziger Baum. Starte deine erste Fokuszeit, dann wächst dein Wald Baum für Baum.',
+      waldAriaLeer:'Dein Wald, noch leer', zFokus:'Fokuszeit',
+      sLokalApp:'Gespeichert auf diesem Handy.', sLokalBrowser:'Gespeichert in diesem Browser.',
+      sFehlerApp:'Achtung: Speichern klappt gerade nicht. Dein Wald geht beim Schließen verloren.',
+      sFehlerBrowser:'Achtung: Dieser Browser speichert nichts. Dein Wald geht beim Schließen verloren.',
+      sLaedt:'Verbinde mit deinem Konto …', sOk:'In deinem Claude-Konto gesichert, auf all deinen Geräten gleich.',
+      sFehlerLokal:'Sicherung im Konto klappt gerade nicht. Dein Wald ist in diesem Browser gespeichert.',
+      sFehlerKein:'Sicherung im Konto klappt gerade nicht, und dieser Browser speichert nichts. Lass die Seite offen, bis es wieder klappt.',
+      sVoll:'Die Sicherung im Konto ist voll. Dein Wald bleibt in diesem Browser gespeichert.',
+      notizAus:'Benachrichtigungen sind für Arbora in den Android-Einstellungen ausgeschaltet.',
+      notizNichtHier:'Benachrichtigungen gibt es hier nicht. In der Android-App klappt es.',
+      notizBlockiert:'Benachrichtigungen sind hier blockiert. In der Android-App klappt es.',
+      notizBrowser:'Im Browser kommt die Meldung nur, solange die Seite offen ist. In der Android-App auch, wenn sie zu ist.',
+      komm:'Komm zurück!', grossBtn:'Großansicht', grossZu:'Großansicht schließen', themaHell:'Helles Design einschalten', themaDunkel:'Dunkles Design einschalten'
+    },
+    f: {
+      stufenInfo: (N, form) => `${N} Stufen bis zur Endform „${form}“. Je länger du dranbleibst, desto prächtiger wird dein Baum.`,
+      stufe: (i, N, form, p) => `Stufe ${i} von ${N} · ${form} · ${p} %`,
+      abbrechen: s => `Abbrechen (noch ${s} s ohne Folgen)`,
+      notifFertig: d => `${d} ist ausgewachsen und steht jetzt in deinem Wald.`,
+      notifWelk: d => `${d} ist verwelkt und kommt nicht in deinen Wald.`,
+      ausgewachsen: form => `Ausgewachsen · ${form}`,
+      frageText: dn => `Wenn du jetzt aufhörst, verwelkt ${dn} und kommt nicht in deinen Wald.`,
+      wegFertig: (dn, m) => `Während du weg warst, ist ${dn} fertig gewachsen. ${m} Minuten Fokus, der Baum steht jetzt in deinem Wald.`,
+      fertigText: (d, form, m) => `${d} ist ausgewachsen und steht jetzt in deinem Wald. Endform: ${form}, ${m} Minuten Fokus!`,
+      neueErfolge: n => n === 1 ? 'Neuer Erfolg' : 'Neue Erfolge',
+      welkWeg: (mt, dn) => `Du warst zu lange außerhalb der App (strenger Modus). Nach ${mt} ist ${dn} verwelkt und kommt nicht in den Wald.`,
+      welkAuf: (mt, m, d) => `Du hast nach ${mt} von ${m} min aufgegeben. ${d} kommt nicht in deinen Wald. Beim nächsten Mal klappt es!`,
+      titelWelk: n => `${n}, verwelkt`, titelGeist: n => `${n}, noch nicht gepflanzt`,
+      wann: r => ({heute:'Heute', woche:'In den letzten 7 Tagen', monat:'In den letzten 30 Tagen', alle:'Bisher'})[r],
+      waldSatz: (w, n, d, welk) => `${w} ${n === 1 ? 'ist 1 Baum' : `sind ${n} Bäume`} gewachsen, das sind ${d} konzentrierte Zeit.${welk ? ` ${welk} ${welk === 1 ? 'ist' : 'sind'} verwelkt.` : ''}`,
+      waldNichts: w => `${w} ist noch kein Baum gewachsen. Starte eine Fokuszeit!`,
+      zBaum: n => n === 1 ? 'Baum gewachsen' : 'Bäume gewachsen', zWelk: () => 'verwelkt',
+      zSerie: n => n === 1 ? 'Tag in Folge' : 'Tage in Folge',
+      waldHinweis: (max, n) => `Zu sehen sind die neuesten ${max} von ${n} Bäumen. Alle zählen in den Zahlen unten.`,
+      waldAria: n => `Dein Wald mit ${n} ${n === 1 ? 'Baum' : 'Bäumen'}. Mit den Pfeiltasten von Baum zu Baum.`,
+      okZeile: (form, m) => `${form} · ${m} min Fokus`, welkZeile: (mt, m) => `verwelkt nach ${mt} von ${m} min`,
+      loeschenAria: (was, d) => `${was} vom ${d} löschen`, minFokus: m => `${m} min Fokus`,
+      laufTitel: d => `${d} wächst`, laufTask: t => `${t} · bleib dran`,
+      laufText: k => `Bleib dran, dann kommt ${['eiche','tanne','birke'].includes(k) ? 'sie' : 'er'} in deinen Wald.`,
+      warnText: dn => `Noch 10 Sekunden, sonst verwelkt ${dn}.`,
+      erfolgSatz: (f, n) => `${f} von ${n} freigeschaltet.` + (f < n ? ' Jede geschaffte Fokuszeit bringt dich näher an den nächsten.' : ' Du hast alle geschafft!'),
+      geschafftAm: d => `Geschafft am ${d}`, prozent: p => `${p} Prozent`, version: v => `Version ${v}`
+    }
+  },
+  en: {
+    locale: 'en-GB',
+    namen: {eiche:'Oak',tanne:'Fir',kirsche:'Cherry tree',birke:'Birch',ahorn:'Maple'},
+    kurz: {eiche:'Oak',tanne:'Fir',kirsche:'Cherry',birke:'Birch',ahorn:'Maple'},
+    dein: {eiche:'Your oak',tanne:'Your fir',kirsche:'Your cherry tree',birke:'Your birch',ahorn:'Your maple'},
+    deinK: {eiche:'your oak',tanne:'your fir',kirsche:'your cherry tree',birke:'your birch',ahorn:'your maple'},
+    deinN: {eiche:'your oak',tanne:'your fir',kirsche:'your cherry tree',birke:'your birch',ahorn:'your maple'},
+    formen: [
+      ['Seed', 'The seed is in the ground. Now it’s all about staying focused.'],
+      ['Sprout', 'A sprout! Put your phone down and concentrate.'],
+      ['Seedling', 'Your seedling is getting its first real leaves.'],
+      ['Sapling', 'A small sapling. Keep it up!'],
+      ['Young tree', 'The young tree is reaching upwards.'],
+      ['Tree', 'A real tree! Stay with it.'],
+      ['Big tree', 'It’s growing big and strong, and the crown is getting thicker.'],
+      ['Blossoming tree', 'Your tree is starting to blossom.'],
+      ['Fruit tree', 'Now it’s even bearing fruit.'],
+      ['Magnificent tree', 'A magnificent tree! The first birds are moving in.']
+    ],
+    t: {
+      zumTimer:'Arbora – go to timer', ansicht:'View', tabFokus:'Focus', tabWald:'Forest', tabErfolge:'Badges',
+      fokusTimer:'Focus timer', deinBaum:'Your tree', bereit:'Ready to plant',
+      aufgabeLbl:'What are you working on?', freiwillig:'(optional)', aufgabePh:'e.g. study maths',
+      dauer:'Duration', dauerAria:'Duration in minutes', baumart:'Tree type', start:'Plant and start',
+      einstellungen:'Settings', design:'Theme', auto:'Automatic', hell:'Light', dunkel:'Dark', sprache:'Language',
+      optWake:'Keep the screen on while the timer runs', optTon:'Play a sound when the tree has finished growing',
+      optNotiz:'Notify me when the tree is done', notizBtn:'Open Android settings',
+      optStreng:'Strict mode: leaving the app for more than 10 seconds makes the tree wither',
+      datenschutz:'Privacy', aufgeben:'Give up', aufgebenKlein:'Giving up makes the tree wither.',
+      deinWald:'Your forest', zeitraum:'Period', heute:'Today', tage7:'7 days', tage30:'30 days', alles:'All',
+      leerB:'Nothing here yet', leerS:'Every focus session you complete plants a tree here.',
+      leerZeitraum:'Nothing has grown in this period yet', letzte7:'Last 7 days',
+      proTag:'Focus minutes per day, grown trees only.', verlauf:'History', mehr:'Show more',
+      neu:'Plant a new tree', erfolge:'Badges',
+      gnade:'You can cancel without penalty during the first 10 seconds.',
+      wachStreng:'Warning: the screen can’t be kept on here. If it turns off, the tree withers in strict mode.',
+      wachNormal:'The screen can’t be kept on here. The timer keeps running anyway.',
+      tonTippen:'Tap anywhere once so the sound can play at the end.',
+      abgebrochen:'Cancelled. No tree withered.', geschafft:'Well done!', verwelktTitel:'Your tree withered',
+      verwelkt:'Withered', frageTitel:'Really give up?', weitermachen:'Keep going', zumWald:'Go to forest',
+      nochEine:'One more round', nochmal:'Try again', wenigerMin:'less than 1 min',
+      keine:'No entries in this period yet.', baumEntfernt:'Tree removed.', eintragEntfernt:'Entry removed.',
+      rueck:'Undo', baumEntfernen:'Remove tree', woanders:'This round was ended elsewhere.',
+      waldLeer:'There isn’t a single tree here yet. Start your first focus session and your forest will grow tree by tree.',
+      waldAriaLeer:'Your forest, still empty', zFokus:'Focus time',
+      sLokalApp:'Saved on this phone.', sLokalBrowser:'Saved in this browser.',
+      sFehlerApp:'Warning: saving isn’t working right now. Your forest will be lost when you close the app.',
+      sFehlerBrowser:'Warning: this browser doesn’t save anything. Your forest will be lost when you close it.',
+      sLaedt:'Connecting to your account …', sOk:'Backed up in your Claude account, the same on all your devices.',
+      sFehlerLokal:'Backing up to your account isn’t working right now. Your forest is saved in this browser.',
+      sFehlerKein:'Backing up to your account isn’t working right now, and this browser doesn’t save anything. Keep the page open until it works again.',
+      sVoll:'Your account backup is full. Your forest stays saved in this browser.',
+      notizAus:'Notifications for Arbora are turned off in Android settings.',
+      notizNichtHier:'Notifications aren’t available here. They work in the Android app.',
+      notizBlockiert:'Notifications are blocked here. They work in the Android app.',
+      notizBrowser:'In the browser, the notification only appears while the page is open. In the Android app it also works when the app is closed.',
+      komm:'Come back!', grossBtn:'Big view', grossZu:'Close big view', themaHell:'Switch to light theme', themaDunkel:'Switch to dark theme'
+    },
+    f: {
+      stufenInfo: (N, form) => `${N} stages to the final form “${form}”. The longer you stay focused, the more magnificent your tree becomes.`,
+      stufe: (i, N, form, p) => `Stage ${i} of ${N} · ${form} · ${p}%`,
+      abbrechen: s => `Cancel (${s} s left without penalty)`,
+      notifFertig: d => `${d} is fully grown and now stands in your forest.`,
+      notifWelk: d => `${d} withered and won’t join your forest.`,
+      ausgewachsen: form => `Fully grown · ${form}`,
+      frageText: dn => `If you stop now, ${dn} will wither and won’t join your forest.`,
+      wegFertig: (dn, m) => `While you were away, ${dn} finished growing. ${m} minutes of focus, and the tree now stands in your forest.`,
+      fertigText: (d, form, m) => `${d} is fully grown and now stands in your forest. Final form: ${form}, ${m} minutes of focus!`,
+      neueErfolge: n => n === 1 ? 'New badge' : 'New badges',
+      welkWeg: (mt, dn) => `You were away from the app for too long (strict mode). After ${mt}, ${dn} withered and won’t join the forest.`,
+      welkAuf: (mt, m, d) => `You gave up after ${mt} of ${m} min. ${d} won’t join your forest. You’ll make it next time!`,
+      titelWelk: n => `${n}, withered`, titelGeist: n => `${n}, not planted yet`,
+      wann: r => ({heute:'Today', woche:'In the last 7 days', monat:'In the last 30 days', alle:'So far'})[r],
+      waldSatz: (w, n, d, welk) => `${w}, ${n === 1 ? '1 tree has' : `${n} trees have`} grown: ${d} of focused time.${welk ? ` ${welk} withered.` : ''}`,
+      waldNichts: w => `${w}, no tree has grown yet. Start a focus session!`,
+      zBaum: n => n === 1 ? 'tree grown' : 'trees grown', zWelk: () => 'withered',
+      zSerie: n => n === 1 ? 'day in a row' : 'days in a row',
+      waldHinweis: (max, n) => `Showing the newest ${max} of ${n} trees. All of them count in the numbers below.`,
+      waldAria: n => `Your forest with ${n} ${n === 1 ? 'tree' : 'trees'}. Use the arrow keys to move between trees.`,
+      okZeile: (form, m) => `${form} · ${m} min focus`, welkZeile: (mt, m) => `withered after ${mt} of ${m} min`,
+      loeschenAria: (was, d) => `Delete ${was} from ${d}`, minFokus: m => `${m} min focus`,
+      laufTitel: d => `${d} is growing`, laufTask: t => `${t} · stay focused`,
+      laufText: () => 'Stay focused and it will join your forest.',
+      warnText: dn => `10 seconds left, or ${dn} will wither.`,
+      erfolgSatz: (f, n) => `${f} of ${n} unlocked.` + (f < n ? ' Every completed focus session brings you closer to the next one.' : ' You got them all!'),
+      geschafftAm: d => `Earned on ${d}`, prozent: p => `${p} percent`, version: v => `Version ${v}`
+    }
+  },
+  fr: {
+    locale: 'fr-FR',
+    namen: {eiche:'Chêne',tanne:'Sapin',kirsche:'Cerisier',birke:'Bouleau',ahorn:'Érable'},
+    kurz: {eiche:'Chêne',tanne:'Sapin',kirsche:'Cerisier',birke:'Bouleau',ahorn:'Érable'},
+    dein: {eiche:'Ton chêne',tanne:'Ton sapin',kirsche:'Ton cerisier',birke:'Ton bouleau',ahorn:'Ton érable'},
+    deinK: {eiche:'ton chêne',tanne:'ton sapin',kirsche:'ton cerisier',birke:'ton bouleau',ahorn:'ton érable'},
+    deinN: {eiche:'ton chêne',tanne:'ton sapin',kirsche:'ton cerisier',birke:'ton bouleau',ahorn:'ton érable'},
+    formen: [
+      ['Graine', 'La graine est en terre. Maintenant, reste concentré.'],
+      ['Pousse', 'Une pousse ! Pose ton téléphone et concentre-toi.'],
+      ['Plantule', 'Ta plantule reçoit ses premières vraies feuilles.'],
+      ['Arbrisseau', 'Un petit arbrisseau. Continue comme ça !'],
+      ['Jeune arbre', 'Le jeune arbre s’élance vers le ciel.'],
+      ['Arbre', 'Un vrai arbre ! Ne lâche rien.'],
+      ['Grand arbre', 'Il devient grand et fort, sa couronne s’épaissit.'],
+      ['Arbre en fleurs', 'Ton arbre commence à fleurir.'],
+      ['Arbre fruitier', 'Il porte même des fruits maintenant.'],
+      ['Arbre majestueux', 'Un arbre majestueux ! Les premiers oiseaux s’y installent.']
+    ],
+    t: {
+      zumTimer:'Arbora – aller au minuteur', ansicht:'Vue', tabFokus:'Focus', tabWald:'Forêt', tabErfolge:'Succès',
+      fokusTimer:'Minuteur de concentration', deinBaum:'Ton arbre', bereit:'Prêt à planter',
+      aufgabeLbl:'Sur quoi travailles-tu ?', freiwillig:'(facultatif)', aufgabePh:'ex. réviser les maths',
+      dauer:'Durée', dauerAria:'Durée en minutes', baumart:'Type d’arbre', start:'Planter et démarrer',
+      einstellungen:'Réglages', design:'Thème', auto:'Automatique', hell:'Clair', dunkel:'Sombre', sprache:'Langue',
+      optWake:'Garder l’écran allumé pendant le minuteur', optTon:'Jouer un son quand l’arbre a fini de pousser',
+      optNotiz:'Notification quand l’arbre est prêt', notizBtn:'Ouvrir les réglages Android',
+      optStreng:'Mode strict : quitter l’app plus de 10 secondes fait faner l’arbre',
+      datenschutz:'Confidentialité', aufgeben:'Abandonner', aufgebenKlein:'Abandonner fait faner l’arbre.',
+      deinWald:'Ta forêt', zeitraum:'Période', heute:'Aujourd’hui', tage7:'7 jours', tage30:'30 jours', alles:'Tout',
+      leerB:'Rien ici pour l’instant', leerS:'Chaque séance de concentration terminée plante un arbre ici.',
+      leerZeitraum:'Rien n’a encore poussé sur cette période', letzte7:'7 derniers jours',
+      proTag:'Minutes de concentration par jour, arbres réussis uniquement.', verlauf:'Historique', mehr:'Afficher plus',
+      neu:'Planter un nouvel arbre', erfolge:'Succès',
+      gnade:'Tu peux annuler sans conséquence pendant les 10 premières secondes.',
+      wachStreng:'Attention : l’écran ne peut pas rester allumé ici. S’il s’éteint, l’arbre fane en mode strict.',
+      wachNormal:'L’écran ne peut pas rester allumé ici. Le minuteur continue quand même.',
+      tonTippen:'Touche l’écran une fois pour que le son puisse jouer à la fin.',
+      abgebrochen:'Annulé. Aucun arbre n’a fané.', geschafft:'Réussi !', verwelktTitel:'Ton arbre a fané',
+      verwelkt:'Fané', frageTitel:'Vraiment abandonner ?', weitermachen:'Continuer', zumWald:'Voir la forêt',
+      nochEine:'Encore une séance', nochmal:'Réessayer', wenigerMin:'moins d’1 min',
+      keine:'Aucune entrée sur cette période.', baumEntfernt:'Arbre supprimé.', eintragEntfernt:'Entrée supprimée.',
+      rueck:'Annuler', baumEntfernen:'Supprimer l’arbre', woanders:'Cette séance a été terminée ailleurs.',
+      waldLeer:'Il n’y a encore aucun arbre ici. Lance ta première séance, et ta forêt poussera arbre après arbre.',
+      waldAriaLeer:'Ta forêt, encore vide', zFokus:'Temps de concentration',
+      sLokalApp:'Enregistré sur ce téléphone.', sLokalBrowser:'Enregistré dans ce navigateur.',
+      sFehlerApp:'Attention : l’enregistrement ne fonctionne pas pour le moment. Ta forêt sera perdue à la fermeture.',
+      sFehlerBrowser:'Attention : ce navigateur n’enregistre rien. Ta forêt sera perdue à la fermeture.',
+      sLaedt:'Connexion à ton compte …', sOk:'Sauvegardé dans ton compte Claude, identique sur tous tes appareils.',
+      sFehlerLokal:'La sauvegarde dans ton compte ne fonctionne pas pour le moment. Ta forêt est enregistrée dans ce navigateur.',
+      sFehlerKein:'La sauvegarde dans ton compte ne fonctionne pas pour le moment, et ce navigateur n’enregistre rien. Garde la page ouverte jusqu’à ce que cela refonctionne.',
+      sVoll:'La sauvegarde de ton compte est pleine. Ta forêt reste enregistrée dans ce navigateur.',
+      notizAus:'Les notifications d’Arbora sont désactivées dans les réglages Android.',
+      notizNichtHier:'Les notifications ne sont pas disponibles ici. Elles fonctionnent dans l’app Android.',
+      notizBlockiert:'Les notifications sont bloquées ici. Elles fonctionnent dans l’app Android.',
+      notizBrowser:'Dans le navigateur, la notification n’apparaît que si la page est ouverte. Dans l’app Android, elle fonctionne même app fermée.',
+      komm:'Reviens !', grossBtn:'Grand affichage', grossZu:'Fermer le grand affichage', themaHell:'Passer au thème clair', themaDunkel:'Passer au thème sombre'
+    },
+    f: {
+      stufenInfo: (N, form) => `${N} étapes jusqu’à la forme finale « ${form} ». Plus tu restes concentré, plus ton arbre sera magnifique.`,
+      stufe: (i, N, form, p) => `Étape ${i} sur ${N} · ${form} · ${p} %`,
+      abbrechen: s => `Annuler (encore ${s} s sans conséquence)`,
+      notifFertig: d => `${d} a fini de pousser et se trouve maintenant dans ta forêt.`,
+      notifWelk: d => `${d} a fané et ne rejoindra pas ta forêt.`,
+      ausgewachsen: form => `Adulte · ${form}`,
+      frageText: dn => `Si tu arrêtes maintenant, ${dn} va faner et ne rejoindra pas ta forêt.`,
+      wegFertig: (dn, m) => `Pendant ton absence, ${dn} a fini de pousser. ${m} minutes de concentration, l’arbre est maintenant dans ta forêt.`,
+      fertigText: (d, form, m) => `${d} a fini de pousser et se trouve maintenant dans ta forêt. Forme finale : ${form}, ${m} minutes de concentration !`,
+      neueErfolge: n => n === 1 ? 'Nouveau succès' : 'Nouveaux succès',
+      welkWeg: (mt, dn) => `Tu as quitté l’app trop longtemps (mode strict). Après ${mt}, ${dn} a fané et ne rejoindra pas la forêt.`,
+      welkAuf: (mt, m, d) => `Tu as abandonné après ${mt} sur ${m} min. ${d} ne rejoindra pas ta forêt. Ce sera pour la prochaine fois !`,
+      titelWelk: n => `${n}, fané`, titelGeist: n => `${n}, pas encore planté`,
+      wann: r => ({heute:'Aujourd’hui', woche:'Ces 7 derniers jours', monat:'Ces 30 derniers jours', alle:'Jusqu’ici'})[r],
+      waldSatz: (w, n, d, welk) => `${w}, ${n === 1 ? '1 arbre a' : `${n} arbres ont`} poussé : ${d} de concentration.${welk ? ` ${welk} ${welk === 1 ? 'a' : 'ont'} fané.` : ''}`,
+      waldNichts: w => `${w}, aucun arbre n’a encore poussé. Lance une séance !`,
+      zBaum: n => n <= 1 ? 'arbre réussi' : 'arbres réussis', zWelk: n => n <= 1 ? 'fané' : 'fanés',
+      zSerie: n => n <= 1 ? 'jour d’affilée' : 'jours d’affilée',
+      waldHinweis: (max, n) => `Affichage des ${max} arbres les plus récents sur ${n}. Tous comptent dans les chiffres ci-dessous.`,
+      waldAria: n => `Ta forêt avec ${n} ${n === 1 ? 'arbre' : 'arbres'}. Utilise les flèches pour passer d’un arbre à l’autre.`,
+      okZeile: (form, m) => `${form} · ${m} min de concentration`, welkZeile: (mt, m) => `fané après ${mt} sur ${m} min`,
+      loeschenAria: (was, d) => `Supprimer ${was} du ${d}`, minFokus: m => `${m} min de concentration`,
+      laufTitel: d => `${d} pousse`, laufTask: t => `${t} · reste concentré`,
+      laufText: () => 'Reste concentré et il rejoindra ta forêt.',
+      warnText: dn => `Encore 10 secondes, sinon ${dn} va faner.`,
+      erfolgSatz: (f, n) => `${f} sur ${n} débloqués.` + (f < n ? ' Chaque séance réussie te rapproche du suivant.' : ' Tu les as tous !'),
+      geschafftAm: d => `Obtenu le ${d}`, prozent: p => `${p} pour cent`, version: v => `Version ${v}`
+    }
+  }
+};
+const ERFOLG_TEXTE = {
+  en: {erster:['First tree','Grow your first tree.'], b10:['Little grove','10 trees have grown.'], b50:['Real forest','50 trees have grown.'], b100:['Primeval forest','100 trees have grown.'], s3:['Sticking with it','Focused 3 days in a row.'], s7:['Week streak','Focused 7 days in a row.'], s30:['Month streak','Focused 30 days in a row.'], tag3:['Busy day','3 trees in one day.'], tag240:['Record day','4 hours of focus in one day.'], m90:['Marathon','Completed a 90-minute focus session.'], m180:['Ultramarathon','Focused for 3 hours straight.'], bluete:['First blossom','Grow a blossoming tree (60 min or more).'], pracht:['Magnificent tree','Grow a magnificent tree with birds (120 min or more).'], h10:['10 hours','10 hours of focus in total.'], h100:['100 hours','100 hours of focus in total.'], arten:['Biodiversity','Planted all 5 tree types.'], ok10:['Unstoppable','10 trees in a row without one withering.'], comeback:['Comeback','Grew a tree right after one withered.'], frueh:['Early bird','Completed a focus session between 4 and 7 a.m.'], nacht:['Night owl','Completed a focus session after 11 p.m.'], we:['Weekend hero','Focused on both Saturday and Sunday of the same weekend.']},
+  fr: {erster:['Premier arbre','Fais pousser ton premier arbre.'], b10:['Petit bosquet','10 arbres ont poussé.'], b50:['Vraie forêt','50 arbres ont poussé.'], b100:['Forêt primaire','100 arbres ont poussé.'], s3:['Persévérant','Concentré 3 jours d’affilée.'], s7:['Série d’une semaine','Concentré 7 jours d’affilée.'], s30:['Série d’un mois','Concentré 30 jours d’affilée.'], tag3:['Journée active','3 arbres en une journée.'], tag240:['Journée record','4 heures de concentration en une journée.'], m90:['Marathon','Une séance de 90 minutes réussie.'], m180:['Ultramarathon','3 heures de concentration d’affilée.'], bluete:['Première floraison','Fais pousser un arbre en fleurs (à partir de 60 min).'], pracht:['Arbre majestueux','Fais pousser un arbre majestueux avec des oiseaux (à partir de 120 min).'], h10:['10 heures','10 heures de concentration au total.'], h100:['100 heures','100 heures de concentration au total.'], arten:['Biodiversité','Les 5 types d’arbres plantés.'], ok10:['Inarrêtable','10 arbres d’affilée sans qu’aucun ne fane.'], comeback:['Retour en force','Un arbre réussi juste après un arbre fané.'], frueh:['Lève-tôt','Une séance réussie entre 4 h et 7 h du matin.'], nacht:['Oiseau de nuit','Une séance réussie après 23 h.'], we:['Héros du week-end','Concentré le samedi et le dimanche du même week-end.']}
+};
+let SPR = 'de', L = SPRACHEN.de, FORMEN = SPRACHEN.de.formen;
+let DF = null, DFK = null, DFW = null;
+const T = k => L.t[k] || SPRACHEN.de.t[k] || k;
+const NAME = new Proxy({}, {get: (_, k) => L.namen[k]});
+const KURZ = new Proxy({}, {get: (_, k) => L.kurz[k]});
+const DEIN = new Proxy({}, {get: (_, k) => L.dein[k]});
+const DEIN_K = new Proxy({}, {get: (_, k) => L.deinK[k]});   // Akkusativ/klein: „deinen Ahorn“
+const DEIN_N = new Proxy({}, {get: (_, k) => L.deinN[k]});   // Nominativ klein: „dein Ahorn“
+function geraeteSprache(){
+  const liste = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
+  for (const l of liste){ const p = String(l).slice(0,2).toLowerCase(); if (SPRACHEN[p]) return p; }
+  return 'en';
+}
+function geraeteLocale(sp){
+  const liste = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']);
+  return liste.find(l => String(l).toLowerCase().startsWith(sp)) || SPRACHEN[sp].locale;
+}
+// Sprache anwenden: Wörterbuch, Datumsformate, feste Texte im HTML.
+function spracheAnwenden(){
+  SPR = S.set.lang === 'auto' || !SPRACHEN[S.set.lang] ? geraeteSprache() : S.set.lang;
+  L = SPRACHEN[SPR]; FORMEN = L.formen;
+  const loc = geraeteLocale(SPR);
+  try {
+    DF = new Intl.DateTimeFormat(loc, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+    DFK = new Intl.DateTimeFormat(loc, {day:'numeric', month:'short', year:'numeric'});
+    DFW = new Intl.DateTimeFormat(loc, {weekday:'short'});
+  } catch(e){
+    DF = new Intl.DateTimeFormat(L.locale, {weekday:'short', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+    DFK = new Intl.DateTimeFormat(L.locale, {day:'numeric', month:'short', year:'numeric'});
+    DFW = new Intl.DateTimeFormat(L.locale, {weekday:'short'});
+  }
+  document.documentElement.lang = SPR;
+  for (const el of document.querySelectorAll('[data-i]')) el.textContent = T(el.dataset.i);
+  for (const el of document.querySelectorAll('[data-i-ph]')) el.placeholder = T(el.dataset.iPh);
+  for (const el of document.querySelectorAll('[data-i-aria]')) el.setAttribute('aria-label', T(el.dataset.iAria));
+  if (typeof ERFOLGE !== 'undefined') for (const e of ERFOLGE){
+    if (!e.de) e.de = [e.t, e.d];
+    const x = SPR === 'de' ? e.de : (ERFOLG_TEXTE[SPR] || {})[e.id] || e.de;
+    e.t = x[0]; e.d = x[1];
+  }
+  for (const b of $('sprachen').children) b.setAttribute('aria-pressed', b.dataset.l === S.set.lang);
+}
+// Farben: Krone, Kronenschatten, Licht, Stamm, Stammschatten
+const FARBE = {
+  eiche:['#4f9a3c','#356f2b','#88c85c','#7a4f2e','#5b3920'],
+  tanne:['#2e7650','#1c5236','#5aa676','#6e4a2c','#4f341e'],
+  kirsche:['#f3a3c2','#d6789f','#ffd9e7','#6e3d2c','#4e2a1e'],
+  birke:['#a6cf5b','#7ea93e','#cfe88f','#eeebe2','#c7c1b2'],
+  ahorn:['#ea8630','#c2611c','#f8bb62','#6f4630','#4f3020']
+};
+const WELK = ['#94744c','#6f5536','#b39368','#5e4a3a','#45362a'];
+const WELK_BIRKE = ['#b49c66','#8f784a','#cfbb88','#d6d0c0','#ada592'];
+
+const S = {trees:[], del:[], run:null, runAt:0, uid:null, set:{wake:true, sound:true, strict:false, notif:true, theme:'auto', lang:'auto'}, erfolge:{}, last:{m:25, s:'eiche', task:'', r:'woche'}};
+let localOK = false, neuId = null, listN = 30, waldListe = [], waldCols = 0, letzteSchrift = null;
+
+const f1 = n => Math.round(n*10)/10;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const neueId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+const zahl = (v, lo, hi) => { v = +v; return Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const DEL_RE = /^\d{4}-\d{2}:[A-Za-z0-9_-]{1,40}$/;   // Grabstein: "JJJJ-MM:id" (Monat des gelöschten Baums, UTC)
+const delId = x => x.slice(8);
+const monat = ts => new Date(ts).toISOString().slice(0,7);  // Speicher-Fach, kein Anzeigedatum
+const nachZeit = (a,b) => a.t - b.t || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const kanon = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.keys(x).sort().reduce((o,k2) => (o[k2] = x[k2], o), {}) : x);
+const DEV = (() => { try { let d = localStorage.getItem(KEY+'-dev'); if (!d || !ID_RE.test(d)){ d = neueId(); localStorage.setItem(KEY+'-dev', d); } return d; } catch(e){ return neueId(); } })();
+
+/* ---------- Daten prüfen und laden ---------- */
+function cleanTree(t){
+  if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !ID_RE.test(t.id) || !ARTEN.includes(t.s)) return null;
+  const m = zahl(t.m, 1, 600), ts = zahl(t.t, 1e12, 1e13);
+  if (m === null || ts === null) return null;
+  const ok = t.ok === true;
+  let f = zahl(t.f, 0, 600); if (f === null) f = ok ? m : 0; f = Math.min(f, m);
+  let g = zahl(t.g, 0, 1); if (g === null) g = ok ? 1 : 0;
+  let v = zahl(t.v, 0, 9); if (v === null) v = ok ? 5 : Math.round(gZuV(g)*100)/100;
+  if (ok) v = Math.max(3, Math.round(v));
+  const o = {id: t.id, s: t.s, m, t: ts, ok, f, g, v, task: typeof t.task === 'string' ? t.task.slice(0,60) : ''};
+  if (t.why === 'weg') o.why = 'weg';
+  return o;
+}
+function cleanRun(r){
+  if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !ID_RE.test(r.id) || !ARTEN.includes(r.s)) return null;
+  const m = zahl(r.m, 1, 600), st = zahl(r.start, 1e12, 1e13), en = zahl(r.end, 1e12, 1e13);
+  if (m === null || st === null || en === null || en <= st) return null;
+  const o = {id: r.id, s: r.s, m, start: st, end: en, task: typeof r.task === 'string' ? r.task.slice(0,60) : ''};
+  if (typeof r.dev === 'string' && ID_RE.test(r.dev)) o.dev = r.dev;
+  const a = zahl(r.away, 1e12, 1e13); if (a !== null) o.away = a;
+  return o;
+}
+const ohneAway = r => { if (!r) return null; const o = {...r}; delete o.away; return o; };
+function absorb(d){
+  if (!d || typeof d !== 'object') return;
+  if (Array.isArray(d.trees)) S.trees = d.trees.map(cleanTree).filter(Boolean).sort(nachZeit);
+  if (Array.isArray(d.del)) S.del = d.del.filter(x => typeof x === 'string' && DEL_RE.test(x));
+  S.run = cleanRun(d.run); S.runAt = zahl(d.runAt, 0, 1e13) || 0;
+  if (typeof d.uid === 'string') S.uid = d.uid.slice(0,200);
+  if (d.erfolge && typeof d.erfolge === 'object') for (const k of Object.keys(d.erfolge)){ const v = zahl(d.erfolge[k], 1e12, 1e13); if (v !== null && /^[a-z0-9]{1,20}$/.test(k)) S.erfolge[k] = v; }
+  if (d.set){
+    for (const k of ['wake','sound','strict','notif']) if (typeof d.set[k] === 'boolean') S.set[k] = d.set[k];
+    if (['auto','hell','dunkel'].includes(d.set.theme)) S.set.theme = d.set.theme; if (['auto','de','en','fr'].includes(d.set.lang)) S.set.lang = d.set.lang;
+  }
+  if (d.last){
+    if (ARTEN.includes(d.last.s)) S.last.s = d.last.s;
+    const m = zahl(d.last.m, 5, 180); if (m !== null) S.last.m = Math.round(m/5)*5;
+    if (typeof d.last.task === 'string') S.last.task = d.last.task.slice(0,60);
+    if (['heute','woche','monat','alle'].includes(d.last.r)) S.last.r = d.last.r;
+  }
+}
+function load(){
+  try { localStorage.setItem(KEY+'-t','1'); localStorage.removeItem(KEY+'-t'); localOK = true; } catch(e){ localOK = false; }
+  try { const raw = localStorage.getItem(KEY); if (raw){ absorb(JSON.parse(raw)); letzteSchrift = raw; } } catch(e){}
+}
+function schreibeLokal(){ try { const s = JSON.stringify(S); localStorage.setItem(KEY, s); letzteSchrift = s; } catch(e){} }
+// Vor dem Schreiben übernehmen, was ein anderer Tab inzwischen gespeichert hat – sonst würde er überschrieben.
+function saveLocal(){
+  if (localOK){ try { const raw = localStorage.getItem(KEY); if (raw && raw !== letzteSchrift) mischeEin(JSON.parse(raw), 'tab'); } catch(e){} }
+  schreibeLokal();
+}
+function save(){ saveLocal(); queuePush(); }
+/* ---------- Bäume zeichnen ---------- */
+function stamm(H, W, tr, ts){
+  return `<path d="M${f1(-W)} 0 C${f1(-W*.55)} ${f1(-H*.35)} ${f1(-W*.45)} ${f1(-H*.7)} ${f1(-W*.3)} ${f1(-H-4)} L${f1(W*.3)} ${f1(-H-4)} C${f1(W*.45)} ${f1(-H*.7)} ${f1(W*.55)} ${f1(-H*.35)} ${f1(W)} 0 Q0 3 ${f1(-W)} 0Z" fill="${tr}"/>`
+   + `<path d="M${f1(W*.1)} 0 C${f1(W*.22)} ${f1(-H*.4)} ${f1(W*.14)} ${f1(-H*.7)} ${f1(W*.08)} ${f1(-H-4)} L${f1(W*.3)} ${f1(-H-4)} C${f1(W*.45)} ${f1(-H*.7)} ${f1(W*.55)} ${f1(-H*.35)} ${f1(W)} 0Z" fill="${ts}"/>`
+   + `<path d="M${f1(-W)} 0 q${f1(-W*.8)} 1 ${f1(-W*1.5)} 3 l${f1(W*1.3)} 0Z M${f1(W)} 0 q${f1(W*.8)} 1 ${f1(W*1.5)} 3 l${f1(-W*1.3)} 0Z" fill="${tr}"/>`;
+}
+const KRONE = {
+  eiche:{B:[[0,-8,44],[-36,8,32],[36,8,32],[-20,-36,32],[22,-34,34],[0,22,30],[-50,-14,22],[50,-12,22]], L:[[-24,-42,11],[-46,-12,8],[2,-52,9],[-6,-18,7],[26,-40,6]]},
+  ahorn:{B:[[0,-4,46],[-42,8,32],[42,8,32],[-22,-32,32],[24,-30,34],[0,24,30],[-60,-4,22],[60,-4,22]], L:[[-26,-38,11],[-52,-6,8],[2,-46,9],[30,-38,6]]},
+  kirsche:{B:[[0,-12,40],[-34,4,30],[34,4,30],[-18,-38,28],[20,-38,28],[-2,20,28],[-46,-20,20],[46,-20,20]], L:[[-22,-44,10],[-42,-22,7],[0,-52,8]]},
+  birke:{E:[[0,-34,30,54],[-26,-6,22,34],[26,-10,22,36],[-12,18,22,26],[14,16,22,24]], L:[[-12,-62,7,14],[-30,-14,5,10]]}
+};
+const kreise = (B, cy, cs, fill, dx, dy, m) => B.map(([x,y,r]) => `<circle cx="${f1((x+dx)*cs)}" cy="${f1(cy+(y+dy)*cs)}" r="${f1(r*m*cs)}" fill="${fill}"/>`).join('');
+const ovale = (E, cy, cs, fill, dx, dy, m) => E.map(([x,y,rx,ry]) => `<ellipse cx="${f1((x+dx)*cs)}" cy="${f1(cy+(y+dy)*cs)}" rx="${f1(rx*m*cs)}" ry="${f1(ry*m*cs)}" fill="${fill}"/>`).join('');
+const zweige = (cy, cs, tr) => `<path d="M${f1(-28*cs)} ${f1(cy-8*cs)} l${f1(-22*cs)} ${f1(-26*cs)} M${f1(26*cs)} ${f1(cy-4*cs)} l${f1(24*cs)} ${f1(-22*cs)} M${f1(2*cs)} ${f1(cy-34*cs)} l${f1(4*cs)} ${f1(-30*cs)}" stroke="${tr}" stroke-width="${f1(2.5*cs+1)}" fill="none" stroke-linecap="round"/>`;
+
+function laubbaum(k, e, c, dead){
+  const [cr,sh,hi,tr,ts] = c;
+  const H = 40+110*e, W = 4+9*e, cs = .3+.7*e, cy = -H-20*cs;
+  let o = stamm(H, W, tr, ts);
+  if (e > .2) o += `<path d="M0 ${f1(-H*.55)} Q${f1(-14*cs)} ${f1(-H*.75)} ${f1(-30*cs)} ${f1(cy+4*cs)} M0 ${f1(-H*.6)} Q${f1(16*cs)} ${f1(-H*.8)} ${f1(32*cs)} ${f1(cy+2*cs)}" stroke="${tr}" stroke-width="${f1(W*.5)}" fill="none" stroke-linecap="round"/>`;
+  let B = KRONE[k].B, L = KRONE[k].L, m = 1;
+  if (dead){ B = B.filter((_,i) => i%2 === 0); L = L.slice(0,2); m = .82; }
+  o += kreise(B, cy, cs, sh, 0, 0, m) + kreise(B, cy, cs, cr, -5, -6, m*.86) + kreise(L, cy, cs, hi, 0, 0, m);
+  if (dead) o += zweige(cy, cs, tr);
+  else if (k === 'kirsche' && e > .35) o += [[-30,-20],[10,-46],[32,-6],[-10,4],[22,18],[-42,8],[0,-28],[-20,-50],[40,-30]].map(([x,y]) => `<circle cx="${f1(x*cs)}" cy="${f1(cy+y*cs)}" r="${f1(3.4*cs)}" fill="#fff" opacity=".9"/>`).join('');
+  else if (k === 'ahorn' && e > .6) o += [[-58,-14,30],[54,-40,-20],[70,-6,60]].map(([x,y,r]) => `<path transform="translate(${x} ${y}) rotate(${r})" d="M0 -5 L4 0 L0 5 L-4 0Z" fill="${cr}"/>`).join('');
+  return o;
+}
+function birke(e, c, dead){
+  const [cr,sh,hi,tr,ts] = c;
+  const H = 44+120*e, W = 3.5+7*e, cs = .3+.7*e, cy = -H-22*cs;
+  let o = stamm(H, W, tr, ts);
+  o += [.16,.3,.45,.6,.74,.88].map((p,i) => { const w = W*(1-p*.6); return `<path d="M${f1(i%2 ? -w*.25 : -w*.85)} ${f1(-H*p)} h${f1(w*.75)}" stroke="#2b2925" stroke-width="${f1(1+e*1.5)}" stroke-linecap="round"/>`; }).join('');
+  let E = KRONE.birke.E, L = KRONE.birke.L, m = 1;
+  if (dead){ E = E.filter((_,i) => i !== 0 && i !== 3); L = []; m = .8; }
+  o += ovale(E, cy, cs, sh, 0, 0, m) + ovale(E, cy, cs, cr, -4, -5, m*.86) + ovale(L, cy, cs, hi, 0, 0, m);
+  if (dead) o += zweige(cy, cs, '#8a8172');
+  return o;
+}
+function tanne(e, c, dead){
+  const [cr,sh,hi,tr,ts] = c;
+  const H = 26+30*e, W = 3.5+6*e, cs = .3+.7*e;
+  let o = stamm(H, W, tr, ts);
+  const CH = 200*cs, yb = -H+8, n = dead ? 3 : 4, hang = dead ? 14*cs : 0;
+  for (let i = 0; i < n; i++){
+    const w = (64-i*13)*cs*(dead ? .78 : 1), bot = yb-i*CH*.21, h = CH*.42, top = bot-h, sb = bot+hang;
+    o += `<path d="M0 ${f1(top)} C${f1(-w*.25)} ${f1(top+h*.35)} ${f1(-w*.7)} ${f1(bot-h*.15)} ${f1(-w)} ${f1(sb)} Q0 ${f1(bot+10*cs)} ${f1(w)} ${f1(sb)} C${f1(w*.7)} ${f1(bot-h*.15)} ${f1(w*.25)} ${f1(top+h*.35)} 0 ${f1(top)}Z" fill="${cr}"/>`
+       + `<path d="M0 ${f1(top)} C${f1(w*.25)} ${f1(top+h*.35)} ${f1(w*.7)} ${f1(bot-h*.15)} ${f1(w)} ${f1(sb)} Q${f1(w*.5)} ${f1(bot+8*cs)} ${f1(w*.04)} ${f1(bot+6*cs)}Z" fill="${sh}"/>`
+       + `<path d="M${f1(-w*.12)} ${f1(top+h*.22)} C${f1(-w*.36)} ${f1(top+h*.5)} ${f1(-w*.66)} ${f1(bot-h*.1)} ${f1(-w*.86)} ${f1(sb-2*cs)}" stroke="${hi}" stroke-width="${f1(2.6*cs)}" fill="none" stroke-linecap="round" opacity=".75"/>`;
+  }
+  return o;
+}
+function baumG(k, g, dead){
+  g = Math.max(0, Math.min(1, g));
+  const c = dead ? (k === 'birke' ? WELK_BIRKE : WELK) : FARBE[k];
+  if (g < .08){
+    const s = g/.08;
+    return `<ellipse class="gs" cx="0" cy="1" rx="16" ry="4"/><ellipse cx="0" cy="-2" rx="9" ry="5" fill="#6b4a2f"/><ellipse cx="-2.5" cy="-3.6" rx="4" ry="1.8" fill="#8f6a44"/>`
+      + (s > .35 && !dead ? `<path d="M0 -5 q-1 ${f1(-6*s)} ${f1(3*s)} ${f1(-9*s)}" stroke="#74b947" stroke-width="2.6" fill="none" stroke-linecap="round"/>` : '');
+  }
+  if (g < .25){
+    const s = (g-.08)/.17, h = 10+36*s, L = 6+10*s, d = dead ? 38 : 0;
+    const blatt = dead ? '#a07f52' : '#70bf46', bs = dead ? '#7b5e3a' : '#4d9832', st = dead ? '#7b5e3a' : '#5a9a3a';
+    const b = (rot, sx) => `<g transform="translate(0 ${f1(-h)}) rotate(${rot})"><ellipse cx="${f1(sx*L)}" cy="0" rx="${f1(L)}" ry="${f1(L*.46)}" fill="${bs}"/><ellipse cx="${f1(sx*(L-.6))}" cy="-1.2" rx="${f1(L*.84)}" ry="${f1(L*.3)}" fill="${blatt}"/></g>`;
+    return `<ellipse class="gs" cx="0" cy="1" rx="${f1(14+8*s)}" ry="4"/><ellipse cx="0" cy="-1" rx="10" ry="3.5" fill="#6b4a2f"/>`
+      + `<path d="M0 0 C2.5 ${f1(-h*.4)} -2.5 ${f1(-h*.7)} 0 ${f1(-h)}" stroke="${st}" stroke-width="${f1(2.6+2*s)}" fill="none" stroke-linecap="round"/>`
+      + b(-32+d, -1) + b(32-d, 1);
+  }
+  const e = 1 - Math.pow(1 - (g-.25)/.75, 1.6);
+  const body = k === 'tanne' ? tanne(e, c, dead) : k === 'birke' ? birke(e, c, dead) : laubbaum(k, e, c, dead);
+  let o = `<ellipse class="gs" cx="0" cy="2" rx="${f1(18+48*e)}" ry="${f1(4+5*e)}"/>`;
+  if (!dead) return o + body;
+  return o + `<g transform="rotate(5)">${body}</g>` + [[-38,1,20],[30,2,-30],[52,0,50],[-58,2,-10]].map(([x,y,r]) => `<ellipse transform="translate(${f1(x*(.4+.6*e))} ${y}) rotate(${r})" rx="4.5" ry="2" fill="${c[1]}"/>`).join('');
+}
+
+/* ---------- Wachstumsstufen: je länger der Timer, desto mehr Stufen und eine prächtigere Endform ---------- */
+const stufenZahl = m => m < 15 ? 4 : m < 25 ? 5 : m < 45 ? 6 : m < 60 ? 7 : m < 90 ? 8 : m < 120 ? 9 : 10;
+const endStufe = m => stufenZahl(m) - 1;
+const G_STUFE = [0.02, .15, .3, .5, .72, 1];     // Stufe 0–5 auf das stufenlose Wachstum der Zeichnung
+function vZuG(v){ v = Math.max(0, Math.min(5, v)); const i = Math.min(4, Math.floor(v)); return G_STUFE[i] + (G_STUFE[i+1] - G_STUFE[i])*(v - i); }
+function gZuV(g){ for (let i = 0; i < 5; i++) if (g <= G_STUFE[i+1]) return i + Math.max(0, g - G_STUFE[i])/(G_STUFE[i+1] - G_STUFE[i]); return 5; }
+const anteil = (v, a) => Math.max(0, Math.min(1, v - a));
+const skal = v => 1 + .14*anteil(v, 5) + .1*anteil(v, 8);
+const PUNKTE = {
+  laub: [[-40,-150],[-18,-196],[10,-214],[38,-172],[52,-140],[-56,-176],[0,-160],[24,-136],[-30,-128],[44,-200],[-6,-226],[-46,-206]],
+  birke: [[-14,-250],[12,-232],[-20,-210],[18,-200],[-34,-186],[34,-180],[-8,-176],[22,-160],[-26,-158],[4,-196]],
+  tanne: [[-44,-52],[40,-56],[-34,-94],[30,-98],[-24,-136],[22,-140],[-14,-178],[12,-182],[-52,-60],[50,-64],[0,-120],[0,-200]]
+};
+const VOEGEL = {laub: [[-30,-232],[54,-224]], birke: [[-30,-262],[32,-256]], tanne: [[-26,-138],[34,-96]]};
+const BLUETE = {
+  eiche: (x,y) => `<g transform="translate(${x} ${y})" fill="#efe9a8"><circle r="2.4"/><circle cx="3.6" cy="1.6" r="2"/><circle cx="-3" cy="2" r="2"/></g>`,
+  ahorn: (x,y) => `<g transform="translate(${x} ${y})" fill="#e4e766"><circle r="2.4"/><circle cx="3.6" cy="1.6" r="2"/><circle cx="-3" cy="2" r="2"/></g>`,
+  kirsche: (x,y) => `<g transform="translate(${x} ${y})" fill="#fff"><circle cy="-3.2" r="2.6"/><circle cx="3" cy="-1" r="2.6"/><circle cx="1.9" cy="2.6" r="2.6"/><circle cx="-1.9" cy="2.6" r="2.6"/><circle cx="-3" cy="-1" r="2.6"/><circle r="1.6" fill="#f2b33c"/></g>`,
+  birke: (x,y) => `<rect x="${x-1.4}" y="${y}" width="2.8" height="10" rx="1.4" fill="#dcd36a"/>`,
+  tanne: (x,y) => `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="4.4" fill="#cf4f68"/>`
+};
+const FRUCHT = {
+  eiche: (x,y) => `<g transform="translate(${x} ${y})"><ellipse cy="3.4" rx="3.4" ry="4.4" fill="#b8823e"/><path d="M-4 .6a4 2.8 0 0 1 8 0z" fill="#6b4a2a"/></g>`,
+  ahorn: (x,y) => `<path transform="translate(${x} ${y})" d="M0 0q-5-1-9-5q1 5 7 7zM0 0q5-1 9-5q-1 5-7 7z" fill="#c97a2e"/>`,
+  kirsche: (x,y) => `<g transform="translate(${x} ${y})"><path d="M0-6q-1 3-3 6M0-6q2 3 3 6" stroke="#5a3a20" stroke-width="1" fill="none"/><circle cx="-3" cy="2" r="3.2" fill="#c8202f"/><circle cx="3" cy="2.4" r="3.2" fill="#d92f3c"/></g>`,
+  birke: (x,y) => `<rect x="${x-1.6}" y="${y}" width="3.2" height="11" rx="1.6" fill="#9a6a38"/>`,
+  tanne: (x,y) => `<g transform="translate(${x} ${y})"><path d="M0-3v3" stroke="#5a3a20" stroke-width="1.2"/><ellipse cy="6" rx="3.2" ry="7" fill="#7a4f2e"/><path d="M-2 3h4M-2.6 6h5.2M-2 9h4" stroke="#5a3a20" stroke-width=".9"/></g>`
+};
+const vogel = (x, y, spiegel) => `<g transform="translate(${x} ${y}) scale(${spiegel ? -1 : 1} 1)"><path d="M-8-6q-7 2-10-2q4-1 7-3z" fill="#6b4a33"/><ellipse cy="-7" rx="8" ry="6.5" fill="#8a5a3c"/><ellipse cx="2" cy="-5" rx="5" ry="4.5" fill="#e8743b"/><circle cx="6" cy="-13" r="4.6" fill="#8a5a3c"/><circle cx="7.4" cy="-13.8" r="1" fill="#1a1a1a"/><path d="M10.4-13l4 1.2-4 1.2z" fill="#f2c94c"/><path d="M-1-1v2M2-1v2" stroke="#4a3020" stroke-width="1.2"/></g>`;
+// Zusätze ab Stufe 6: dichtere Krone (hinten), Blüten, Früchte, Glanz und Vögel (vorne). Gezeichnet für den ausgewachsenen Baum.
+function zier(k, v){
+  const [cr, sh] = FARBE[k], typ = k === 'tanne' ? 'tanne' : k === 'birke' ? 'birke' : 'laub';
+  const gr = anteil(v, 5), bl = anteil(v, 6), fr = anteil(v, 7), pr = anteil(v, 8);
+  let hinten = '', vorne = '';
+  if (gr > 0){
+    if (typ === 'laub') hinten = [[-58,-196,26],[58,-192,26],[-6,-248,28],[-76,-150,20],[76,-148,20]].map(([x,y,r]) => `<circle cx="${x}" cy="${y}" r="${f1(r*gr)}" fill="${sh}"/><circle cx="${x-4}" cy="${y-5}" r="${f1(r*.86*gr)}" fill="${cr}"/>`).join('');
+    else if (typ === 'birke') hinten = [[-38,-236,18,30],[38,-232,18,30],[0,-272,16,22]].map(([x,y,rx,ry]) => `<ellipse cx="${x}" cy="${y}" rx="${f1(rx*gr)}" ry="${f1(ry*gr)}" fill="${sh}"/><ellipse cx="${x-3}" cy="${y-4}" rx="${f1(rx*.86*gr)}" ry="${f1(ry*.86*gr)}" fill="${cr}"/>`).join('');
+    else {
+      const w = 64 + 22*gr;
+      hinten = `<path d="M0-112C${f1(-w*.25)}-86 ${f1(-w*.7)}-52 ${f1(-w)}-36Q0-26 ${f1(w)}-36C${f1(w*.7)}-52 ${f1(w*.25)}-86 0-112Z" fill="${sh}"/>`;
+      vorne += `<path d="M0 ${f1(-256-18*gr)}C-4-250-8-244-12-238Q0-235 12-238C8-244 4-250 0 ${f1(-256-18*gr)}Z" fill="${cr}"/>`;
+    }
+  }
+  const P = PUNKTE[typ], n = a => Math.round(a*P.length);
+  vorne += P.slice(0, n(bl)).map(([x,y]) => BLUETE[k](x, y)).join('');
+  vorne += P.slice(0, n(fr)).map(([x,y], i) => FRUCHT[k](x + (i%2 ? 7 : -7), y + 9)).join('');
+  if (pr > 0){
+    vorne += P.slice(0, Math.round(pr*6)).map(([x,y]) => `<path transform="translate(${x+10} ${y-10})" d="M0-5L1.2-1.2 5 0 1.2 1.2 0 5-1.2 1.2-5 0-1.2-1.2Z" fill="#fff3b0"/>`).join('');
+    const V = VOEGEL[typ];
+    if (pr > .3) vorne += vogel(V[0][0], V[0][1], false);
+    if (pr > .75) vorne += vogel(V[1][0], V[1][1], true);
+  }
+  return [hinten, vorne];
+}
+// v: Stufe 0 (Samen) bis 9 (Prachtbaum), auch Zwischenwerte für fließendes Wachsen.
+function baum(k, v, dead){
+  v = Math.max(0, Math.min(9, v));
+  const s = skal(v), basis = baumG(k, vZuG(v), dead);
+  const [hinten, vorne] = !dead && v > 5 ? zier(k, v) : ['', ''];
+  const inhalt = hinten + basis + vorne;
+  return s === 1 ? inhalt : `<g transform="scale(${f1(s*100)/100})">${inhalt}</g>`;
+}
+function hoehe(v){
+  if (v >= 5) return (274 + (v > 8 ? 22 : 0))*skal(v);
+  const g = vZuG(v); if (g < .25) return 64;
+  return 74 + 196*(1 - Math.pow(1 - (g-.25)/.75, 1.6));
+}
+function box(v){ const h = hoehe(v) + 10, w = v >= 5 ? 200*skal(v) : Math.max(76, h*.78); return `${f1(-w/2)} ${f1(-h)} ${f1(w)} ${f1(h+14)}`; }
+const stufeVon = t => t.ok ? Math.round(t.v) : 4;
+const symbol = t => t.ok ? `s-${t.s}-${stufeVon(t)}` : `w-${t.s}`;
+function stufenLeiste(k, N, jetzt){
+  const b = box(N-1);
+  $('stufen').innerHTML = Array.from({length: N}, (_, i) => `<svg class="${i <= jetzt ? 'da' : ''}${i === jetzt ? ' jetzt' : ''}" viewBox="${b}"><title>${FORMEN[i][0]}</title><use href="#s-${k}-${i}"/></svg>`).join('');
+}
+
+/* ---------- Hilfen ---------- */
+const zwei = n => String(n).padStart(2,'0');
+function uhr(sec){ sec = Math.max(0, sec); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60; return h ? `${h}:${zwei(m)}:${zwei(s)}` : `${zwei(m)}:${zwei(s)}`; }
+function dauer(min){ min = Math.round(min); const h = Math.floor(min/60), m = min%60; return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`; }
+function minText(f){ return f < 1 ? T('wenigerMin') : `${Math.floor(f)} min`; }
+const datum = ts => DF.format(new Date(ts));
+const tagKey = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+function tagStart(off){ const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()-off); return d.getTime(); }
+function imZeitraum(ts){
+  const r = S.last.r;
+  if (r === 'alle') return true;
+  return ts >= tagStart(r === 'heute' ? 0 : r === 'woche' ? 6 : 29);
+}
+function hash(s){ let h = 2166136261; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function zufall(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function mischen(n, seed){ const r = zufall(seed), a = [...Array(n).keys()]; for (let i = n-1; i > 0; i--){ const j = Math.floor(r()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
+function fortschritt(r, now){ return Math.max(0, Math.min(1, (now - r.start) / (r.end - r.start))); }
+
+/* ---------- Bühne (Timer-Ansicht) ---------- */
+let lastG = -1, lastSec = -1, lastStufe = '';
+const oben = () => { document.querySelector('main').scrollTop = 0; };
+function zeichneBuehne(k, v, dead, geist, endV){
+  $('baum').setAttribute('transform', `translate(180 252) scale(${f1(72/skal(endV))/100})`);
+  $('baumInnen').innerHTML = (geist ? `<g opacity=".17">${baum(k, endV, false)}</g>` : '') + baum(k, v, dead);
+  $('buehne').classList.toggle('welk', !!dead); $('bar').classList.toggle('welk', !!dead);
+  $('buehneTitel').textContent = dead ? L.f.titelWelk(NAME[k]) : geist ? L.f.titelGeist(NAME[k]) : `${NAME[k]}: ${FORMEN[Math.min(9, Math.floor(v + 1e-6))][0]}`;
+}
+function ring(g){ $('balken').style.width = f1(Math.max(0, Math.min(1, g))*100) + '%'; }
+function ruhe(){
+  if (!S.run) grossVerlassen();
+  if (S.run){ laufAnsicht(); return; }
+  lastG = -1; lastSec = -1; lastStufe = '';
+  document.body.classList.remove('laeuft');
+  $('setup').hidden = false; $('lauf').hidden = true;
+  const N = stufenZahl(S.last.m);
+  zeichneBuehne(S.last.s, 0, false, true, N-1); ring(0); stufenLeiste(S.last.s, N, -1);
+  $('phase').textContent = T('bereit');
+  $('zeit').textContent = uhr(S.last.m*60);
+  $('hinweis').textContent = L.f.stufenInfo(N, FORMEN[N-1][0]);
+  $('tabUhr').textContent = '';
+}
+function laufAnsicht(nachOben){
+  const r = S.run; if (!r) return;
+  document.body.classList.add('laeuft');
+  $('setup').hidden = true; $('lauf').hidden = false;
+  $('wofuer').textContent = r.task;
+  if (nachOben) oben();
+  lastG = -1; lastSec = -1; lastStufe = '';
+  tick(); wach(true); meldungPlanen();
+}
+// Strenger Modus: nur für Runden dieses Geräts, wenn man länger als GNADE weg war (vor dem Ende).
+const zuLangeWeg = (r, now) => S.set.strict && r.dev === DEV && !!r.away && Math.min(now, r.end) - r.away > GNADE;
+function tick(){
+  const r = S.run; if (!r) return;
+  const now = Date.now();
+  if (zuLangeWeg(r, now)){ fertig(false, 'weg', false, r.away + GNADE); return; }
+  if (now >= r.end){ fertig(true); return; }
+  const g = fortschritt(r, now), sec = Math.ceil((r.end - now)/1000);
+  if (sec !== lastSec){
+    lastSec = sec;
+    $('zeit').textContent = uhr(sec); $('zeit').classList.toggle('lang', sec >= 3600);
+    $('tabUhr').textContent = ' · ' + uhr(sec);
+    const frei = GNADE - (now - r.start);
+    $('aufgeben').textContent = frei > 0 ? L.f.abbrechen(Math.ceil(frei/1000)) : T('aufgeben');
+    $('laufKlein').textContent = frei > 0 ? T('gnade')
+      : S.set.wake && wachFehlt ? (S.set.strict ? T('wachStreng') : T('wachNormal'))
+      : S.set.sound && !ac ? T('tonTippen')
+      : T('aufgebenKlein');
+  }
+  const N = stufenZahl(r.m), v = g*(N-1), i = Math.min(N-1, Math.floor(v + 1e-6));
+  if (lastG < 0 || g - lastG > .003 || i !== lastStufe){
+    lastG = g; zeichneBuehne(r.s, v, false, false, N-1); ring(g);
+    $('phase').textContent = L.f.stufe(i+1, N, FORMEN[i][0], Math.floor(g*100));
+    if (i !== lastStufe){ lastStufe = i; $('hinweis').textContent = FORMEN[i][1]; stufenLeiste(r.s, N, i); }
+  }
+}
+// Laufende Runde nach Neuladen, aus einem anderen Tab/Gerät oder aus hot-Daten fortsetzen.
+function fortsetzen(){
+  const r = S.run; if (!r) return;
+  const now = Date.now();
+  if (zuLangeWeg(r, now)) fertig(false, 'weg', false, r.away + GNADE);
+  else if (now >= r.end) fertig(true, null, true);
+  else {
+    if (document.hidden){ if (!r.away) r.away = now; } else delete r.away;
+    saveLocal(); laufAnsicht();
+  }
+}
+
+/* ---------- Ablauf ---------- */
+function starten(){
+  if (S.run) return;
+  const now = Date.now(), m = S.last.m;
+  S.last.task = $('aufgabe').value.trim().slice(0,60);
+  S.run = {id: neueId(), s: S.last.s, m, start: now, end: now + m*60000, task: S.last.task, dev: DEV};
+  S.runAt = Math.max(now, S.runAt + 1);
+  save(); tonBereit(); meldenErlauben(); laufAnsicht(true);
+  $('aufgeben').focus({preventScroll: true});
+}
+function abbrechenOhneFolgen(){
+  S.run = null; S.runAt = Math.max(Date.now(), S.runAt + 1); save(); wach(false); meldungEnde(false, '', ''); ruhe();
+  $('start').focus({preventScroll: true});
+  zeigeToast(T('abgebrochen'));
+}
+// bei: Zeitpunkt, an dem der Baum verwelkt ist (strenger Modus), sonst jetzt.
+function fertig(ok, why, weg, bei){
+  const r = S.run; if (!r) return;
+  const jetzt = Date.now(), now = bei ? Math.min(jetzt, bei) : jetzt;
+  const f = ok ? r.m : Math.min(r.m, (now - r.start)/60000);
+  const N = stufenZahl(r.m), gp = fortschritt(r, now);
+  const t = {id: r.id, s: r.s, m: r.m, t: ok ? r.end : now, ok, f: f1(f), g: ok ? 1 : Math.round(gp*100)/100, v: ok ? N-1 : Math.round(gp*(N-1)*100)/100, task: r.task};
+  if (why) t.why = why;
+  S.trees.push(t); S.trees.sort(nachZeit);
+  S.run = null; S.runAt = Math.max(ok ? Math.min(jetzt, r.end) : now, S.runAt + 1);
+  save(); wach(false);
+  meldungEnde(ok, ok ? T('geschafft') : T('verwelktTitel'), ok ? L.f.notifFertig(DEIN[t.s]) : L.f.notifWelk(DEIN[t.s]));
+  const neueErfolge = ok ? pruefeErfolge() : [];
+  document.body.classList.remove('laeuft');
+  $('tabUhr').textContent = '';
+  $('lauf').hidden = true;
+  grossVerlassen();
+  zeichneBuehne(t.s, ok ? t.v : Math.max(t.v, 2), !ok, false, N-1); ring(ok ? 1 : t.g); stufenLeiste(t.s, N, ok ? N-1 : Math.floor(t.v));
+  $('phase').textContent = ok ? L.f.ausgewachsen(FORMEN[N-1][0]) : T('verwelkt');
+  $('zeit').textContent = ok ? uhr(0) : uhr(Math.round((r.end - now)/1000));
+  if (ok){ neuId = t.id; if (!weg) klingeln(); }
+  zaehler(); if (!$('wald').hidden) renderWald(); if (!$('erfolge').hidden) renderErfolge();
+  ergebnis(t, weg, neueErfolge);
+}
+function aufgebenKlick(){
+  const r = S.run; if (!r){ ruhe(); return; }
+  if (Date.now() - r.start < GNADE){ abbrechenOhneFolgen(); return; }
+  dialog({art: 'frage', titel: T('frageTitel'), text: L.f.frageText(DEIN_N[r.s]),
+    knoepfe: [[T('weitermachen'),'btn', () => { if (!S.run) ruhe(); }], [T('aufgeben'),'btn warn', () => S.run ? fertig(false) : ruhe()]]});
+}
+const nochmal = () => { if (location.hash === '#wald' || location.hash === '#erfolge') location.hash = '#fokus'; ruhe(); oben(); };
+const zumWald = () => { location.hash = '#wald'; ruhe(); };
+function ergebnis(t, weg, neu){
+  const name = DEIN[t.s], klein = DEIN_N[t.s];
+  if (t.ok){
+    dialog({art: 'ergebnis', titel: T('geschafft'), bild: baum(t.s, t.v, false), box: box(t.v),
+      text: weg ? L.f.wegFertig(klein, t.m)
+                : L.f.fertigText(name, FORMEN[t.v][0], t.m),
+      extra: neu && neu.length ? `<p class="lbl">${L.f.neueErfolge(neu.length)}</p>` + neu.map(e => `<div class="neuerfolg">${medaille(e, true)}<span><b>${e.t}</b>${e.d}</span></div>`).join('') : '',
+      knoepfe: [[T('zumWald'),'btn', zumWald], [T('nochEine'),'btn zweit', nochmal]], zu: ruhe});
+  } else {
+    const vw = Math.max(t.v, 2);
+    dialog({art: 'ergebnis', titel: T('verwelktTitel'), bild: baum(t.s, vw, true), box: box(vw),
+      text: t.why === 'weg' ? L.f.welkWeg(minText(t.f), klein)
+                            : L.f.welkAuf(minText(t.f), t.m, name),
+      knoepfe: [[T('nochmal'),'btn', nochmal], [T('zumWald'),'btn zweit', zumWald]], zu: ruhe});
+  }
+}
+
+/* ---------- Dialog und Toast ---------- */
+let dialogZu = null, vorFokus = null, dialogArt = '';
+function dialog({art, titel, text, bild, box, extra, knoepfe, zu}){
+  if ($('modal').hidden) vorFokus = document.activeElement;
+  dialogArt = art || '';
+  $('mTitel').textContent = titel; $('mText').textContent = text;
+  $('mBild').innerHTML = bild || '';
+  $('mExtra').innerHTML = extra || '';
+  if (box) $('mBild').setAttribute('viewBox', box);
+  $('mKnoepfe').innerHTML = knoepfe.map(([l,c],i) => `<button type="button" class="${c}" data-i="${i}">${esc(l)}</button>`).join('');
+  dialogZu = zu || knoepfe[0][2];
+  $('mKnoepfe').onclick = e => { const b = e.target.closest('button'); if (!b) return; const fn = knoepfe[+b.dataset.i][2]; schliessen(); fn(); };
+  $('modal').hidden = false;
+  for (const el of document.querySelectorAll('header, main')) el.inert = true;
+  $('mKnoepfe').querySelector('button').focus();
+}
+function schliessen(){
+  $('modal').hidden = true; dialogZu = null; dialogArt = '';
+  for (const el of document.querySelectorAll('header, main')) el.inert = false;
+  setTimeout(() => {
+    if (!$('modal').hidden) return;
+    const a = document.activeElement; if (a && a !== document.body && a.offsetParent) return;
+    const z = [vorFokus, S.run ? $('aufgeben') : null, $('wald').hidden ? $('start') : $('neu')].find(e => e && document.contains(e) && e.offsetParent);
+    if (z) z.focus({preventScroll: true});
+  }, 0);
+}
+let toastT = 0, toastFn = null;
+function zeigeToast(text, btn, fn, fokus){
+  $('toastText').textContent = text; $('toastBtn').textContent = btn || ''; toastFn = fn || null;
+  $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(toastWeg, fokus ? 9000 : 6000);
+  if (fokus && btn) $('toastBtn').focus({preventScroll: true});
+}
+function toastWeg(){
+  const hatte = $('toast').contains(document.activeElement);
+  $('toast').hidden = true; toastFn = null;
+  if (hatte){ const z = $('wald').hidden ? $('start') : $('verlaufTitel'); if (z && z.offsetParent) z.focus({preventScroll: true}); }
+}
+
+/* ---------- Bildschirm wach halten, Ton ---------- */
+let sperre = null, holt = false, wachFehlt = false;
+const APP = window.FokusApp;   // Android-App: Bildschirm-An und Leistenfarbe über die App
+async function wach(an){
+  if (APP){ try { APP.wach(!!(an && S.set.wake && S.run)); wachFehlt = false; } catch(e){} return; }
+  try {
+    if (an){
+      if (!S.set.wake || !S.run || sperre || holt || document.visibilityState !== 'visible') return;
+      if (!('wakeLock' in navigator)){ wachFehlt = true; return; }
+      holt = true;
+      const s = await navigator.wakeLock.request('screen');
+      holt = false; wachFehlt = false;
+      if (!S.run){ s.release(); return; }
+      sperre = s; s.addEventListener('release', () => { if (sperre === s) sperre = null; });
+    } else if (sperre){ const s = sperre; sperre = null; await s.release(); }
+  } catch(e){ if (an) wachFehlt = true; holt = false; sperre = null; }
+}
+let ac = null;
+function tonBereit(){ try { if (!ac){ const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac && ac.resume) ac.resume().catch(() => {}); } catch(e){} }
+function klingeln(){
+  if (S.set.sound && ac){
+    try {
+      if (ac.resume) ac.resume().catch(() => {});
+      const t0 = ac.currentTime + .05;
+      [523.25, 659.25, 783.99, 1046.5].forEach((fq, i) => {
+        const o = ac.createOscillator(), v = ac.createGain(), t = t0 + i*.17;
+        o.type = 'sine'; o.frequency.value = fq;
+        v.gain.setValueAtTime(.0001, t); v.gain.exponentialRampToValueAtTime(.22, t+.02); v.gain.exponentialRampToValueAtTime(.0001, t+1.1);
+        o.connect(v); v.connect(ac.destination); o.start(t); o.stop(t+1.2);
+      });
+    } catch(e){}
+  }
+  try { if (navigator.vibrate) navigator.vibrate([120,80,120]); } catch(e){}
+}
+
+/* ---------- Wald ---------- */
+function zaehler(){ $('anzahl').textContent = S.trees.filter(t => t.ok).length; }
+function serie(){
+  const tage = new Set(S.trees.filter(t => t.ok).map(t => tagKey(new Date(t.t))));
+  const d = new Date(); let n = 0;
+  if (!tage.has(tagKey(d))) d.setDate(d.getDate()-1);
+  while (tage.has(tagKey(d))){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+function renderWald(){ renderForest(true); renderZahlen(); renderTage(); renderListe(); speicherText(); for (const b of $('zeitraum').children) b.setAttribute('aria-pressed', b.dataset.r === S.last.r); }
+function renderZahlen(){
+  const arr = S.trees.filter(t => imZeitraum(t.t)), ok = arr.filter(t => t.ok), welk = arr.length - ok.length;
+  const min = ok.reduce((a,t) => a + t.m, 0), se = serie();
+  const wann = L.f.wann(S.last.r);
+  $('waldSatz').textContent = ok.length
+    ? L.f.waldSatz(wann, ok.length, dauer(min), welk)
+    : (S.trees.some(t => t.ok) ? L.f.waldNichts(wann) : T('waldLeer'));
+  const Z = [[ok.length, L.f.zBaum(ok.length), 'gut'], [welk, L.f.zWelk(welk), welk ? 'schlecht' : ''], [dauer(min), T('zFokus'), ''], [se, L.f.zSerie(se), '']];
+  $('zahlen').innerHTML = Z.map(([v,l,c]) => `<div class="zahl ${c}"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+}
+function renderTage(){
+  const tage = [];
+  for (let i = 6; i >= 0; i--){
+    const a = tagStart(i), b = tagStart(i-1);
+    const min = S.trees.filter(t => t.ok && t.t >= a && t.t < b).reduce((s,t) => s + t.m, 0);
+    tage.push({min, wt: DFW.format(new Date(a)).replace('.', ''), heute: i === 0});
+  }
+  const max = Math.max(30, ...tage.map(t => t.min));
+  $('tage').innerHTML = tage.map(t => `<div class="tag${t.heute ? ' heute' : ''}" title="${t.min} min"><div class="saeule"><i style="height:${f1(t.min/max*100)}%"></i></div><b>${t.min || ''}</b><span>${t.heute ? T('heute') : esc(t.wt)}</span></div>`).join('');
+}
+const X_ICON = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';
+function renderListe(){
+  const arr = S.trees.filter(t => imZeitraum(t.t)).sort((a,b) => nachZeit(b,a));
+  const zeig = arr.slice(0, listN);
+  $('liste').innerHTML = zeig.length ? zeig.map(t => `<li class="${t.ok ? '' : 'welk'}"><svg viewBox="${box(t.ok ? stufeVon(t) : 4)}" aria-hidden="true"><use href="#${symbol(t)}"/></svg><div class="txt"><b>${esc(t.task || NAME[t.s])}</b><span>${t.ok ? L.f.okZeile(FORMEN[stufeVon(t)][0], t.m) : L.f.welkZeile(minText(t.f), t.m)} · ${esc(datum(t.t))}</span></div><button type="button" class="x" data-id="${esc(t.id)}" aria-label="${esc(L.f.loeschenAria(t.task || NAME[t.s], datum(t.t)))}">${X_ICON}</button></li>`).join('')
+    : `<li class="nix">${T('keine')}</li>`;
+  $('mehr').hidden = arr.length <= listN;
+}
+const WALD_MAX = 400;
+let waldSchluessel = '';
+function renderForest(force){
+  const box = $('waldbox'), w = box.clientWidth || 700;
+  const alle = S.trees.filter(t => t.ok && imZeitraum(t.t)).sort(nachZeit), list = alle.slice(-WALD_MAX);
+  $('waldHinweis').hidden = alle.length <= WALD_MAX;
+  $('waldHinweis').textContent = L.f.waldHinweis(WALD_MAX, alle.length);
+  // Bei vielen Bäumen mehr Spalten, damit der Wald in die Breite statt endlos in die Höhe wächst.
+  const cols = Math.max(4, Math.min(10, Math.round(w/82)), Math.ceil(Math.sqrt(list.length/2.2)));
+  if (!force && cols === waldCols) return;
+  const schluessel = SPR + '|' + cols + '|' + list.map(t => t.id + ':' + t.v).join();
+  if (schluessel === waldSchluessel && !neuId) return;
+  waldSchluessel = schluessel;
+  waldCols = cols; versteckeInfo();
+  waldListe = list;
+  const CW = 100, W = cols*CW, TOP = 160, RH = 58, BL = 3, per = cols*BL;
+  const rows = Math.max(1, Math.ceil(list.length/per))*BL, H = TOP + rows*RH + 56;
+  const pos = list.map((t,i) => {
+    const b = Math.floor(i/per), slot = mischen(per, b*977 + cols*31 + 7)[i%per];
+    const r = b*BL + Math.floor(slot/cols), c = slot%cols, h = hash(t.id);
+    const x = Math.max(34, Math.min(W-34, (c + .5 + (r%2 ? .22 : -.22))*CW + (h%37) - 18));
+    const y = TOP + (r + .8)*RH + ((h >>> 6)%15) - 7;
+    return {t, i, x, y, s: .34*(.92 + ((h >>> 11)%17)/100)};
+  }).sort((a,b) => a.y - b.y);
+  const rnd = zufall(4242 + cols);
+  let deko = '';
+  const nDeko = Math.min(900, Math.round(W*(H-TOP)/7000));
+  for (let i = 0; i < nDeko; i++){
+    const x = f1(rnd()*W), y = f1(TOP + 14 + rnd()*(H-TOP-18)), k = rnd();
+    deko += k < .55 ? `<path class="gras" d="M${x} ${y} l3 -9 l3 9Z M${f1(+x+5)} ${y} l2.5 -6 l2.5 6Z"/>` : `<circle class="b${1 + Math.floor(rnd()*3)}" cx="${x}" cy="${y}" r="${f1(2+rnd()*1.4)}"/>`;
+  }
+  let sterne = '';
+  for (let i = 0; i < 18; i++) sterne += `<circle class="stern" cx="${f1(rnd()*W)}" cy="${f1(8+rnd()*(TOP-70))}" r="${f1(.8+rnd()*1.1)}"/>`;
+  const berg = (y0, a) => `M0 ${y0} C${f1(W*.14)} ${y0-a} ${f1(W*.3)} ${y0-a*.2} ${f1(W*.46)} ${y0-a*.55} S${f1(W*.8)} ${y0-a*1.1} ${W} ${y0-a*.35} V${H} H0Z`;
+  const baeume = pos.map((p,j) => `<g class="ft${p.t.id === neuId ? ' neu' : ''}" data-i="${p.i}" tabindex="${j ? -1 : 0}" role="button" aria-label="${esc(NAME[p.t.s] + ', ' + FORMEN[stufeVon(p.t)][0] + ', ' + p.t.m + ' min, ' + datum(p.t.t) + (p.t.task ? ', ' + p.t.task : ''))}" transform="translate(${f1(p.x)} ${f1(p.y)})"><g class="pop"><use href="#${symbol(p.t)}" transform="scale(${f1(p.s*100)/100})"/></g></g>`).join('');
+  const svg = $('forest');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('aria-label', list.length ? L.f.waldAria(alle.length) : T('waldAriaLeer'));
+  svg.innerHTML = `<defs><linearGradient id="fh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="h1"/><stop offset="1" class="h2"/></linearGradient><linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="w1"/><stop offset="1" class="w2"/></linearGradient></defs>`
+    + `<rect width="${W}" height="${TOP+40}" fill="url(#fh)"/>${sterne}<circle class="sonne" cx="${W-90}" cy="58" r="30"/><circle class="mondloch" cx="${W-78}" cy="49" r="25"/>`
+    + `<g class="wolke"><ellipse cx="${f1(W*.18)}" cy="56" rx="46" ry="13"/><ellipse cx="${f1(W*.18+24)}" cy="47" rx="26" ry="14"/><ellipse cx="${f1(W*.55)}" cy="84" rx="34" ry="9"/></g>`
+    + `<path class="berg1" d="${berg(TOP-20, 46)}"/><path class="berg2" d="${berg(TOP, 26)}"/>`
+    + `<rect y="${TOP+8}" width="${W}" height="${H-TOP-8}" fill="url(#fw)"/><path class="wiese" d="M0 ${TOP+12} C${f1(W*.3)} ${TOP-4} ${f1(W*.7)} ${TOP-4} ${W} ${TOP+12} V${TOP+30} H0Z"/>`
+    + deko + baeume;
+  $('leer').hidden = list.length > 0;
+  $('leer').querySelector('b').textContent = S.trees.some(t => t.ok) ? T('leerZeitraum') : T('leerB');
+  if (neuId && list.some(t => t.id === neuId)) setTimeout(() => { neuId = null; }, 1200);
+}
+let infoVon = null;
+function zeigeInfo(i, el){
+  const t = waldListe[i]; if (!t) return;
+  const info = $('info');
+  info.innerHTML = `<b>${esc(t.task || NAME[t.s])}</b><span>${esc(NAME[t.s])} · ${FORMEN[stufeVon(t)][0]} · ${L.f.minFokus(t.m)}</span><span>${esc(datum(t.t))}</span><button type="button" class="linkbtn" id="infoDel">${T('baumEntfernen')}</button>`;
+  info.hidden = false;
+  const bb = $('waldbox').getBoundingClientRect(), r = el.getBoundingClientRect();
+  const iw = info.offsetWidth, ih = info.offsetHeight;
+  let x = r.left - bb.left + r.width/2 - iw/2, y = r.top - bb.top - ih - 6;
+  if (y < 8) y = r.bottom - bb.top + 6;
+  x = Math.max(8, Math.min(bb.width - iw - 8, x)); y = Math.max(8, Math.min(bb.height - ih - 8, y));
+  info.style.left = x + 'px'; info.style.top = y + 'px';
+  $('infoDel').onclick = () => { infoVon = null; $('info').hidden = true; loeschen(t.id); };
+  infoVon = el; info.tabIndex = -1; info.focus({preventScroll: true});
+}
+function versteckeInfo(){
+  const hatte = $('info').contains(document.activeElement);
+  $('info').hidden = true;
+  if (hatte && infoVon && document.contains(infoVon)) infoVon.focus({preventScroll: true});
+  infoVon = null;
+}
+function loeschen(id){
+  const t = S.trees.find(x => x.id === id); if (!t) return;
+  S.trees = S.trees.filter(x => x.id !== id);
+  const g = monat(t.t) + ':' + id;
+  if (!S.del.includes(g)) S.del.push(g);
+  save(); zaehler(); renderWald();
+  zeigeToast(t.ok ? T('baumEntfernt') : T('eintragEntfernt'), T('rueck'), () => {
+    const kopie = {...t, id: neueId()};   // neue id: der Grabstein der alten bleibt, auch auf anderen Geräten
+    S.trees.push(kopie); S.trees.sort(nachZeit); save(); zaehler(); renderWald();
+  }, true);
+}
+
+/* ---------- Speichern im Claude-Konto (falls verfügbar) ----------
+   data/users/<id>/lauf       {run, runAt}       laufende Runde
+   data/users/<id>/m-JJJJ-MM  {trees, del}       Bäume und Grabsteine eines Monats (klein, wächst nicht endlos) */
+let coll = null, gesehen = false, busy = false, nochmalPush = false, pushT = 0, wolke = 'lokal', fern = {}, fehlversuche = 0;
+const MON_RE = /^m-\d{4}-\d{2}$/;
+function speicherText(){
+  $('speicher').textContent = {
+    lokal: localOK ? (window.FokusApp ? T('sLokalApp') : T('sLokalBrowser')) : (window.FokusApp ? T('sFehlerApp') : T('sFehlerBrowser')),
+    laedt: T('sLaedt'),
+    ok: T('sOk'),
+    fehler: localOK ? T('sFehlerLokal') : T('sFehlerKein'),
+    voll: T('sVoll')
+  }[wolke];
+}
+function setWolke(w){ if (wolke === 'voll' && w !== 'voll') return; wolke = w; speicherText(); }
+async function wolkeStart(){
+  try {
+    const c = window.claude; if (!c || typeof c.use !== 'function') return;
+    const [db, user] = await Promise.all([c.use('db'), c.use('user')]);
+    if (!db || !user || typeof user.id !== 'function') return;
+    const id = await user.id(); if (!id || typeof id !== 'string') return;
+    if (S.uid && S.uid !== id){
+      // Anderes Konto im selben Browser: alten Stand beiseitelegen, nicht in das neue Konto schieben.
+      try { localStorage.setItem(KEY+':'+S.uid, JSON.stringify(S)); } catch(e){}
+      S.trees = []; S.del = []; S.run = null; S.runAt = 0; neuId = null;
+      try { const alt = localStorage.getItem(KEY+':'+id); if (alt){ const d = JSON.parse(alt); S.trees = (d.trees || []).map(cleanTree).filter(Boolean).sort(nachZeit); S.del = (d.del || []).filter(x => typeof x === 'string' && DEL_RE.test(x)); } } catch(e){}
+      wach(false); if ($('modal').hidden) ruhe(); zaehler(); if (!$('wald').hidden) renderWald();
+    }
+    S.uid = id; schreibeLokal();
+    coll = db.collection('data/users/' + id);
+    abonnieren();
+  } catch(e){ if (coll) setWolke('fehler'); }
+}
+function abonnieren(){
+  if (!coll) return;
+  gesehen = false; setWolke('laedt');
+  const uhrT = setTimeout(() => { if (!gesehen) setWolke('fehler'); }, 10000);
+  try {
+    coll.onSnapshot(qs => {
+      const frisch = !(qs.metadata && qs.metadata.fromCache);
+      const d = {trees: [], del: [], run: null, runAt: 0}, neuFern = {};
+      for (const doc of qs.docs){
+        const b = doc.data(); if (!b) continue;
+        if (doc.id === 'lauf'){
+          d.run = cleanRun(b.run); d.runAt = zahl(b.runAt, 0, 1e13) || 0;
+          neuFern.lauf = kanon({run: ohneAway(d.run), runAt: d.runAt});
+        } else if (MON_RE.test(doc.id)){
+          const mk = doc.id.slice(2);
+          const tr = (Array.isArray(b.trees) ? b.trees : []).map(cleanTree).filter(Boolean).sort(nachZeit);
+          const dl = (Array.isArray(b.del) ? b.del : []).filter(x => typeof x === 'string' && ID_RE.test(x)).sort();
+          d.trees.push(...tr); d.del.push(...dl.map(x => mk + ':' + x));
+          neuFern[doc.id] = kanon({trees: tr, del: dl});
+        }
+      }
+      mischeEin(d, frisch ? 'wolke' : 'cache');
+      if (frisch){ clearTimeout(uhrT); fern = neuFern; gesehen = true; fehlversuche = 0; setWolke('ok'); queuePush(); }
+    }, e => {
+      clearTimeout(uhrT); gesehen = false; setWolke('fehler');
+      const code = e && e.code;
+      if (!['invalid_argument','revoked','not_granted','capability_disabled','capability_removed','transform_error'].includes(code))
+        setTimeout(abonnieren, (code === 'resource_exhausted' ? 30000 : 5000) + Math.random()*10000);
+    });
+  } catch(e){ clearTimeout(uhrT); setWolke('fehler'); }
+}
+// quelle: 'wolke' (bestätigt), 'cache' (unbestätigt: nur Bäume), 'tab' (anderer Tab, nicht zurückschreiben)
+function mischeEin(d, quelle){
+  if (!d || typeof d !== 'object') return;
+  const rt = Array.isArray(d.trees) ? d.trees.map(cleanTree).filter(Boolean) : [];
+  const rdel = Array.isArray(d.del) ? d.del.filter(x => typeof x === 'string' && DEL_RE.test(x)) : [];
+  const del = new Set([...S.del, ...rdel]), tot = new Set([...del].map(delId));
+  const sig = () => S.trees.map(t => t.id + (t.ok ? '+' : '-')).join();
+  const vorher = sig(), map = new Map();
+  for (const t of S.trees) if (!tot.has(t.id)) map.set(t.id, t);
+  for (const t of rt) if (!tot.has(t.id) && !map.has(t.id)) map.set(t.id, t);
+  S.trees = [...map.values()].sort(nachZeit);
+  S.del = [...del];
+  if (d.erfolge && typeof d.erfolge === 'object') for (const k of Object.keys(d.erfolge)){ const v = zahl(d.erfolge[k], 1e12, 1e13); if (v !== null && /^[a-z0-9]{1,20}$/.test(k) && (!S.erfolge[k] || v < S.erfolge[k])) S.erfolge[k] = v; }
+  const hatteLauf = S.run ? S.run.id : null;
+  if (quelle !== 'cache'){
+    const rAt = zahl(d.runAt, 0, 1e13) || 0;
+    if (rAt > S.runAt){ S.run = cleanRun(d.run); S.runAt = rAt; }
+  }
+  if (S.run && (map.has(S.run.id) || tot.has(S.run.id))) S.run = null;
+  if (quelle !== 'tab') saveLocal();
+  const jetzt = S.run ? S.run.id : null;
+  if (jetzt !== hatteLauf){
+    if (!$('modal').hidden && dialogArt === 'frage') schliessen();
+    if (S.run) fortsetzen();
+    else { wach(false); meldungEnde(false, '', ''); if ($('modal').hidden){ ruhe(); zeigeToast(T('woanders')); } }
+  }
+  if (sig() !== vorher){ zaehler(); pruefeErfolge(); if (!$('wald').hidden) renderWald(); if (!$('erfolge').hidden) renderErfolge(); }
+}
+function sollDokumente(){
+  const out = {};
+  const fach = k => out[k] || (out[k] = {trees: [], del: []});
+  for (const t of S.trees) fach('m-' + monat(t.t)).trees.push(t);
+  for (const x of S.del) fach('m-' + x.slice(0,7)).del.push(delId(x));
+  for (const k in out){ out[k].trees.sort(nachZeit); out[k].del.sort(); }
+  if (S.runAt || 'lauf' in fern) out.lauf = {run: ohneAway(S.run), runAt: S.runAt};
+  return out;
+}
+function queuePush(){ if (!coll) return; clearTimeout(pushT); pushT = setTimeout(push, 600); }
+async function push(){
+  if (!coll || !gesehen) return;
+  if (busy){ nochmalPush = true; return; }
+  busy = true;
+  try {
+    const soll = sollDokumente();
+    for (const k of Object.keys(soll)){   // eins nach dem anderen, nur was sich geändert hat
+      const s = kanon(soll[k]);
+      if (fern[k] === s) continue;
+      await schreibe(k, soll[k]);
+      fern[k] = s;
+    }
+    fehlversuche = 0; setWolke('ok');
+  } catch(e){
+    const code = e && e.code;
+    if (code === 'quota_exceeded' || code === 'invalid_argument') setWolke('voll');
+    else { setWolke('fehler'); fehlversuche++; setTimeout(queuePush, Math.min(60000, 3000 * 2 ** fehlversuche) + Math.random()*2000); }
+  }
+  busy = false;
+  if (nochmalPush){ nochmalPush = false; push(); }
+}
+async function schreibe(k, body){
+  const ref = coll.doc(k), daten = JSON.parse(JSON.stringify(body));
+  try { await ref.set(daten); }
+  catch(e){
+    if (e && e.code === 'unavailable'){ await new Promise(r => setTimeout(r, 1000 + Math.random()*2000)); await ref.set(daten); }
+    else throw e;
+  }
+}
+
+/* ---------- Benachrichtigungen ---------- */
+// Android-App: echte Benachrichtigungen über window.FokusApp. Browser: nur wenn erlaubt und die Seite noch läuft.
+const MELDER = window.FokusApp && typeof window.FokusApp.planen === 'function' ? window.FokusApp : null;
+const webMelden = () => !MELDER && 'Notification' in window;
+function meldenErlauben(){
+  if (!S.set.notif) return;
+  try {
+    if (MELDER) MELDER.erlauben();
+    else if (webMelden() && Notification.permission === 'default') Notification.requestPermission().then(notizHinweis).catch(() => {});
+  } catch(e){}
+}
+function notizHinweis(){
+  const h = $('notizHinweis'); if (!h) return;
+  let t = '';
+  if (S.set.notif && MELDER){
+    try { if (MELDER.kannMelden && !MELDER.kannMelden()) t = T('notizAus'); } catch(e){}
+  }
+  if (S.set.notif && !MELDER){
+    if (!webMelden()) t = T('notizNichtHier');
+    else if (Notification.permission === 'denied') t = T('notizBlockiert');
+    else t = T('notizBrowser');
+  }
+  h.textContent = t; h.hidden = !t;
+  $('notizBtn').hidden = !(t && MELDER && typeof MELDER.einstellungen === 'function');
+}
+function webNotiz(titel, text){
+  if (!S.set.notif || !webMelden() || Notification.permission !== 'granted') return;
+  try {
+    const opt = {body: text, icon: 'icon-192.png', tag: 'fokuswald'};
+    const sw = navigator.serviceWorker;
+    if (sw && sw.getRegistration) sw.getRegistration().then(reg => reg ? reg.showNotification(titel, opt) : new Notification(titel, opt)).catch(() => {});
+    else new Notification(titel, opt);
+  } catch(e){}
+}
+function meldungPlanen(){
+  const r = S.run; if (!r || !MELDER) return;
+  try {
+    if (!S.set.notif){ MELDER.beenden(false, '', ''); return; }
+    MELDER.planen(r.end, L.f.laufTitel(DEIN[r.s]), r.task ? L.f.laufTask(r.task) : L.f.laufText(r.s),
+      T('geschafft'), L.f.notifFertig(DEIN[r.s]));
+  } catch(e){}
+}
+function meldungEnde(ok, titel, text){
+  if (MELDER){ try { MELDER.beenden(ok, S.set.notif ? titel : '', text); } catch(e){} }
+  else if (titel && document.hidden) webNotiz(titel, text);
+}
+function meldungWarnen(r){
+  if (!S.set.notif) return;
+  const t = T('komm'), x = L.f.warnText(DEIN_N[r.s]);
+  if (MELDER){ try { MELDER.warnen(t, x); } catch(e){} } else webNotiz(t, x);
+}
+
+/* ---------- Erfolge ---------- */
+const ERFOLGE = [
+  {id:'erster', t:'Erster Baum', d:'Lass deinen ersten Baum wachsen.', i:'spross', s:1, w:x => x.anzahl, z:1},
+  {id:'b10', t:'Kleines Wäldchen', d:'10 Bäume sind gewachsen.', i:'baeume', s:1, w:x => x.anzahl, z:10},
+  {id:'b50', t:'Echter Wald', d:'50 Bäume sind gewachsen.', i:'wald', s:2, w:x => x.anzahl, z:50},
+  {id:'b100', t:'Urwald', d:'100 Bäume sind gewachsen.', i:'krone', s:3, w:x => x.anzahl, z:100},
+  {id:'s3', t:'Dranbleiber', d:'3 Tage hintereinander fokussiert.', i:'flamme', s:1, w:x => x.serie, z:3},
+  {id:'s7', t:'Wochenserie', d:'7 Tage hintereinander fokussiert.', i:'flamme', s:2, w:x => x.serie, z:7},
+  {id:'s30', t:'Monatsserie', d:'30 Tage hintereinander fokussiert.', i:'flamme', s:3, w:x => x.serie, z:30},
+  {id:'tag3', t:'Fleißiger Tag', d:'3 Bäume an einem Tag.', i:'baum', s:1, w:x => x.tagBaeume, z:3},
+  {id:'tag240', t:'Rekordtag', d:'4 Stunden Fokus an einem Tag.', i:'stern', s:2, w:x => x.tagMin, z:240, e:'min'},
+  {id:'m90', t:'Marathon', d:'Eine Fokuszeit von 90 Minuten geschafft.', i:'uhr', s:2, w:x => x.laengste, z:90, e:'min'},
+  {id:'m180', t:'Ultramarathon', d:'3 Stunden am Stück fokussiert.', i:'uhr', s:3, w:x => x.laengste, z:180, e:'min'},
+  {id:'bluete', t:'Erste Blüte', d:'Einen blühenden Baum wachsen lassen (ab 60 min).', i:'blume', s:2, w:x => x.form >= 7 ? 1 : 0, z:1},
+  {id:'pracht', t:'Prachtbaum', d:'Einen Prachtbaum mit Vögeln wachsen lassen (ab 120 min).', i:'vogel', s:3, w:x => x.form >= 9 ? 1 : 0, z:1},
+  {id:'h10', t:'10 Stunden', d:'Insgesamt 10 Stunden Fokus.', i:'sanduhr', s:1, w:x => x.minuten/60, z:10, e:'h'},
+  {id:'h100', t:'100 Stunden', d:'Insgesamt 100 Stunden Fokus.', i:'sanduhr', s:3, w:x => x.minuten/60, z:100, e:'h'},
+  {id:'arten', t:'Artenvielfalt', d:'Alle 5 Baumarten gepflanzt.', i:'blatt', s:2, w:x => x.arten, z:5},
+  {id:'ok10', t:'Unaufhaltsam', d:'10 Bäume hintereinander, ohne dass einer verwelkt.', i:'schild', s:2, w:x => x.okFolge, z:10},
+  {id:'comeback', t:'Comeback', d:'Direkt nach einem verwelkten Baum einen geschafft.', i:'pfeil', s:1, w:x => x.comeback, z:1},
+  {id:'frueh', t:'Frühaufsteher', d:'Eine Fokuszeit zwischen 4 und 7 Uhr morgens geschafft.', i:'sonne', s:1, w:x => x.frueh, z:1},
+  {id:'nacht', t:'Nachteule', d:'Eine Fokuszeit nach 23 Uhr geschafft.', i:'mond', s:1, w:x => x.nacht, z:1},
+  {id:'we', t:'Wochenendheld', d:'Am Samstag und Sonntag desselben Wochenendes fokussiert.', i:'kalender', s:1, w:x => x.wochenende, z:1}
+];
+function statistik(){
+  const ok = S.trees.filter(t => t.ok), alle = [...S.trees].sort(nachZeit);
+  const tage = new Map();
+  for (const t of ok){ const d = new Date(t.t), k = tagKey(d), e = tage.get(k) || {n: 0, min: 0, d}; e.n++; e.min += t.m; tage.set(k, e); }
+  const keys = new Set(tage.keys());
+  let serie = 0, wochenende = 0, tagBaeume = 0, tagMin = 0;
+  for (const e of tage.values()){
+    tagBaeume = Math.max(tagBaeume, e.n); tagMin = Math.max(tagMin, e.min);
+    const vor = new Date(e.d); vor.setDate(vor.getDate()-1);
+    if (!keys.has(tagKey(vor))){ let n = 0; const c = new Date(e.d); while (keys.has(tagKey(c))){ n++; c.setDate(c.getDate()+1); } serie = Math.max(serie, n); }
+    if (e.d.getDay() === 6){ const so = new Date(e.d); so.setDate(so.getDate()+1); if (keys.has(tagKey(so))) wochenende = 1; }
+  }
+  let okFolge = 0, lauf = 0, comeback = 0, laengste = 0, minuten = 0, frueh = 0, nacht = 0;
+  alle.forEach((t, i) => { if (t.ok){ lauf++; okFolge = Math.max(okFolge, lauf); if (i > 0 && !alle[i-1].ok) comeback = 1; } else lauf = 0; });
+  for (const t of ok){
+    laengste = Math.max(laengste, t.m); minuten += t.m;
+    const h = new Date(t.t).getHours();
+    if (h >= 4 && h < 7) frueh = 1;
+    if (h >= 23 || h < 4) nacht = 1;
+  }
+  return {form: Math.max(0, ...ok.map(t => t.v)), anzahl: ok.length, serie, tagBaeume, tagMin, laengste, minuten, arten: new Set(ok.map(t => t.s)).size, okFolge, comeback, frueh, nacht, wochenende};
+}
+// Einmal erreicht, bleibt ein Erfolg – auch wenn später Bäume gelöscht werden.
+function pruefeErfolge(){
+  const x = statistik(), neu = [];
+  for (const e of ERFOLGE) if (!S.erfolge[e.id] && e.w(x) >= e.z){ S.erfolge[e.id] = Date.now(); neu.push(e); }
+  if (neu.length){ saveLocal(); erfolgZaehler(); }
+  return neu;
+}
+function erfolgZaehler(){ $('erfolgN').textContent = ERFOLGE.filter(e => S.erfolge[e.id]).length; }
+const STUFE = {1: ['#f3b98a','#b8703f','#ffffff'], 2: ['#f1f6f8','#9fb0b7','#2f4650'], 3: ['#ffe58a','#d59c12','#6b4600']};
+const SYMBOL = {
+  spross: '<path d="M32 46V31" stroke-width="3.4" fill="none"/><path d="M32 33c-9 1-13-4-13-10 7 0 12 3 13 10zM32 30c1-8 6-12 14-12 0 8-6 12-14 12z"/>',
+  baum: '<rect x="29.5" y="34" width="5" height="13" rx="2"/><circle cx="32" cy="27" r="11"/>',
+  baeume: '<rect x="20" y="36" width="3.6" height="9" rx="1.5"/><circle cx="21.8" cy="31" r="7"/><rect x="40.4" y="36" width="3.6" height="9" rx="1.5"/><circle cx="42.2" cy="31" r="7"/><rect x="30" y="33" width="4.4" height="13" rx="2"/><circle cx="32.2" cy="25" r="9"/>',
+  wald: '<path d="M20 44l6-20 6 20zM32 44l6-24 6 24zM14 46h36" stroke-width="2.6"/><path d="M24 46l5-16 5 16z"/>',
+  krone: '<path d="M17 42l-2-18 9 8 8-12 8 12 9-8-2 18z"/><rect x="17" y="44" width="30" height="4" rx="2"/>',
+  flamme: '<path d="M32 15c6 8 13 12 11 23a11 11 0 0 1-22 0c-1-7 4-10 5-16 3 4 4 6 6-7z"/>',
+  uhr: '<circle cx="32" cy="32" r="13" fill="none" stroke-width="3.4"/><path d="M32 24v9l6 4" fill="none" stroke-width="3.4"/>',
+  sanduhr: '<path d="M22 17h20M22 47h20" stroke-width="3.4"/><path d="M24 18h16c0 7-5 10-8 14 3 4 8 7 8 14H24c0-7 5-10 8-14-3-4-8-7-8-14z"/>',
+  stern: '<path d="M32 15l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/>',
+  blatt: '<path d="M18 46C18 28 28 18 46 18c0 18-10 28-28 28z"/><path d="M20 44L38 26" stroke-width="2.4" fill="none" opacity=".5"/>',
+  schild: '<path d="M32 15l13 5v10c0 9-6 15-13 19-7-4-13-10-13-19V20z"/>',
+  pfeil: '<path d="M42 26a12 12 0 1 0 2 10" fill="none" stroke-width="3.6"/><path d="M45 16v11H34z"/>',
+  sonne: '<circle cx="32" cy="36" r="8"/><path d="M32 18v6M18 36h6M40 36h6M22 26l4 4M42 26l-4 4M16 46h32" stroke-width="3" fill="none"/>',
+  mond: '<path d="M38 16a16 16 0 1 0 10 25A13 13 0 0 1 38 16z"/>',
+  blume: '<circle cx="32" cy="22" r="7"/><circle cx="42" cy="30" r="7"/><circle cx="38" cy="42" r="7"/><circle cx="26" cy="42" r="7"/><circle cx="22" cy="30" r="7"/><circle cx="32" cy="33" r="5" opacity=".55"/>',
+  vogel: '<path d="M14 40q8-2 12-8q2-10 12-12q8 0 10 6l6 2-6 3q-2 10-14 13q-10 2-20-4z"/>',
+  kalender: '<rect x="17" y="20" width="30" height="27" rx="5" fill="none" stroke-width="3.2"/><path d="M17 28h30M24 15v8M40 15v8" stroke-width="3.2"/><circle cx="25" cy="36" r="2.6"/><circle cx="32" cy="36" r="2.6"/><circle cx="39" cy="36" r="2.6"/>'
+};
+function medaille(e, frei){
+  const [hell, dunkel, ink] = frei ? STUFE[e.s] : ['#8a9994','#5b6965','#dfe7e4'];
+  return `<svg class="medaille" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="${dunkel}"/><circle cx="32" cy="32" r="26" fill="${hell}"/><path d="M14 24a20 20 0 0 1 14-12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"/><g fill="${ink}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round" stroke-width="0">${SYMBOL[e.i]}</g></svg>`;
+}
+function renderErfolge(){
+  const x = statistik(), frei = ERFOLGE.filter(e => S.erfolge[e.id]).length;
+  $('erfolgSatz').textContent = L.f.erfolgSatz(frei, ERFOLGE.length);
+  const zeile = e => {
+    const an = !!S.erfolge[e.id], v = Math.min(e.z, e.w(x)), pct = Math.round(v/e.z*100);
+    const wert = e.e === 'h' ? `${Math.floor(v)} / ${e.z} h` : e.e === 'min' ? `${Math.round(v)} / ${e.z} min` : `${v} / ${e.z}`;
+    return `<div class="erfolg glas${an ? ' frei' : ''}">${medaille(e, an)}<div class="etxt"><b>${e.t}</b><span>${e.d}</span>${an ? `<small>${L.f.geschafftAm(DFK.format(new Date(S.erfolge[e.id])))}</small>` : `<div class="mini" role="img" aria-label="${L.f.prozent(pct)}"><i style="width:${pct}%"></i></div><small>${wert}</small>`}</div></div>`;
+  };
+  const sortiert = [...ERFOLGE].sort((a,b) => (!!S.erfolge[b.id]) - (!!S.erfolge[a.id]));
+  $('erfolgListe').innerHTML = sortiert.map(zeile).join('');
+}
+
+/* ---------- Hell / Dunkel ---------- */
+const dunkelMQ = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : {matches: false};
+function istDunkel(){
+  if (S.set.theme !== 'auto') return S.set.theme === 'dunkel';
+  const t = document.documentElement.getAttribute('data-theme');
+  return t === 'dark' ? true : t === 'light' ? false : !!dunkelMQ.matches;
+}
+function thema(){
+  const root = document.documentElement;
+  if (S.set.theme === 'auto') root.removeAttribute('data-modus'); else root.setAttribute('data-modus', S.set.theme);
+  const d = istDunkel();
+  root.classList.toggle('ist-hell', !d);
+  $('themeColor').setAttribute('content', d ? '#11564f' : '#eef9f5');
+  if (window.FokusApp) try { window.FokusApp.farbe(d ? '#11564f' : '#eef9f5'); } catch(e){}
+  $('themaBtn').setAttribute('aria-label', d ? T('themaHell') : T('themaDunkel'));
+  $('themaBtn').title = d ? T('hell') : T('dunkel');
+  for (const b of $('modi').children) b.setAttribute('aria-pressed', b.dataset.t === S.set.theme);
+}
+function setThema(t){ S.set.theme = t; saveLocal(); thema(); }
+function setSprache(l){
+  S.set.lang = l; saveLocal(); spracheAnwenden();
+  bedienelemente(); zeigeAuswahl(); thema(); notizHinweis(); speicherText(); erfolgZaehler();
+  try { const ver = window.FokusApp && window.FokusApp.version ? window.FokusApp.version() : ''; if (ver) $('appVersion').textContent = L.f.version(ver); } catch(e){}
+  lastG = -1; lastSec = -1; lastStufe = '';
+  if (S.run){ tick(); meldungPlanen(); }
+  if (!$('wald').hidden) renderWald();
+  if (!$('erfolge').hidden) renderErfolge();
+}
+
+/* ---------- Ansichten ---------- */
+let routeHash = null;
+function route(){
+  const ziel = location.hash || '#fokus';
+  if (ziel === routeHash) return;   // verspätetes hashchange ohne echten Wechsel
+  routeHash = ziel;
+  if (!$('modal').hidden && dialogArt === 'ergebnis' && location.hash !== '#gross'){ const fn = dialogZu; schliessen(); if (fn) fn(); }
+  const h = location.hash === '#wald' ? 'wald' : location.hash === '#erfolge' ? 'erfolge' : 'fokus';
+  if (location.hash === '#gross' && !S.run) grossVerlassen();
+  grossSetzen(location.hash === '#gross');
+  for (const [v, tab] of [['fokus','tabFokus'],['wald','tabWald'],['erfolge','tabErfolge']]){
+    $(v).hidden = v !== h;
+    if (v === h) $(tab).setAttribute('aria-current','page'); else $(tab).removeAttribute('aria-current');
+  }
+  if (h === 'wald') renderWald(); else versteckeInfo();
+  if (h === 'erfolge') renderErfolge();
+  oben();
+}
+// Großansicht sofort verlassen (ohne verzögertes hashchange, das sonst einen gerade geöffneten Dialog schließen würde).
+function grossVerlassen(){
+  if (location.hash === '#gross'){ routeHash = '#fokus'; try { history.replaceState(null, '', '#fokus'); } catch(e){ location.replace('#fokus'); } }
+  if (document.body.classList.contains('gross')) grossSetzen(false);
+}
+// Großansicht: nur die Zeit, groß; Systemleisten weg (App) bzw. Vollbild (Browser).
+let grossVonKnopf = false;
+function grossSetzen(an){
+  const war = document.body.classList.contains('gross');
+  document.body.classList.toggle('gross', an);
+  if (an === war) return;
+  try { if (window.FokusApp && window.FokusApp.vollbild) window.FokusApp.vollbild(an); } catch(e){}
+  if (!window.FokusApp){
+    try {
+      if (an && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      if (!an && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    } catch(e){}
+  }
+  if (!an) grossVonKnopf = false;
+  xZeigen();
+}
+// Das X verschwindet nach 5 s; ein Tippen irgendwohin holt es für 5 s zurück.
+let xUhr = 0;
+function xZeigen(){
+  clearTimeout(xUhr);
+  $('grossZu').classList.remove('weg');
+  if (document.body.classList.contains('gross')) xUhr = setTimeout(() => $('grossZu').classList.add('weg'), 5000);
+}
+function grossZu(){
+  if (location.hash !== '#gross') return;
+  if (grossVonKnopf && history.length > 1) history.back(); else location.replace('#fokus');
+}
+function bedienelemente(){
+  $('chips').innerHTML = VORGABEN.map(m => `<button type="button" class="chip" data-m="${m}">${m} min</button>`).join('');
+  $('arten').innerHTML = ARTEN.map(k => `<button type="button" class="art" role="radio" data-k="${k}"><svg viewBox="${box(5)}" aria-hidden="true"><use href="#s-${k}-5"/></svg><span>${KURZ[k]}</span></button>`).join('');
+}
+function zeigeAuswahl(){
+  for (const b of $('chips').children) b.setAttribute('aria-pressed', +b.dataset.m === S.last.m);
+  for (const b of $('arten').children){ const an = b.dataset.k === S.last.s; b.setAttribute('aria-checked', an); b.tabIndex = an ? 0 : -1; }
+  $('dauer').value = S.last.m; $('dauerOut').textContent = S.last.m + ' min';
+  const endV = endStufe(S.last.m);
+  for (const b of $('arten').children){ const sv = b.querySelector('svg'); sv.setAttribute('viewBox', box(endV)); sv.querySelector('use').setAttribute('href', `#s-${b.dataset.k}-${endV}`); }
+  $('optWake').checked = S.set.wake; $('optTon').checked = S.set.sound; $('optStreng').checked = S.set.strict; $('optNotiz').checked = S.set.notif;
+  if (!S.run && $('modal').hidden) ruhe();
+}
+function setDauer(m){ S.last.m = m; saveLocal(); zeigeAuswahl(); }
+function setArt(k){ S.last.s = k; saveLocal(); zeigeAuswahl(); }
+
+function binden(){
+  $('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) setDauer(+b.dataset.m); });
+  $('dauer').addEventListener('input', e => setDauer(+e.target.value));
+  $('arten').addEventListener('click', e => { const b = e.target.closest('.art'); if (b) setArt(b.dataset.k); });
+  $('arten').addEventListener('keydown', e => {
+    const d = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key]; if (!d) return;
+    e.preventDefault(); const i = (ARTEN.indexOf(S.last.s) + d + ARTEN.length) % ARTEN.length;
+    setArt(ARTEN[i]); $('arten').children[i].focus();
+  });
+  $('aufgabe').addEventListener('input', e => { S.last.task = e.target.value.slice(0,60); saveLocal(); });
+  $('aufgabe').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); starten(); } });
+  $('start').addEventListener('click', starten);
+  $('aufgeben').addEventListener('click', aufgebenKlick);
+  $('neu').addEventListener('click', () => { location.hash = '#fokus'; });
+  $('grossBtn').addEventListener('click', () => { grossVonKnopf = true; location.hash = '#gross'; });
+  $('grossZu').addEventListener('click', grossZu);
+  for (const ev of ['pointerdown','keydown']) document.addEventListener(ev, () => { if (document.body.classList.contains('gross')) xZeigen(); }, {passive: true});
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && location.hash === '#gross' && !window.FokusApp) grossZu(); });
+  $('optWake').addEventListener('change', e => { S.set.wake = e.target.checked; saveLocal(); wach(e.target.checked); });
+  $('optTon').addEventListener('change', e => { S.set.sound = e.target.checked; saveLocal(); if (e.target.checked) tonBereit(); });
+  $('optStreng').addEventListener('change', e => { S.set.strict = e.target.checked; saveLocal(); });
+  $('notizBtn').addEventListener('click', () => { try { MELDER.einstellungen(); } catch(e){} });
+  $('optNotiz').addEventListener('change', e => { S.set.notif = e.target.checked; saveLocal(); if (S.set.notif) meldenErlauben(); notizHinweis(); if (S.run) meldungPlanen(); });
+  $('zeitraum').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; S.last.r = b.dataset.r; listN = 30; saveLocal(); renderWald(); });
+  $('mehr').addEventListener('click', () => { listN += 30; renderListe(); });
+  $('liste').addEventListener('click', e => { const b = e.target.closest('.x'); if (b) loeschen(b.dataset.id); });
+  const fo = $('forest');
+  fo.addEventListener('click', e => { const g = e.target.closest('.ft'); if (g) zeigeInfo(+g.dataset.i, g); else versteckeInfo(); });
+  fo.addEventListener('keydown', e => {
+    const g = e.target.closest('.ft'); if (!g) return;
+    if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); zeigeInfo(+g.dataset.i, g); return; }
+    const d = {ArrowRight:1, ArrowDown:1, ArrowLeft:-1, ArrowUp:-1}[e.key]; if (!d) return;
+    e.preventDefault();
+    const alle = [...fo.querySelectorAll('.ft')], j = Math.max(0, Math.min(alle.length-1, alle.indexOf(g) + d));
+    g.tabIndex = -1; alle[j].tabIndex = 0; alle[j].focus();
+  });
+  $('info').addEventListener('keydown', e => { if (e.key === 'Tab' && !e.shiftKey && document.activeElement === $('infoDel')){ e.preventDefault(); versteckeInfo(); } });
+  document.addEventListener('click', e => { if (!$('info').hidden && !e.target.closest('#info') && !e.target.closest('.ft')) versteckeInfo(); });
+  $('toastBtn').addEventListener('click', () => { const fn = toastFn; clearTimeout(toastT); toastWeg(); if (fn) fn(); });
+  $('modal').addEventListener('click', e => { if (e.target === $('modal') && dialogZu){ const fn = dialogZu; schliessen(); fn(); } });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape'){
+      if (!$('modal').hidden && dialogZu){ const fn = dialogZu; schliessen(); fn(); }
+      else if (!$('info').hidden) versteckeInfo();
+      else if (location.hash === '#gross') grossZu();
+      return;
+    }
+    if (e.key === 'Tab' && !$('modal').hidden){   // Fokus im Dialog halten
+      const bs = [...$('mKnoepfe').querySelectorAll('button')], i = bs.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === bs.length - 1){ e.preventDefault(); bs[e.shiftKey ? bs.length-1 : 0].focus(); }
+    }
+  });
+  addEventListener('hashchange', route);
+  addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { letzteSchrift = e.newValue; mischeEin(JSON.parse(e.newValue), 'tab'); } catch(_){} });
+  $('themaBtn').addEventListener('click', () => setThema(istDunkel() ? 'hell' : 'dunkel'));
+  $('modi').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setThema(b.dataset.t); });
+  $('sprachen').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setSprache(b.dataset.l); });
+  if (dunkelMQ.addEventListener) dunkelMQ.addEventListener('change', thema); else if (dunkelMQ.addListener) dunkelMQ.addListener(thema);
+  const themaMO = new MutationObserver(thema);
+  themaMO.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  // Nach einem Neuladen braucht der Ton eine Berührung, bevor er spielen darf.
+  for (const ev of ['click','keydown']) document.addEventListener(ev, () => { if (S.run && S.set.sound) tonBereit(); }, {capture: true, passive: true});
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden){ notizHinweis(); if (!S.run) meldungEnde(false, '', ''); }
+    const r = S.run; if (!r) return;
+    const now = Date.now();
+    if (document.hidden){ if (!r.away) r.away = now; saveLocal(); if (S.set.strict && r.dev === DEV) meldungWarnen(r); return; }
+    if (zuLangeWeg(r, now)){ fertig(false, 'weg', false, r.away + GNADE); return; }
+    if (now >= r.end){ fertig(true, null, true); return; }   // im Hintergrund fertig geworden: Meldung kam schon
+    delete r.away; saveLocal(); tick(); wach(true); if (S.run) meldungPlanen();
+  });
+  if (window.ResizeObserver){
+    const waldRO = new ResizeObserver(() => requestAnimationFrame(() => { if (!$('wald').hidden) renderForest(false); }));
+    waldRO.observe($('waldbox'));
+  }
+  setInterval(tick, 250);
+}
+
+/* ---------- Start ---------- */
+load();
+spracheAnwenden();
+$('sprite').innerHTML = ARTEN.map(k => Array.from({length: 10}, (_, i) => `<g id="s-${k}-${i}">${baum(k, i, false)}</g>`).join('') + `<g id="w-${k}">${baum(k, 4, true)}</g>`).join('');
+bedienelemente();
+$('aufgabe').value = S.last.task;
+thema(); zeigeAuswahl(); zaehler(); pruefeErfolge(); erfolgZaehler(); notizHinweis(); binden(); route();
+try { const ver = window.FokusApp && window.FokusApp.version ? window.FokusApp.version() : ''; if (ver) $('appVersion').textContent = L.f.version(ver); } catch(e){}
+fortsetzen();
+if (!S.run) meldungEnde(false, '', '');   // alte Countdown-/Wecker-Reste aufräumen
+speicherText();
+const hot = window.claude && window.claude.hot;
+if (hot && typeof hot.snapshot === 'function') hot.snapshot(() => JSON.parse(JSON.stringify(S)));
+const hotDaten = d => {
+  if (localOK || !d || typeof d !== 'object' || !Array.isArray(d.trees) || S.trees.length) return;
+  absorb(d); spracheAnwenden(); bedienelemente(); thema(); zaehler(); zeigeAuswahl(); fortsetzen(); if (!$('wald').hidden) renderWald();
+};
+if (hot && typeof hot.ready === 'function') hot.ready(hotDaten); else if (hot && hot.data) hotDaten(hot.data);
+wolkeStart();
+// Als eigene App (GitHub Pages): installierbar und offline startbar. Im claude.ai-Rahmen geht das nicht und wird übersprungen.
+try { if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.claude && !window.FokusApp) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch(e){}
+}
+</script>
+</body>
+</html>
