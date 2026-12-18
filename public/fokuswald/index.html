@@ -229,7 +229,8 @@ h2{font-size:21px;line-height:1.15;margin:0 0 12px;font-weight:800}
 .neuerfolg b{color:var(--ink);font-size:16px}
 @media(max-width:600px){.tabs{gap:2px}.tabs a{padding:0 6px;font-size:15px;gap:5px}.tabs .n{padding:0 6px}}
 @media(max-width:380px){.tabs .uhr{display:none}}
-.gross-zu{display:none}
+.gross-zu{display:none;transition:opacity .5s}
+body.gross .gross-zu.weg{opacity:0;pointer-events:none}
 body.gross .top,body.gross .tabs,body.gross .phase,body.gross .bar,body.gross .stufen,body.gross .hinweis,body.gross #lauf,body.gross #toast{display:none!important}
 body.gross main{padding-bottom:0}
 body.gross #fokus{min-height:100%;display:flex;align-items:center;justify-content:center;max-width:none}
@@ -242,7 +243,7 @@ body.gross .zeit.lang{font-size:clamp(48px,min(18vw,13vh),230px)}
 @media(orientation:landscape){body.gross .zeit{font-size:clamp(64px,min(14vw,38vh),300px)}body.gross .zeit.lang{font-size:clamp(48px,min(10vw,28vh),230px)}}
 body.gross .phase{font-size:clamp(16px,2.6vw,26px)}
 body.gross .bar{max-width:min(720px,80vw);margin:26px auto 0;height:10px}
-body.gross .gross-zu{display:grid;position:fixed;z-index:9;top:max(14px,env(safe-area-inset-top,0px));right:max(14px,env(safe-area-inset-right,0px))}
+body.gross .gross-zu{display:grid;position:fixed;z-index:9;top:max(14px,env(safe-area-inset-top,0px),calc(var(--rand-oben,0px) + 8px));right:max(14px,env(safe-area-inset-right,0px),calc(var(--rand-rechts,0px) + 8px))}
 #grossBtn{gap:10px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -1637,6 +1638,14 @@ function grossSetzen(an){
     } catch(e){}
   }
   if (!an) grossVonKnopf = false;
+  xZeigen();
+}
+// Das X verschwindet nach 5 s; ein Tippen irgendwohin holt es für 5 s zurück.
+let xUhr = 0;
+function xZeigen(){
+  clearTimeout(xUhr);
+  $('grossZu').classList.remove('weg');
+  if (document.body.classList.contains('gross')) xUhr = setTimeout(() => $('grossZu').classList.add('weg'), 5000);
 }
 function grossZu(){
   if (location.hash !== '#gross') return;
@@ -1674,6 +1683,7 @@ function binden(){
   $('neu').addEventListener('click', () => { location.hash = '#fokus'; });
   $('grossBtn').addEventListener('click', () => { grossVonKnopf = true; location.hash = '#gross'; });
   $('grossZu').addEventListener('click', grossZu);
+  for (const ev of ['pointerdown','keydown']) document.addEventListener(ev, () => { if (document.body.classList.contains('gross')) xZeigen(); }, {passive: true});
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && location.hash === '#gross' && !window.FokusApp) grossZu(); });
   $('optWake').addEventListener('change', e => { S.set.wake = e.target.checked; saveLocal(); wach(e.target.checked); });
   $('optTon').addEventListener('change', e => { S.set.sound = e.target.checked; saveLocal(); if (e.target.checked) tonBereit(); });

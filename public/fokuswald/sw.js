@@ -1,6 +1,6 @@
 // Arbora – Service Worker: macht die Seite installierbar und offline startbar.
 // Jede Änderung an dieser Datei lädt Seite, Manifest und Icons beim nächsten Besuch neu.
-const CACHE = 'fokuswald-v10';
+const CACHE = 'fokuswald-v11';
 const SHELL = ['./index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

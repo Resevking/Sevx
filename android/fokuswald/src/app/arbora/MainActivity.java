@@ -41,6 +41,8 @@ public class MainActivity extends Activity {
     private FrameLayout rahmen;
     private OnBackInvokedCallback zurueck;
     private boolean zurueckAktiv = false;
+    /** Großansicht: Inhalt geht bis an den Rand, nur der Kamera-Abstand wird der Seite gemeldet. */
+    private volatile boolean vollbildAn = false;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -133,10 +135,23 @@ public class MainActivity extends Activity {
             @SuppressWarnings("deprecation")
             public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
                 if (Build.VERSION.SDK_INT >= 30) {
+                    if (vollbildAn) {
+                        v.setPadding(0, 0, 0, 0);
+                        Insets k = in.getInsets(WindowInsets.Type.displayCutout());
+                        randMelden(k.top, k.right);
+                        return WindowInsets.CONSUMED;
+                    }
                     Insets b = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                     Insets ime = in.getInsets(WindowInsets.Type.ime());
                     v.setPadding(b.left, b.top, b.right, Math.max(b.bottom, ime.bottom));
                     return WindowInsets.CONSUMED;
+                }
+                if (vollbildAn) {
+                    v.setPadding(0, 0, 0, 0);
+                    int oben = 0, rechts = 0;
+                    if (Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) { oben = in.getDisplayCutout().getSafeInsetTop(); rechts = in.getDisplayCutout().getSafeInsetRight(); }
+                    randMelden(oben, rechts);
+                    return in.consumeSystemWindowInsets();
                 }
                 v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
                 return in.consumeSystemWindowInsets();
@@ -155,6 +170,15 @@ public class MainActivity extends Activity {
             };
         }
         web.loadUrl(START);
+    }
+
+    /** Gibt der Seite den Abstand zur Kamera-Aussparung (in CSS-Pixeln) als --rand-oben / --rand-rechts. */
+    private void randMelden(int obenPx, int rechtsPx) {
+        if (web == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        String js = "document.documentElement.style.setProperty('--rand-oben','" + Math.round(obenPx / d) + "px');"
+                + "document.documentElement.style.setProperty('--rand-rechts','" + Math.round(rechtsPx / d) + "px');";
+        web.evaluateJavascript(js, null);
     }
 
     /** Zurück-Geste: Solange die Seite eine Ansicht zurück kann, fängt die App sie ab; sonst übernimmt Android (Schließen-Animation). */
@@ -224,6 +248,8 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override @SuppressWarnings("deprecation")
                 public void run() {
+                    vollbildAn = an;
+                    if (!an) randMelden(0, 0);
                     if (Build.VERSION.SDK_INT >= 30) {
                         WindowInsetsController ic = getWindow().getInsetsController();
                         if (ic == null) return;
@@ -237,6 +263,7 @@ public class MainActivity extends Activity {
                         int hell = d.getSystemUiVisibility() & (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
                         d.setSystemUiVisibility(basis | hell | (an ? (View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY) : 0));
                     }
+                    if (rahmen != null) rahmen.requestApplyInsets();
                 }
             });
         }
