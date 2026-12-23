@@ -28,7 +28,7 @@ function lagerKamera(dt) {
 /* Welche der drei Flächen unten im Menü zu sehen ist: revier, figur oder lobby */
 function bildWechseln(b) {
   menuBild = b; for (const [id, n] of [['#pRevier', 'revier'], ['#pFigur', 'figur'], ['#pLobby', 'lobby']]) $(id).hidden = n !== b;
-  $('.brett').style.visibility = b === 'revier' ? '' : 'hidden'; lagerRaeumen(); lagerBlick = null;
+  $('.brett').style.visibility = b === 'revier' ? '' : 'hidden'; karteKnopf(); lagerRaeumen(); lagerBlick = null;
   if (b === 'figur') { figurWahl = S.figur; FIGUREN.forEach((f, i) => { const a = figurWinkel(i); lagerStellen(i, LAGERMITTE.x + Math.sin(a) * 4, LAGERMITTE.z + Math.cos(a) * 4, a + Math.PI); }); lagerListe[figurWahl].wink = 1.6; figurFuellen(); }
   if (b === 'lobby') { lobbyFuellen(); lobbyLager(); }
   menuKamera(0); groesse();
@@ -51,12 +51,12 @@ const wen = id => (spielerVon(id) ? 'den ' + gebeugt(id) : 'jemanden'), dem = id
 const kameraden = () => (mit && jagd ? [...mit.spieler.values()].filter(m => m.k) : []);
 
 /* ---------- Verbindung ---------- */
-const FEHLER = { unbekannt: 'Diese Lobby gibt es nicht. Stimmt der Code?', voll: 'Die Lobby ist schon voll.', zuviel: 'Zu viele Versuche. Warte eine Minute.', server: 'Der Server ist gerade voll. Versuch es später nochmal.', alt: 'Die Lobby gibt es nicht mehr.' };
+const FEHLER = { unbekannt: 'Diese Lobby gibt es nicht. Stimmt der Code?', voll: 'Die Lobby ist schon voll.', zuviel: 'Zu viele Versuche. Warte eine Minute.', server: 'Der Server ist gerade voll. Versuch es später nochmal.', alt: 'Die Lobby gibt es nicht mehr.', neu: 'Es gibt eine neue Fassung des Spiels. Lade die Seite bitte neu.' };
 const funk = { ws: null, warte: [], versuche: 0, uhr: 0, status: '', gewollt: false };
 function senden(...n) { if (funk.ws?.readyState === 1) funk.ws.send(JSON.stringify(n)); }
 function verbinden(...zuerst) {
   funk.gewollt = true; if (funk.ws?.readyState === 1) { senden(...zuerst); return; } if (funk.ws?.readyState === 0) { funk.warte.push(zuerst); return; }
-  if (funk.ws) { funk.ws.onclose = null; funk.ws.close(); } let ws; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/funk'); } catch { return abgerissen(); }
+  if (funk.ws) { funk.ws.onclose = null; funk.ws.close(); } let ws; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/funk?f=' + (document.documentElement.dataset.fassung || '')); } catch { return abgerissen(); }
   funk.ws = ws; funk.warte = [zuerst]; ws.onopen = () => { funk.versuche = 0; for (const n of funk.warte) senden(...n); funk.warte = []; }; ws.onclose = e => (e.code === 4000 ? abschied('Du spielst schon in einem anderen Fenster weiter.') : abgerissen());
   ws.onmessage = e => { let n; try { n = JSON.parse(e.data); } catch { return; } NACHRICHT[n[0]]?.(...n.slice(1)); };
 }
@@ -77,7 +77,11 @@ const ichMelden = () => senden('ich', steckbrief());
 
 const NACHRICHT = {
   liste(l) { funk.liste = l; if (menuBild === 'lobby' && !mit) lobbyListe(); },
-  fehler(was) { const t = FEHLER[was] || 'Das hat nicht geklappt.'; if (was === 'alt') abschied(t); else if (menuBild === 'lobby') lobbyFuellen(t); },
+  fehler(was) {
+    const t = FEHLER[was] || 'Das hat nicht geklappt.';
+    /* Der Server hat eine neuere Fassung: Seite neu laden, aber höchstens einmal pro Minute */
+    if (was === 'neu') { let zuletzt = 0; try { zuletzt = +sessionStorage.getItem('bigfoot-neu') || 0; if (Date.now() - zuletzt > 60000) { sessionStorage.setItem('bigfoot-neu', Date.now()); funk.gewollt = false; location.reload(); return; } } catch { /* dann von Hand */ } }
+    if (was === 'alt' || was === 'neu') abschied(t); else if (menuBild === 'lobby') lobbyFuellen(t); },
   du(id, marke, code) { mit ||= { spieler: new Map(), snaps: [] }; Object.assign(mit, { id, marke, code, weg: false }); try { sessionStorage.setItem('bigfoot-lobby', JSON.stringify([code, marke, Date.now()])); } catch { /* egal */ } },
   lobby(d) {
     if (!mit) return; const alt = mit.spieler; Object.assign(mit, { code: d.code, offen: d.offen, leiter: d.leiter, revier: d.revier, laeuft: d.laeuft }); mit.spieler = new Map();

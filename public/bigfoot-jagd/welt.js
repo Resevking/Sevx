@@ -2,7 +2,7 @@
 /* Bigfoot-Jagd – macht aus dem Gelände (gelaende.js) eine sichtbare Landschaft. Westen ist -x, Norden ist -z. */
 
 function baueWelt(revier, seed, fein) {
-  const w = baueGelaende(revier, seed), { zu, r1, r2, r3, H, hoehe, liste, weg, wegAbstand } = w;
+  const w = baueGelaende(revier, seed), { zu, r1, r2, r3, H, hoehe, grund, liste, wegAbstand, x0, z0, nx, nz, breite, tiefe } = w;
   const szene = new T.Scene(), g = new T.Group(); szene.add(g);
   Object.assign(w, { szene, fein, zeit: { value: 0 } });
   const nebelF = F(revier.nebel);
@@ -11,7 +11,7 @@ function baueWelt(revier, seed, fein) {
   const typen = {
     tanneA: baueTanne(wuerfel(3), revier.tanne), tanneB: baueTanne(wuerfel(8), revier.tanne), laub: baueLaub(wuerfel(5), revier.laub),
     tot: baueTot(wuerfel(6), revier.tot), stein: baueStein(wuerfel(9), revier.stein), busch: baueBusch(wuerfel(4), revier.busch),
-    stamm: baueStamm(wuerfel(2), { stamm: revier.tot.stamm, oben: revier.stein.oben }),
+    stamm: baueStamm(wuerfel(2), { stamm: revier.tot.stamm, oben: revier.stein.oben }), stumpf: baueStumpf(wuerfel(7), { stamm: revier.tanne.stamm }), schilf: baueSchilf(wuerfel(11), { unten: revier.gras[0], licht: revier.gras[1] }),
   };
 
   /* ---------- Boden: Farben, Weg und lange Schatten werden aufgemalt ---------- */
@@ -20,56 +20,85 @@ function baueWelt(revier, seed, fein) {
     const m = klemm(r2(x / 15 + 7, z / 15) * 0.7 + r3(x / 4, z / 4) * 0.35 + 0.45, 0, 1);
     return c.copy(bf[0]).lerp(bf[1], m);
   };
-  const KL = 240, klein = document.createElement('canvas'); klein.width = klein.height = KL;
-  const kx = klein.getContext('2d'), bild = kx.createImageData(KL, KL), c = new T.Color(), nv = new T.Vector3();
-  for (let j = 0; j < KL; j++) for (let i = 0; i < KL; i++) {
-    const x = (i + 0.5) / KL * FELD - FELD / 2, z = (j + 0.5) / KL * FELD - FELD / 2;
+  const lang_ = Math.max(breite, tiefe), KB = Math.round(breite / lang_ * 340), KT = Math.round(tiefe / lang_ * 340), klein = w.klein = document.createElement('canvas'); klein.width = KB; klein.height = KT;
+  const kx = klein.getContext('2d'), bild = kx.createImageData(KB, KT), c = new T.Color(), nv = new T.Vector3();
+  for (let j = 0; j < KT; j++) for (let i = 0; i < KB; i++) {
+    const x = (i + 0.5) / KB * breite + x0, z = (j + 0.5) / KT * tiefe + z0, a = grund(x - 0.8, z) - grund(x + 0.8, z), b = grund(x, z - 0.8) - grund(x, z + 0.8);
     bodenFarbe(x, z, c);
-    c.lerp(bf[3], glatt(0.9, 0.74, w.neigung(x, z, nv).y));
-    c.lerp(bf[2], glatt(WASSER + 0.95, WASSER + 0.3, hoehe(x, z)) * 0.85);
-    const s = 0.95 + zu() * 0.1, k = (j * KL + i) * 4;
+    c.lerp(bf[3], glatt(0.9, 0.74, 1.6 / Math.hypot(a, 1.6, b)));
+    c.lerp(bf[2], glatt(WASSER + 0.95, WASSER + 0.3, grund(x, z)) * 0.85);
+    const s = 0.95 + zu() * 0.1, k = (j * KB + i) * 4;
     bild.data[k] = c.r * 255 * s; bild.data[k + 1] = c.g * 255 * s; bild.data[k + 2] = c.b * 255 * s; bild.data[k + 3] = 255;
   }
   kx.putImageData(bild, 0, 0);
-  const G = fein ? 2048 : 1024, gross = document.createElement('canvas'); gross.width = gross.height = G;
-  const x2 = gross.getContext('2d'), M = G / FELD, px = v => (v + FELD / 2) * M;
-  x2.imageSmoothingQuality = 'high'; x2.drawImage(klein, 0, 0, G, G);
+  const G = fein ? 2048 : 1024, M = G / lang_, gross = document.createElement('canvas'); gross.width = Math.round(breite * M); gross.height = Math.round(tiefe * M);
+  const x2 = gross.getContext('2d'), px = v => (v - x0) * M, pz = v => (v - z0) * M;
+  x2.imageSmoothingQuality = 'high'; x2.drawImage(klein, 0, 0, gross.width, gross.height);
   const rgba = (f, a) => `rgba(${(f.r * 255) | 0},${(f.g * 255) | 0},${(f.b * 255) | 0},${a})`;
   x2.lineCap = x2.lineJoin = 'round';
   for (const [b, a, f] of [[3.4, 0.3, bf[2]], [2.4, 0.4, bf[2]], [1.2, 0.35, FM(revier.boden[2], '#ffffff', 0.18)]]) {
-    x2.strokeStyle = rgba(f, a); x2.lineWidth = b * M; x2.beginPath();
-    weg.forEach(([x, z], i) => (i ? x2.lineTo(px(x), px(z)) : x2.moveTo(px(x), px(z)))); x2.stroke();
+    x2.strokeStyle = rgba(f, a); x2.lineWidth = b * M;
+    for (const p of w.wege) { x2.beginPath(); p.forEach(([x, z], i) => (i ? x2.lineTo(px(x), pz(z)) : x2.moveTo(px(x), pz(z)))); x2.stroke(); }
   }
-  x2.fillStyle = rgba(bf[2], 0.45); x2.beginPath(); x2.ellipse(px(80), px(-1), 7 * M, 6 * M, 0, 0, TAU); x2.fill();
+  x2.fillStyle = rgba(bf[2], 0.45); x2.beginPath(); x2.ellipse(px(80), pz(-1), 7 * M, 6 * M, 0, 0, TAU); x2.fill();
   const flecken = [FM(revier.gras[1], '#ffffff', 0.1), F(revier.gras[0]), F(revier.busch.licht)];
-  for (let i = 0; i < 15000; i++) {
+  /* Plätze an den Orten: ausgetretene Erde. Eis: blanke Fläche mit Rissen */
+  for (const o of w.orte) if (o.flach && o.r) { const g = x2.createRadialGradient(px(o.x), pz(o.z), 0, px(o.x), pz(o.z), o.r * 0.9 * M); g.addColorStop(0, rgba(bf[2], 0.5)); g.addColorStop(0.6, rgba(bf[2], 0.3)); g.addColorStop(1, rgba(bf[2], 0)); x2.fillStyle = g; x2.fillRect(px(o.x - o.r), pz(o.z - o.r), o.r * 2 * M, o.r * 2 * M); }
+  for (const [ex, ez, er] of w.eis) {
+    const g = x2.createRadialGradient(px(ex), pz(ez), 0, px(ex), pz(ez), er * 1.04 * M); g.addColorStop(0, 'rgba(150,184,208,.92)'); g.addColorStop(0.8, 'rgba(178,205,224,.9)'); g.addColorStop(1, 'rgba(214,228,242,0)'); x2.fillStyle = g; x2.beginPath(); x2.arc(px(ex), pz(ez), er * 1.04 * M, 0, TAU); x2.fill();
+    for (let i = 0; i < 46; i++) { let a = zu() * TAU, x = ex + Math.cos(a) * zu() * er * 0.8, z = ez + Math.sin(a) * zu() * er * 0.8; a = zu() * TAU; x2.strokeStyle = `rgba(236,246,255,${0.25 + zu() * 0.45})`; x2.lineWidth = (0.06 + zu() * 0.14) * M; x2.beginPath(); x2.moveTo(px(x), pz(z)); for (let q = 0; q < 7; q++) { a += (zu() - 0.5) * 1.1; x += Math.cos(a) * 2; z += Math.sin(a) * 2; if (Math.hypot(x - ex, z - ez) > er * 0.96) break; x2.lineTo(px(x), pz(z)); } x2.stroke(); }
+  }
+  for (let i = 0; i < (fein ? 26000 : 13000); i++) {
     x2.fillStyle = rgba(flecken[i % 3], 0.2 + zu() * 0.3);
-    const s = (0.05 + zu() * 0.12) * M; x2.fillRect(zu() * G, zu() * G, s, s * (0.6 + zu()));
+    const s = (0.05 + zu() * 0.12) * M; x2.fillRect(zu() * gross.width, zu() * gross.height, s, s * (0.6 + zu()));
   }
   const schatten = FM(revier.himmel[0], '#05080c', 0.45), lang = klemm(1 / Math.tan(el), 1.6, 3.6);
-  for (const typ of ['tanneA', 'tanneB', 'laub', 'tot', 'busch', 'stein']) for (const b of liste[typ]) {
-    const baum = typ !== 'busch' && typ !== 'stein', hh = (baum ? 6.2 : 0.8) * b.s * lang * 0.62, br = (typ === 'tot' ? 0.5 : baum ? 1.9 : 0.8) * b.s;
-    x2.save(); x2.translate(px(b.x), px(b.z)); x2.rotate(Math.atan2(-sonne.z, -sonne.x)); x2.scale(M, M);
+  for (const typ of ['tanneA', 'tanneB', 'laub', 'tot', 'busch', 'stein', 'stumpf']) for (const b of liste[typ]) {
+    const baum = typ !== 'busch' && typ !== 'stein' && typ !== 'stumpf', hh = (baum ? 6.2 : 0.8) * b.s * lang * 0.62, br = (typ === 'tot' ? 0.5 : baum ? 1.9 : 0.8) * b.s;
+    x2.save(); x2.translate(px(b.x), pz(b.z)); x2.rotate(Math.atan2(-sonne.z, -sonne.x)); x2.scale(M, M);
     x2.fillStyle = rgba(schatten, 0.2);
     x2.beginPath();
-    if (typ[0] === 't' && typ !== 'tot') { x2.moveTo(0, -br); for (let i = 1; i <= 4; i++) { const t = i / 4; x2.lineTo(hh * t, -br * (1 - t) * 1.05); x2.lineTo(hh * t, -br * (1 - t) * 0.6 - (i < 4 ? 0.25 : 0)); } for (let i = 4; i >= 1; i--) { const t = i / 4; x2.lineTo(hh * t, br * (1 - t) * 0.6 + (i < 4 ? 0.25 : 0)); x2.lineTo(hh * (t - 0.05), br * (1 - t) * 1.05); } x2.lineTo(0, br); }
+    if (baum && typ[0] === 't' && typ !== 'tot') { x2.moveTo(0, -br); for (let i = 1; i <= 4; i++) { const t = i / 4; x2.lineTo(hh * t, -br * (1 - t) * 1.05); x2.lineTo(hh * t, -br * (1 - t) * 0.6 - (i < 4 ? 0.25 : 0)); } for (let i = 4; i >= 1; i--) { const t = i / 4; x2.lineTo(hh * t, br * (1 - t) * 0.6 + (i < 4 ? 0.25 : 0)); x2.lineTo(hh * (t - 0.05), br * (1 - t) * 1.05); } x2.lineTo(0, br); }
     else x2.ellipse(hh * 0.5, 0, hh * 0.58, br, 0, 0, TAU);
     x2.fill();
     x2.fillStyle = rgba(bf[2], 0.26); x2.beginPath(); x2.arc(0, 0, br * 0.85, 0, TAU); x2.fill();
     x2.fillStyle = rgba(schatten, 0.26); x2.beginPath(); x2.arc(0, 0, br * 0.45, 0, TAU); x2.fill();
     x2.restore();
   }
-  const gl = x2.createRadialGradient(px(LAGER.feuer[0]), px(LAGER.feuer[1]), 0, px(LAGER.feuer[0]), px(LAGER.feuer[1]), 8 * M);
+  const gl = x2.createRadialGradient(px(LAGER.feuer[0]), pz(LAGER.feuer[1]), 0, px(LAGER.feuer[0]), pz(LAGER.feuer[1]), 8 * M);
   gl.addColorStop(0, 'rgba(255,168,70,.75)'); gl.addColorStop(0.35, 'rgba(255,130,50,.28)'); gl.addColorStop(1, 'rgba(255,120,40,0)');
-  x2.fillStyle = gl; x2.fillRect(px(LAGER.feuer[0] - 8), px(LAGER.feuer[1] - 8), 16 * M, 16 * M);
+  x2.fillStyle = gl; x2.fillRect(px(LAGER.feuer[0] - 8), pz(LAGER.feuer[1] - 8), 16 * M, 16 * M);
   const tex = new T.CanvasTexture(gross); tex.flipY = false; tex.anisotropy = 4;
 
-  const pos = [], uv = [], idx = [];
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { pos.push(i * ZELLE - FELD / 2, H[j * (N + 1) + i], j * ZELLE - FELD / 2); uv.push(i / N, j / N); }
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * (N + 1) + i; idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); }
-  const bg = new T.BufferGeometry();
-  bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); bg.setIndex(idx); bg.computeVertexNormals();
-  g.add(new T.Mesh(bg, new T.MeshLambertMaterial({ map: tex })));
+  /* Von Nahem reicht die große Zeichnung nicht: Eine kleine Struktur wiederholt sich darüber, und steile Hänge zeigen Gesteinsschichten */
+  const korn = document.createElement('canvas'); korn.width = korn.height = 256; const kc = korn.getContext('2d'), kd = kc.createImageData(256, 256), kr1 = rauschen(77), kw = wuerfel(78);
+  const kachel = (x, y, g) => { const u = x / 256, v = y / 256, a = kr1(x / g, y / g), b = kr1((x - 256) / g, y / g), d = kr1(x / g, (y - 256) / g), e = kr1((x - 256) / g, (y - 256) / g); return misch(misch(a, b, u), misch(d, e, u), v); };
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const v = klemm(128 + kachel(x, y, 22) * 34 + kachel(x, y, 7) * 40 + (kw() - 0.5) * 46, 20, 236), k = (y * 256 + x) * 4; kd.data[k] = kd.data[k + 1] = kd.data[k + 2] = v; kd.data[k + 3] = 255; }
+  kc.putImageData(kd, 0, 0); const kornTex = new T.CanvasTexture(korn); kornTex.wrapS = kornTex.wrapT = T.RepeatWrapping; kornTex.anisotropy = 4; w.kornTex = kornTex;
+  const [s1, s2] = (w.karte.schichten || [FM(revier.boden[3], '#ffffff', 0.07), FM(revier.boden[3], '#000000', 0.16)]).map(F), stark = w.karte.schichten ? 1 : 0.6;
+  const bodenStoff = new T.MeshLambertMaterial({ map: tex });
+  bodenStoff.onBeforeCompile = q => {
+    Object.assign(q.uniforms, { korn: { value: kornTex }, s1: { value: s1 }, s2: { value: s2 }, stark: { value: stark } });
+    q.vertexShader = 'varying vec3 ort; varying float steil;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n ort = position; steil = normal.y;');
+    q.fragmentShader = 'uniform sampler2D korn; uniform vec3 s1, s2; uniform float stark; varying vec3 ort; varying float steil;\n' + q.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float kn = texture2D(korn, ort.xz * .19).r, kf = texture2D(korn, ort.xz * .031).r;
+      float hang = smoothstep(.8, .58, steil + (kf - .5) * .16) * stark, band = ort.y * .5 + (kf - .5) * .9 + sin(ort.x * .09) * .5 + sin(ort.z * .11) * .5;
+      float fb = fract(band), st = smoothstep(.3, .36, fb) * smoothstep(.98, .92, fb) * .8 + .35 * step(.7, fract(band * .37));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(s1, s2, clamp(st, 0., 1.)), hang);
+      diffuseColor.rgb *= .62 + kn * .76;`);
+  };
+  /* Der Boden ist in Stücke von 64 m geteilt, damit nur gezeichnet wird, was im Bild ist */
+  const NB = nx + 1, hAt = (i, j) => H[klemm(j, 0, nz) * NB + klemm(i, 0, nx)], TEIL = 32;
+  for (let J = 0; J < nz; J += TEIL) for (let I = 0; I < nx; I += TEIL) {
+    const bi = Math.min(TEIL, nx - I), bj = Math.min(TEIL, nz - J), pos = [], nor = [], uv = [], idx = [];
+    for (let j = J; j <= J + bj; j++) for (let i = I; i <= I + bi; i++) {
+      const a = hAt(i - 1, j) - hAt(i + 1, j), b = hAt(i, j - 1) - hAt(i, j + 1), l = Math.hypot(a, ZELLE * 2, b);
+      pos.push(x0 + i * ZELLE, hAt(i, j), z0 + j * ZELLE); nor.push(a / l, (ZELLE * 2) / l, b / l); uv.push(i / nx, j / nz);
+    }
+    for (let j = 0; j < bj; j++) for (let i = 0; i < bi; i++) { const k = j * (bi + 1) + i; idx.push(k, k + bi + 1, k + 1, k + 1, k + bi + 1, k + bi + 2); }
+    const bg = new T.BufferGeometry(); bg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); bg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); bg.setIndex(idx);
+    g.add(new T.Mesh(bg, bodenStoff));
+  }
 
   /* ---------- Bäume zeichnen, in Stücken von 48 m ---------- */
   const wind = (st, art) => {
@@ -82,21 +111,21 @@ function baueWelt(revier, seed, fein) {
     st.customProgramCacheKey = () => art;
     return st;
   };
-  const baumStoff = wind(stoff(), 'position.y * position.y * .0016'), festStoff = stoff();
+  const baumStoff = wind(stoff(), 'position.y * position.y * .0016'), festStoff = stoff(), schilfStoff = wind(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'max(position.y, 0.) * .05');
   w.stuecke = [];
   const STK = 48, o = new T.Object3D();
   for (const typ in liste) {
     const fach = {};
-    for (const b of liste[typ]) (fach[Math.floor((b.x + 120) / STK) + ',' + Math.floor((b.z + 120) / STK)] ??= []).push(b);
+    for (const b of liste[typ]) (fach[Math.floor((b.x - x0) / STK) + ',' + Math.floor((b.z - z0) / STK)] ??= []).push(b);
     for (const k in fach) {
-      const l = fach[k], m = new T.InstancedMesh(typen[typ], typ === 'stein' || typ === 'stamm' ? festStoff : baumStoff, l.length);
+      const l = fach[k], m = new T.InstancedMesh(typen[typ], typ[0] === 's' && typ !== 'schilf' ? festStoff : typ === 'schilf' ? schilfStoff : baumStoff, l.length);
       l.forEach((b, i) => {
-        o.position.set(b.x, hoehe(b.x, b.z) - (typ === 'stein' ? 0.1 : 0.05), b.z); o.rotation.set(0, b.ry, 0); o.scale.setScalar(b.s); o.updateMatrix();
+        o.position.set(b.x, grund(b.x, b.z) - (typ === 'stein' ? 0.1 : 0.05), b.z); o.rotation.set(0, b.ry, 0); o.scale.setScalar(b.s); o.updateMatrix();
         m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setScalar(b.t));
       });
       m.frustumCulled = false; g.add(m);
       const [a, b] = k.split(',').map(Number);
-      w.stuecke.push({ m, kugel: new T.Sphere(new T.Vector3(a * STK - 120 + STK / 2, 5, b * STK - 120 + STK / 2), 40) });
+      w.stuecke.push({ m, kugel: new T.Sphere(new T.Vector3(a * STK + x0 + STK / 2, 6, b * STK + z0 + STK / 2), 46) });
     }
   }
 
@@ -114,7 +143,7 @@ function baueWelt(revier, seed, fein) {
       const mod = (v, q) => ((v % q) + q) % q;
       const X = x - GF + mod(a - x, GF * 2), Z = z - GF + mod(b - z, GF * 2), h = hoehe(X, Z);
       let q = s * glatt(GF, GF * 0.7, Math.hypot(X - x, Z - z)) * (0.55 + klemm(r3(X / 5, Z / 5) + 0.4, 0, 1));
-      if (h < WASSER + 0.25 || wegAbstand(X, Z) < 1.3 || Math.hypot(X - 80, Z + 1) < 6.5 || Math.hypot(X - x, Z - z) < 1.3) q = 0;
+      if (h < WASSER + 0.25 || w.eis.some(e => Math.hypot(X - e[0], Z - e[1]) < e[2]) || (w.stege.length && w.aufSteg(X, Z, 0.4) !== null) || wegAbstand(X, Z) < 1.3 || Math.hypot(X - 80, Z + 1) < 6.5 || Math.hypot(X - x, Z - z) < 1.3) q = 0;
       o.position.set(X, h, Z); o.rotation.set(0, ry, 0); o.scale.setScalar(q || 0.0001); o.updateMatrix(); gras.setMatrixAt(i, o.matrix);
     });
     gras.instanceMatrix.needsUpdate = true;
@@ -151,7 +180,8 @@ function baueWelt(revier, seed, fein) {
     sterne = new T.Points(sg, new T.PointsMaterial({ color: '#fff7e0', size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
     sterne.renderOrder = -9; sterne.frustumCulled = false; g.add(sterne);
   }
-  const bergStoff = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
+  /* Die fernen Berge wandern mit, damit man nie bei ihnen ankommt */
+  const bergStoff = new T.MeshBasicMaterial({ vertexColors: true, fog: false }), ferne = new T.Group(); g.add(ferne);
   [[370, 118, 0.3], [300, 82, 0.5], [225, 56, 0.72]].forEach(([R, hh, dunst], q) => {
     const m = new Netz(), K = 84, fuss = nebelF, grat = F(revier.himmel[1]).lerp(F(revier.himmel[0]), 0.62 - q * 0.05).lerp(F(revier.tanne.innen), q * 0.24).lerp(nebelF, (1 - dunst) * 0.55);
     const hz = i => { const a = (i % K) * 1.7; return hh * (0.5 + 0.5 * Math.abs(r1(a * 0.21 + q * 9, q * 5)) + 0.32 * r2(a * 0.9, q * 7) + (q === 2 ? 0.06 * (i % 2) : 0)); };
@@ -161,11 +191,12 @@ function baueWelt(revier, seed, fein) {
       m.aussen([p1[0] * 3, 0, p1[2] * 3], [p1[0], -10, p1[2]], [p2[0], -10, p2[2]], t1, fuss, fuss, hell);
       m.aussen([p1[0] * 3, 0, p1[2] * 3], [p2[0], -10, p2[2]], t2, t1, fuss, hell, hell);
     }
-    const b = new T.Mesh(m.bau(), bergStoff); b.material.side = T.DoubleSide; b.renderOrder = -8 + q; b.frustumCulled = false; g.add(b);
+    const b = new T.Mesh(m.bau(), bergStoff); b.material.side = T.DoubleSide; b.renderOrder = -8 + q; b.frustumCulled = false; b.material.depthWrite = false; ferne.add(b);
   });
   const wu = { zeit: w.zeit, tief: { value: F(revier.himmel[0]).lerp(F(revier.boden[2]), 0.45) }, hell: { value: F(revier.himmel[2]).lerp(F(revier.himmel[1]), 0.35) }, nebel: { value: szene.fog.color }, sicht: { value: new T.Vector2(...revier.sicht) }, sonne: hu.sonne, sf: hu.hof };
-  for (const [wx, wz, wr] of revier.wasser) {
-    const m = new T.Mesh(new T.CircleGeometry(wr * 1.42, 28).rotateX(-Math.PI / 2), new T.ShaderMaterial({
+  /* Eine einzige Wasserfläche: Zu sehen ist sie nur, wo der Boden tiefer liegt */
+  if (w.wasser.length) {
+    const m = new T.Mesh(new T.PlaneGeometry(breite, tiefe).rotateX(-Math.PI / 2), new T.ShaderMaterial({
       uniforms: wu, transparent: true,
       vertexShader: 'varying vec3 p; varying vec3 q; void main(){ vec4 w = modelMatrix * vec4(position,1.); p = w.xyz; q = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec3 p; varying vec3 q; uniform float zeit; uniform vec3 tief, hell, nebel, sonne, sf; uniform vec2 sicht;
@@ -175,7 +206,17 @@ function baueWelt(revier, seed, fein) {
           vec3 rf = reflect(v, normalize(vec3(r * .1, 1., r * .07))); c += sf * pow(max(dot(rf, sonne), 0.), 60.) * .8;
           c += step(.93, r) * .1; gl_FragColor = vec4(mix(c, nebel, smoothstep(sicht.x, sicht.y, l)), .92); }`,
     }));
-    m.position.set(wx, WASSER, wz); g.add(m);
+    m.position.set(x0 + breite / 2, WASSER, z0 + tiefe / 2); m.renderOrder = 0.5; g.add(m);
+  }
+  /* Glut in den Spalten: ein heller Kern und ein Schein darum */
+  const glutStoffe = [];
+  for (const [b, farbe, deck, hoch] of [[1.5, '#ff3a10', 0.3, 0.05], [0.3, '#ffb14a', 1, 0.07]]) {
+    if (!w.glut.length) break; const n = new Netz(), f = F('#ffffff'), z = wuerfel(21);
+    for (const linie of w.glut) { let vor = null; for (let i = 1; i < linie.length; i++) { const [ax, az] = linie[i - 1], [bx, bz] = linie[i], l = Math.hypot(bx - ax, bz - az), st = Math.ceil(l / 1.3); for (let k = 0; k < st; k++) {
+      const t = k / st, x = misch(ax, bx, t) + (z() - 0.5) * 1.1, y = misch(az, bz, t) + (z() - 0.5) * 1.1, br = b * (0.35 + z() * 0.65), nxx = -(bz - az) / l, nzz = (bx - ax) / l, a = [x + nxx * br, 0, y + nzz * br], d = [x - nxx * br, 0, y - nzz * br];
+      for (const q of [a, d]) q[1] = grund(q[0], q[2]) + hoch; if (vor) { n.dreieck(vor[0], a, vor[1], f); n.dreieck(vor[1], a, d, f); } vor = [a, d];
+    } } }
+    const st = new T.MeshBasicMaterial({ color: farbe, transparent: true, opacity: deck, side: T.DoubleSide, depthWrite: false, blending: deck < 1 ? T.AdditiveBlending : T.NormalBlending }); const m = new T.Mesh(n.bau(), st); m.renderOrder = 1; g.add(m); glutStoffe.push([st, F(farbe)]);
   }
 
   /* ---------- Was durch die Luft fliegt ---------- */
@@ -209,6 +250,12 @@ function baueWelt(revier, seed, fein) {
   w.feuer = stelle(baueFeuer(), ...LAGER.feuer);
   stelle(baueKiste(), ...LAGER.kiste, -1.9);
   stelle(baueSchild(revier.name), ...LAGER.schild, Math.PI / 2 - 0.5);
+  /* Stege, Pfeilkisten und die besonderen Orte dieser Karte (orte.js) */
+  w.lichter = [];
+  for (const s of w.stege) g.add(new T.Mesh(baueSteg(s, grund, revier), stoff()));
+  for (const [x, z] of w.kisten.slice(1)) stelle(baueKiste(), x, z, zu() * TAU);
+  for (const o of w.orte) { const m = baueOrt(o, w, revier); if (m) { m.position.set(o.x, o.y, o.z); m.rotation.y = o.w; g.add(m); } }
+  if (revier.id === 'schwarzmoor') baueIrrlichter(w);
   /* Was die anderen zurückgelassen haben */
   stelle(baueZelt(), w.zelt.x, w.zelt.z, w.zelt.w);
   w.warnungen.forEach((s, i) => stelle(baueWarnung(s.text, wuerfel(i + 3)), s.x, s.z, s.w));
@@ -234,7 +281,7 @@ function baueWelt(revier, seed, fein) {
   w.schritt = (zeit, kamera, pxHoehe) => {
     w.zeit.value = zeit;
     const p = kamera.position;
-    himmel.position.copy(p); if (sterne) sterne.position.copy(p);
+    himmel.position.copy(p); ferne.position.set(p.x, 0, p.z); if (sterne) sterne.position.copy(p);
     lu.auge.value.copy(p); lu.gr.value = pxHoehe / 900;
     w.graeser(p.x, p.z);
     w.feuer.userData.flammen.forEach((f, i) => { f.scale.set(1 + Math.sin(zeit * 9 + i * 2) * 0.12, 0.9 + Math.sin(zeit * 13 + i * 1.7) * 0.2, 1 + Math.cos(zeit * 8 + i) * 0.12); f.rotation.y = zeit * (1 + i); });
@@ -244,6 +291,7 @@ function baueWelt(revier, seed, fein) {
     w.lampe.intensity = w.lampeSoll * w.flacker; w.licht.ld.value.copy(vorn); w.licht.li.value = w.lampe.intensity;
     w.feuerLicht.intensity = w.feuerSoll * (0.85 + Math.sin(zeit * 11) * 0.08 + Math.sin(zeit * 17.3) * 0.07);
     frust.setFromProjectionMatrix(pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
+    for (const l of w.lichter) l(zeit, heiss ? 0 : dunkel, p); for (const [st, f] of glutStoffe) st.color.copy(f).multiplyScalar(0.75 + 0.25 * Math.sin(zeit * 1.3 + f.g * 9) * Math.sin(zeit * 0.7));
     const weit = revier.sicht[1] + 40;
     for (const s of w.stuecke) s.m.visible = s.kugel.center.distanceTo(p) < weit && frust.intersectsSphere(s.kugel);
   };
@@ -281,7 +329,7 @@ function baueWelt(revier, seed, fein) {
     if (m.geometry) m.geometry.dispose();
     for (const s of [m.material].flat()) if (s && s !== waermeStoff) { s.map?.dispose(); s.dispose(); }
     if (m.isInstancedMesh) m.dispose();
-  });
+  }) || kornTex.dispose();
   w.wahl = zu;
   return w;
 }

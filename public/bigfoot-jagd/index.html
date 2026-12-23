@@ -58,6 +58,13 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 .neben{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .neben button{padding:0 2px;font-size:clamp(11.5px,3.4vw,14px)!important;min-height:52px;border-radius:9px;background:var(--wald2);display:grid;justify-items:center;align-content:center;gap:1px;font-size:14px;font-weight:700}
 
+/* Karte */
+#bKarte{position:absolute;left:calc(16px + var(--l));top:calc(112px + var(--o));width:92px;padding:5px 5px 2px;background:#f3e4bb;color:#3a2210;border-radius:4px;box-shadow:0 5px 12px rgba(0,0,0,.45);transform:rotate(-3deg);pointer-events:auto;font-size:13px;font-weight:800;line-height:1.5}
+#bKarte canvas{width:100%;display:block}
+.karte{width:100%;display:block;border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.legende{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--matt);margin:9px 0 14px}.legende i{width:11px;height:11px;border-radius:2px}.legende i.weg{background:none;border-top:3px dashed #c79a5b;width:22px;height:0;margin-left:12px;border-radius:0}
+#ort{position:absolute;left:0;right:0;top:32%;text-align:center;font-size:clamp(23px,7vw,34px);font-weight:800;letter-spacing:.01em;line-height:1.1;text-shadow:0 2px 12px rgba(0,0,0,.85);opacity:0;pointer-events:none;padding:0 20px;text-wrap:balance}
+#ort.an{animation:ort 3.4s both}@keyframes ort{0%{opacity:0;letter-spacing:.06em}18%,70%{opacity:1;letter-spacing:.01em}100%{opacity:0}}
 /* Figurenwahl */
 .kann{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:center;min-height:86px}
 .kann>span{width:52px;height:52px;border-radius:50%;background:var(--creme);color:var(--wald);display:grid;place-items:center}.kann svg{width:30px;height:30px}
@@ -83,7 +90,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 .oben{position:absolute;top:calc(10px + var(--o));left:calc(12px + var(--l));right:calc(12px + var(--r));display:grid;grid-template-columns:92px 1fr 92px;align-items:start}
 #herzen{display:flex;gap:2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 #herzen svg{width:22px;height:22px;fill:#e5332a;stroke:#5a0d0a;stroke-width:1.6}#herzen svg:first-child:nth-last-child(n+4),#herzen svg:first-child:nth-last-child(n+4)~svg{width:18px;height:18px}#herzen svg.leer{fill:rgba(10,18,16,.55);stroke:var(--creme)}
-#kompass{width:100%;max-width:340px;height:44px;margin:auto;display:block}
+#kompass{pointer-events:auto;cursor:pointer;width:100%;max-width:340px;height:44px;margin:auto;display:block}
 .rechts{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
 .rechts button{width:44px;height:44px;margin:-4px -4px 0 0;border-radius:50%;background:rgba(14,30,26,.72);display:grid;place-items:center}
 .laerm{position:absolute;left:calc(12px + var(--l));top:calc(46px + var(--o));display:flex;align-items:flex-end;gap:3px;color:var(--creme);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
@@ -180,7 +187,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 @media(orientation:landscape) and (max-height:560px){
   #team{top:calc(74px + var(--o));max-width:180px}#pLobby{max-height:none}#menu .neben{gap:5px}.kann{min-height:0}
   #menu{flex-direction:row}.brett{margin-top:calc(26px + var(--o));padding:10px 18px 8px}h1{font-size:34px}
-  .kopf{flex:1;justify-content:flex-start;gap:14px}
+  .kopf{flex:1;justify-content:flex-start;gap:14px}#bKarte{top:calc(98px + var(--o));width:84px}#ort{top:24%;font-size:26px}
   .revier{width:min(46%,390px);align-content:center;overflow-y:auto;gap:9px;padding-block:10px;padding-left:18px}.wahl h2{font-size:24px}#rText{font-size:14.5px;min-height:0;line-height:1.3}.haupt{min-height:50px}.neben button{min-height:46px}
   .schluss{grid-template-columns:150px 1fr}
 }
@@ -221,7 +228,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 <canvas id="bild" aria-label="Bigfoot-Jagd, 3D-Ansicht"></canvas>
 
 <main id="menu" hidden>
-  <div class="kopf"><div class="brett"><h1>Bigfoot-Jagd</h1></div><div class="eck"><div class="geld" id="geld">$0</div><claude-share hidden><button class="teilen" aria-label="Spiel teilen"><svg class="i"><use href="#i-teilen"/></svg></button></claude-share></div></div>
+  <div class="kopf"><div class="brett"><h1>Bigfoot-Jagd</h1></div><button id="bKarte" aria-label="Karte ansehen"><canvas id="karteKlein"></canvas><span>Karte</span></button><div class="eck"><div class="geld" id="geld">$0</div><claude-share hidden><button class="teilen" aria-label="Spiel teilen"><svg class="i"><use href="#i-teilen"/></svg></button></claude-share></div></div>
   <section class="revier" id="pRevier" aria-live="polite">
     <div class="wahl">
       <button id="zurueck" aria-label="Voriges Revier"><svg class="i"><use href="#i-links"/></svg></button>
@@ -262,6 +269,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
   <div id="kreuz"><svg class="i"><circle cx="12" cy="12" r="1.200" fill="currentColor" stroke="none"/><path d="M12 2.500v4.500M12 17v4.500M2.500 12H7M17 12h4.500"/></svg></div>
   <div class="oben"><div id="herzen"></div><canvas id="kompass"></canvas><div class="rechts"><span id="uhr"></span><button id="pause" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></button></div></div>
   <div class="laerm" id="laerm"><svg class="i"><use href="#i-ohr"/></svg></div>
+  <div id="ort" aria-live="polite"></div>
   <ul id="team"></ul>
   <div id="lage" role="status"></div>
   <div id="wach" hidden><span id="wName"></span><div><i id="wBalken"></i></div></div>
@@ -292,11 +300,13 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>if (!window.THREE) document.getElementById('ladetext').textContent = 'Die 3D-Technik konnte nicht geladen werden. Prüf deine Internetverbindung und lade neu.';</script>
 <script src="rechnen.js"></script>
+<script src="karten.js"></script>
 <script src="gelaende.js"></script>
 <script src="regeln.js"></script>
 <script src="wesen.js"></script>
 <script src="bau.js"></script>
 <script src="figuren.js"></script>
+<script src="orte.js"></script>
 <script src="welt.js"></script>
 <script src="ton.js"></script>
 <script src="basis.js"></script>

@@ -4,10 +4,10 @@
 const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 
 const ORDNER = process.env.SPIEL_ORDNER || path.join(__dirname, '..', 'public', 'bigfoot-jagd');
-for (const f of ['rechnen.js', 'gelaende.js', 'regeln.js', 'wesen.js']) vm.runInThisContext(fs.readFileSync(path.join(ORDNER, f), 'utf8'), { filename: path.join(ORDNER, f) });
+for (const f of ['rechnen.js', 'karten.js', 'gelaende.js', 'regeln.js', 'wesen.js']) vm.runInThisContext(fs.readFileSync(path.join(ORDNER, f), 'utf8'), { filename: path.join(ORDNER, f) });
 
 module.exports = {
   ORDNER,
-  ...vm.runInThisContext(`({ klemm, misch, winkelDiff, REVIERE, RAND, WASSER, LAGER, baueGelaende, AUSRUESTUNG, FIGUREN, JAGDZEIT, PFEILE, PFEIL_TEMPO, TEAM_MAX,
+  ...vm.runInThisContext(`({ klemm, misch, winkelDiff, REVIERE, KARTEN, WASSER, LAGER, baueGelaende, AUSRUESTUNG, FIGUREN, JAGDZEIT, PFEILE, PFEIL_TEMPO, TEAM_MAX,
     NAME_A, NAME_B, ZURUFE, LOBBY_WORTE, werteVon, neuesWesen, neueTiere, ZUSTAENDE, VERBORGEN, RUHIG, AUGE_H })`),
 };

@@ -1,7 +1,7 @@
 'use strict';
 /* Bigfoot-Jagd – Spielregeln, die Spiel und Spielserver gemeinsam brauchen: Ausrüstung, Figuren, Namen, Zurufe. */
 
-const JAGDZEIT = 720, PFEILE = 8, PFEIL_TEMPO = 95;
+const JAGDZEIT = 900, PFEILE = 8, PFEIL_TEMPO = 95;
 
 const AUSRUESTUNG = [
   { id: 'pfeil', bild: 'schuss', name: 'Stärkere Pfeile', text: 'Machen das Wesen schneller müde.', preis: [250, 600, 1200], wert: [1, 1.4, 1.8, 2.4] },

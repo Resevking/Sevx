@@ -85,7 +85,7 @@ class Lobby {
     this.dauer += dt; if (this.koUhr > 0 && (this.koUhr -= dt) <= 0) { this.koUhr = 0; if (this.jaeger.filter(p => p.ws).every(p => p.liegt)) return this.ende('ko'); }
     if (this.t.zustand !== 'betaeubt') { this.zeit -= dt; if (this.zeit <= 0) return this.ende('zeit'); } else if (!this.fang) this.fang = this.dauer;
     this.wesen.schritt(dt); this.tiere.schritt(dt); if (this.zustand !== 'jagd') return;
-    this.takt++; const t = this.t; this.bilder.push({ zeit: jetzt, x: t.x, z: t.z, sink: t.sink }); if (this.bilder.length > 36) this.bilder.shift(); if (this.takt % SENDE_JEDEN === 0) this.schickeBilder();
+    this.takt++; const t = this.t; this.bilder.push({ zeit: jetzt, x: t.x, z: t.z, sink: t.sink, y: Math.max((t.zustand === 'tauchen' ? this.welt.grund : this.welt.hoehe)(t.x, t.z), G.WASSER - 0.9) }); if (this.bilder.length > 36) this.bilder.shift(); if (this.takt % SENDE_JEDEN === 0) this.schickeBilder();
   }
   /* Aufhelfen, von selbst aufwachen, Nuri erholt sich */
   pflegen(p, dt) {
@@ -125,7 +125,7 @@ class Lobby {
     if (![x, z, blick, nick, hoch, v, laerm, marken, halb].every(zahl)) return; const jetzt = Date.now(), dt = Math.min(2, (jetzt - p.letztes) / 1000); p.letztes = jetzt;
     p.blick = blick % 7; p.nick = G.klemm(nick, -1.4, 1.4); p.halb = G.klemm(halb, 0.05, 1.3); if (p.liegt) return;
     /* Niemand ist schneller als seine Beine (und ein Stoß vom Bigfoot) */
-    p.spiel = Math.min(6, (p.spiel ?? 3) + dt * 9.5 * p.werte.tempo); const d = Math.hypot(x - p.x, z - p.z); if (d > p.spiel || Math.hypot(x, z) > G.RAND + 2) { if (jetzt - (p.gerufen || 0) > 250) { p.gerufen = jetzt; p.aus.push(['zurueck', rund(p.x), rund(p.z)]); } return; }
+    p.spiel = Math.min(6, (p.spiel ?? 3) + dt * 9.5 * p.werte.tempo); const d = Math.hypot(x - p.x, z - p.z); if (d > p.spiel || this.welt.aussen(x, z) > 2) { if (jetzt - (p.gerufen || 0) > 250) { p.gerufen = jetzt; p.aus.push(['zurueck', rund(p.x), rund(p.z)]); } return; }
     p.spiel -= d; p.x = x; p.z = z; p.hoch = G.klemm(hoch, 0.9, 1.75); p.v = G.klemm(v, 0, 12); p.laerm = G.klemm(laerm, 0, 60); p.schleicht = !!(marken & 1); p.dunkel = !!(marken & 16);
   }
   zuruf(p, i) { const jetzt = Date.now(); if (!eintrag(G.ZURUFE, i) || jetzt - p.letzterZuruf < 1200) return; p.letzterZuruf = jetzt; this.allen(['zuruf', p.id, i], p.id); }
@@ -144,7 +144,7 @@ Lobby.prototype.befehle = {
     const s = p.schuesse.get(nr); if (!s) return; p.schuesse.delete(nr); const jetzt = Date.now(), o = this.t.o; if (jetzt - s.zeit > 2200) return;
     for (const b of this.bilder) {
       const dx = b.x - s.x, dz = b.z - s.z, fl = Math.hypot(s.rx, s.rz) || 1, l = (dx * s.rx + dz * s.rz) / (fl * fl); if (l < 0 || l > 112) continue; const quer = Math.abs(dx * s.rz - dz * s.rx) / fl; if (quer > 1.3 * o.groesse + 0.6) continue;
-      const fuss = Math.max(this.welt.hoehe(b.x, b.z), G.WASSER - 0.9) - b.sink, h = s.y + s.ry * l - fuss; if (h < -0.8 || h > 2.6 * o.groesse + 1) continue;
+      const fuss = b.y - b.sink, h = s.y + s.ry * l - fuss; if (h < -0.8 || h > 2.6 * o.groesse + 1) continue;
       if ((b.sink > 0.8 ? [G.AUGE_H + 0.06] : [1.45, 2.1, 0.75]).some(k => this.welt.freieSicht({ x: s.x, y: s.y, z: s.z }, { x: b.x, y: fuss + k * o.groesse, z: b.z }))) { this.wesen.getroffen(p, p.werte.pfeil, s.frei); return; }
     }
   },
@@ -154,7 +154,7 @@ Lobby.prototype.befehle = {
   n(p, [, x, z]) { if (p.netz > 0 && this.vorne(p, x, z)) { p.netz--; this.wesen.netzLegen(x, z); } },
   r(p) { const jetzt = Date.now(); if (jetzt - p.letzterRuf < 20000) return; p.letzterRuf = jetzt; this.wesen.rufen(p); },
   f(p, [, id]) { const f = this.wesen.funde.find(q => q.id === id); if (f && Math.hypot(f.x - p.x, f.z - p.z) < 4) this.wesen.finden(p, id); },
-  a(p) { if (Math.hypot(p.x - G.LAGER.kiste[0], p.z - G.LAGER.kiste[1]) < 4.5) p.pfeile = Math.max(p.pfeile, G.PFEILE); },
+  a(p) { if (this.welt.kisten.some(k => Math.hypot(p.x - k[0], p.z - k[1]) < 4.5)) p.pfeile = Math.max(p.pfeile, G.PFEILE); },
   h(p, [, id]) { const q = this.spieler.get(id); if (q?.liegt && q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 3.4) p.hilft = id; },
   x(p) { const t = this.t; if (t.zustand === 'betaeubt' && !t.ufer && Math.hypot(t.x - p.x, t.z - p.z) < 3.1 * t.o.groesse + 1.5) this.ende('sieg'); },
 };

@@ -5,7 +5,7 @@ const WebSocket = require('ws'), G = require('../spielteile');
 class Spieler {
   constructor(adresse, opt = {}) { Object.assign(this, { adresse, opt, empfangen: 0, bytes: 0, ereignisse: [], wartet: [], zustand: 'lager', gegner: null, andere: new Map(), nr: 0, letzterSchuss: 0, fliegend: [], treffer: 0, luecken: [] }); }
   async rein(...n) { await this.auf(); const p = this.warteAuf('du', 'fehler'); this.senden(...n); return p; }
-  auf() { return new Promise((ja, nein) => { this.ws = new WebSocket(this.adresse.replace(/^http/, 'ws') + '/funk', { origin: this.adresse }); this.ws.on('open', ja); this.ws.on('error', nein); this.ws.on('close', c => { this.zuCode = c; this.warteFertig('zu', c); }); this.ws.on('message', d => { this.empfangen++; this.bytes += d.length; const n = JSON.parse(d); this[n[0]]?.(...n.slice(1)); this.warteFertig(...n); }); }); }
+  async auf() { const f = this.opt.fassung ?? (await (await fetch(this.adresse + '/status')).json()).fassung; return new Promise((ja, nein) => { this.ws = new WebSocket(this.adresse.replace(/^http/, 'ws') + '/funk?f=' + f, { origin: this.adresse }); this.ws.on('open', ja); this.ws.on('error', nein); this.ws.on('close', c => { this.zuCode = c; this.warteFertig('zu', c); }); this.ws.on('message', d => { this.empfangen++; this.bytes += d.length; const n = JSON.parse(d); this[n[0]]?.(...n.slice(1)); this.warteFertig(...n); }); }); }
   senden(...n) { if (this.ws?.readyState === 1) this.ws.send(JSON.stringify(n)); }
   warteAuf(...arten) { return new Promise((ja, nein) => { const w = { arten, ja, uhr: setTimeout(() => nein(new Error('Keine Antwort: ' + arten)), this.opt.geduld || 6000) }; this.wartet.push(w); }); }
   warteFertig(...n) { this.wartet = this.wartet.filter(w => { if (!w.arten.includes(n[0])) return true; clearTimeout(w.uhr); w.ja(n); return false; }); }
@@ -31,11 +31,11 @@ class Spieler {
       const t = this.tier, z = G.ZUSTAENDE[t[4]], liegt = [...this.andere.values()].find(q => q[7] & 2), ziel = liegt || { 1: t[0], 2: t[1] }, d = Math.hypot(ziel[1] - this.x, ziel[2] - this.z), dt2 = Math.hypot(t[0] - this.x, t[1] - this.z);
       if (liegt && d < 2.6) { this.senden('h', liegt[0]); return this.melde(0); }
       if (z === 'betaeubt' && dt2 < 2.6) { this.senden('x'); return this.melde(0); }
-      const kx = this.x, kz = this.z, w = Math.atan2(ziel[1] - this.x, ziel[2] - this.z) + (this.fest > 0 ? this.quer : 0), v = 5.6; this.fest -= dt;
+      const kx = this.x, kz = this.z, [ux, uz] = this.welt.umweg(kx, kz, ziel[1], ziel[2]), w = Math.atan2(ux - this.x, uz - this.z) + (this.fest > 0 ? this.quer : 0), v = 5.6; this.fest -= dt;
       if (liegt || z === 'betaeubt' || d > 24 || !this.sieht()) { const p = { x: this.x + Math.sin(w) * v * dt, z: this.z + Math.cos(w) * v * dt }; this.welt.stossen(p, 0.42); this.x = p.x; this.z = p.z; this.laerm = Math.max(this.laerm, 14); if (Math.hypot(this.x - kx, this.z - kz) < v * dt * 0.4 && this.fest <= 0) { this.fest = 0.9; this.quer = Math.random() < 0.5 ? -1.4 : 1.4; } }
       this.blick = Math.atan2(-(t[0] - this.x), -(t[1] - this.z)); this.melde(1);
       if (!liegt && z !== 'betaeubt' && this.pfeile > 0 && jetzt - this.letzterSchuss > 2700 && dt2 < 40 && this.sieht()) this.schuss(dt2);
-      if (this.pfeile <= 0) { if (Math.hypot(this.x - G.LAGER.kiste[0], this.z - G.LAGER.kiste[1]) < 3) { this.senden('a'); this.pfeile = 8; } else this.pfeile = -1; }
+      if (this.pfeile <= 0) { if (this.welt.kisten.some(k => Math.hypot(this.x - k[0], this.z - k[1]) < 3)) { this.senden('a'); this.pfeile = 8; } else this.pfeile = -1; }
     }, 66);
   }
   hoehe(x, z) { return Math.max(this.welt.hoehe(x, z), G.WASSER - 0.9); }

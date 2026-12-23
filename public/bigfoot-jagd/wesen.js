@@ -18,7 +18,9 @@ function neuesWesen(t, welt, jaeger, aus) {
 
   /* ---------- Orte und Blicke ---------- */
   const boden = (x, z) => Math.max(welt.hoehe(x, z), WASSER - 0.9);
-  const fuss = () => boden(t.x, t.z) - t.sink;
+  /* Taucht er, schwimmt er unter den Stegen durch */
+  const unterIhm = () => (t.zustand === 'tauchen' ? Math.max(welt.grund(t.x, t.z), WASSER - 0.9) : boden(t.x, t.z));
+  const fuss = () => unterIhm() - t.sink;
   const koerper = h => { p2.x = t.x; p2.y = fuss() + h * o.groesse; p2.z = t.z; return p2; };
   const augeVon = p => { p1.x = p.x; p1.y = boden(p.x, p.z) + p.hoch; p1.z = p.z; return p1; };
   const dabei = () => jaeger.filter(p => p.da);
@@ -59,6 +61,8 @@ function neuesWesen(t, welt, jaeger, aus) {
     t.ziel = q;
   }
   function laufen(zx, zz, tempo, wende, dt) {
+    /* Liegt der Fels dazwischen, geht er außen herum */
+    t.umUhr = (t.umUhr || 0) - dt; if (t.umUhr < 0 || !t.um) { t.umUhr = 0.35; const u = welt.umweg(t.x, t.z, zx, zz); t.um = u[0] === zx && u[1] === zz ? 0 : u; } if (t.um) [zx, zz] = t.um;
     let soll = Math.atan2(zx - t.x, zz - t.z);
     /* Bäume voraus umgehen */
     for (const a of [0, 0.5, -0.5, 1, -1]) {
@@ -95,9 +99,9 @@ function neuesWesen(t, welt, jaeger, aus) {
     if (o.eigen === 'taucher' && t.zustand !== 'flucht' && zufall() < 0.5 && tauchenAn()) return;
     wechsel('flucht', dauer + zufall() * 2);
     const alle = dabei(), a = zu(t.opfer) + Math.PI; let bester = null, wertB = -1e9;
-    for (let i = 0; i < 12; i++) {
-      const b = a + streu(2.4), l = 62 + zufall() * 26, x = t.x + Math.sin(b) * l, z = t.z + Math.cos(b) * l;
-      const q = Math.min(...alle.map(p => Math.hypot(x - p.x, z - p.z))) - Math.max(0, Math.hypot(x, z) - 90) * 6 - welt.tief(x, z) * 30 - (Math.hypot(x - 80, z) < 26 ? 40 : 0);
+    for (let i = 0; i < 20; i++) {
+      const b = a + streu(i < 12 ? 2.4 : 5), l = (i < 12 ? 62 : 38) + zufall() * 26, x = t.x + Math.sin(b) * l, z = t.z + Math.cos(b) * l;
+      const q = Math.min(...alle.map(p => Math.hypot(x - p.x, z - p.z))) - Math.max(0, welt.aussen(x, z) + 10) * 6 - welt.tief(x, z) * 30 - (Math.hypot(x - 80, z) < 26 ? 40 : 0);
       if (q > wertB) { wertB = q; bester = { x, z }; }
     }
     t.ziel = bester; t.aufmerk = 0.6; t.schub = 2.6;
@@ -239,7 +243,7 @@ function neuesWesen(t, welt, jaeger, aus) {
     if (sichtbar(t.x, t.z, hoch, 0.1)) return false;
     for (let i = 0; i < 48; i++) {
       const a = richtung + streu(i < 30 ? faecher : TAU), e = w + streu(breite), x = p.x + Math.sin(a) * e, z = p.z + Math.cos(a) * e, q = welt.stossen({ x, z }, 0.8);
-      if (Math.hypot(q.x - x, q.z - z) > 1.2 || Math.hypot(q.x, q.z) > 96 || Math.hypot(q.x - 80, q.z) < 11 || welt.tief(q.x, q.z) > 0) continue;
+      if (Math.hypot(q.x - x, q.z - z) > 1.2 || welt.aussen(q.x, q.z) > -3 || Math.hypot(q.x - 80, q.z) < 11 || welt.tief(q.x, q.z) > 0) continue;
       if (jaeger.some(k => k.da && k !== p && Math.hypot(k.x - q.x, k.z - q.z) < Math.min(6, w * 0.8)) || sichtbar(q.x, q.z, hoch, 0.15)) continue;
       if (frei && i < 34) { p3.x = q.x; p3.y = welt.hoehe(q.x, q.z) + 1.9; p3.z = q.z; if (!welt.freieSicht(augeVon(p), p3)) continue; }
       t.x = q.x; t.z = q.z; t.w = zu(p); t.v = 0; return true;
@@ -252,7 +256,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   const guckSeite = (b, p) => { const s = zufall() < 0.5 ? -1 : 1; for (const q of [s, -s]) { const v = versteckOrt(b, p, q); p3.x = v.x; p3.y = welt.hoehe(v.x, v.z) + 2.1; p3.z = v.z; if (welt.freieSicht(augeVon(p), p3)) return q; } return 0; };
   function versteckenAn() {
     const p = t.opfer, l = [];
-    for (const b of welt.tannen) { const e = Math.hypot(b.x - p.x, b.z - p.z); if (e > 11 && e < 27 && b.s < 1.32 && b !== t.baum && Math.hypot(b.x, b.z) < 98) l.push([b, Math.hypot(b.x - t.x, b.z - t.z) * 0.6 + Math.abs(e - 17) + winkelZu(p, b.x, b.z) * 3 + zufall() * 7]); }
+    for (const b of welt.tannen) { const e = Math.hypot(b.x - p.x, b.z - p.z); if (e > 11 && e < 27 && b.s < 1.32 && b !== t.baum && welt.aussen(b.x, b.z) < -3) l.push([b, Math.hypot(b.x - t.x, b.z - t.z) * 0.6 + Math.abs(e - 17) + winkelZu(p, b.x, b.z) * 3 + zufall() * 7]); }
     const b = l.sort((q, r) => q[1] - r[1]).slice(0, 14).find(q => guckSeite(q[0], p))?.[0]; if (!b) return false;
     const neu = t.zustand !== 'verstecken', rest = t.zt; wechsel('verstecken', neu ? 42 : rest); if (neu) t.mal = 0;
     Object.assign(t, { baum: b, da: false, guckt: 0, guckUhr: 0, ertappt: 0, unterwegs: 0, aufmerk: 0.6 }); return true;
@@ -295,13 +299,13 @@ function neuesWesen(t, welt, jaeger, aus) {
 
   /* Der Moorschlinger: nur die Augen über Wasser, und er kommt dorthin, wo jemand am Ufer steht */
   function tauchenAn() {
-    const p = t.opfer; let see = null, bester = 24; for (const s of welt.revier.wasser) { const e = Math.hypot(p.x - s[0], p.z - s[1]) - s[2]; if (e < bester && Math.hypot(t.x - s[0], t.z - s[1]) < 70) { bester = e; see = s; } } if (!see) return false;
+    const p = t.opfer; let see = null, bester = 24; for (const s of welt.wasser) { const e = Math.hypot(p.x - s[0], p.z - s[1]) - s[2]; if (e < bester && Math.hypot(t.x - s[0], t.z - s[1]) < 70) { bester = e; see = s; } } if (!see) return false;
     wechsel('tauchen', 46); Object.assign(t, { see, nass: false, unten: 0, versatz: 0, ertappt: 0, erkannt: false, blubb: 1, aufmerk: 0.6 }); return true;
   }
   function tauchen(dt, p, d) {
     const [sx, sz, sr] = t.see, g = o.groesse, vomSee = Math.hypot(p.x - sx, p.z - sz), a = Math.atan2(p.x - sx, p.z - sz) + t.versatz, r = klemm(vomSee - 3, 0, sr * 0.72), zx = sx + Math.sin(a) * r, zz = sz + Math.cos(a) * r;
     if (!t.nass) { laufen(sx, sz, 5.4, 3.6, dt); if (welt.tief(t.x, t.z) > 0.9) { t.nass = true; ton('platsch', t.x, t.z, 1); aus('spritzt', null, t.x, t.z, 18); } else if (t.fest > 1.4 || t.zt < 22) genug(); return; }
-    t.unten -= dt; t.blubb -= dt; t.sinkSoll = boden(t.x, t.z) - WASSER - 0.16 + AUGE_H * g + (t.unten > 0 ? 0.7 : 0);
+    t.unten -= dt; t.blubb -= dt; t.sinkSoll = unterIhm() - WASSER - 0.16 + AUGE_H * g + (t.unten > 0 ? 0.7 : 0);
     const s = t.unten < -0.4 ? seher(t.x, t.z, 0.2) : [], direkt = s.some(q => winkelZu(q, t.x, t.z) < 0.14); gleiten(zx, zz, t.unten > 0 ? 4.4 : direkt ? 0 : 1.5, dt); zuwenden(dt, 4);
     if (t.blubb < 0) { t.blubb = 2 + zufall() * 2; ton('blubbern', t.x, t.z, 0.6); }
     if (s.length && !t.erkannt) { t.erkannt = true; for (const q of s) { aus('schreck', q.id, klemm(1 - weit(q) / 36, 0.3, 0.8)); hinweis(q, 'Augen im Wasser! Weg vom Ufer!'); } }
@@ -365,7 +369,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* Im Wasser schläft er nicht ein, sondern torkelt erst ans nächste Ufer */
   function ufer() {
     t.ufer = null; if (welt.tief(t.x, t.z) < 0.05) return;
-    for (let r = 1.5; r < 45; r += 1.5) for (let i = 0; i < 20; i++) { const x = t.x + Math.cos(i * 0.314) * r, z = t.z + Math.sin(i * 0.314) * r; if (welt.hoehe(x, z) > WASSER + 0.25 && Math.hypot(x, z) < 100) { t.ufer = welt.stossen({ x, z }, 1); return; } }
+    for (let r = 1.5; r < 45; r += 1.5) for (let i = 0; i < 20; i++) { const x = t.x + Math.cos(i * 0.314) * r, z = t.z + Math.sin(i * 0.314) * r; if (welt.hoehe(x, z) > WASSER + 0.25 && welt.aussen(x, z) < -2) { t.ufer = welt.stossen({ x, z }, 1); return; } }
   }
   function getroffen(p, kraft, ueberrascht) {
     if (t.zustand === 'betaeubt') return false; const vor = t.zustand, opfer = t.opfer;
@@ -394,16 +398,19 @@ function neuesWesen(t, welt, jaeger, aus) {
   function anfang(neuling) {
     Object.assign(t, { zustand: 'wandern', zt: 0, v: 0, fest: 0, aufmerk: 0, sichtUhr: 0, ziel: null, ufer: null, max: o.leben * j.faktor, leben: o.leben * j.faktor, wut: 0, naechsterRuf: 16, seite: 1, phase: 0, starr: 0, sink: 0, sinkSoll: 0, baum: null, see: null, nass: false,
       frisst: false, geworfen: false, guckt: 0, erkannt: false, frisch: false, schub: 0, bogen: 0, dir: 1, opfer: null, opferUhr: 0, pirschUhr: o.eigen === 'jaeger' ? 4 : neuling ? 55 : 28 });
-    const ziel = welt.freierPunkt(zufall, -30, 0, 5, 48), p = { x: 65, z: streu(4) }, punkte = []; let w = Math.atan2(ziel.x - p.x, ziel.z - p.z), seite = 1;
-    for (let i = 0; i < 190; i++) {
-      const soll = Math.atan2(ziel.x - p.x, ziel.z - p.z) + Math.sin(i * 0.22) * 0.55; w += klemm(winkelDiff(soll, w), -0.35, 0.35); p.x += Math.sin(w) * 0.95; p.z += Math.cos(w) * 0.95; welt.stossen(p, 0.6);
+    const [bx, bz, br] = welt.karte.beginn, ziel = welt.freierPunkt(zufall, bx, bz, 0, br), p = { x: 65, z: streu(4) }, punkte = []; let w = -Math.PI / 2, seite = 1, um = [ziel.x, ziel.z];
+    for (let i = 0; i < 260; i++) {
+      if (i % 5 === 0) um = welt.umweg(p.x, p.z, ziel.x, ziel.z);
+      const soll = Math.atan2(um[0] - p.x, um[1] - p.z) + Math.sin(i * 0.22) * 0.55; w += klemm(winkelDiff(soll, w), -0.35, 0.35); p.x += Math.sin(w) * 0.95; p.z += Math.cos(w) * 0.95; welt.stossen(p, 0.6);
       punkte.push([p.x, p.z, w]); if (Math.hypot(ziel.x - p.x, ziel.z - p.z) < 2) break;
     }
     const n = punkte.length, spuren = punkte.map(([x, z, q], i) => { seite = -seite; return [x, z, q, seite, (n - i) * 1.1]; }); t.x = p.x; t.z = p.z; t.w = w;
     if (o.eigen === 'faehrte') for (const a of [0.24, 0.52]) { const i = Math.floor(n * a), [x, z, q] = punkte[i]; spuren.push(...falscheFaehrte(x, z, q + (zufall() < 0.5 ? -1 : 1) * (0.8 + zufall() * 0.4), 24 + Math.floor(zufall() * 8), (n - i) * 1.1)); }
     const arten = ['haar', 'fisch', 'nest', 'haar', 'fisch'], fund = (art, q) => j.funde.push({ id: j.nr++, art, x: q.x, z: q.z, w: zufall() * TAU, da: true });
     [0.3, 0.68].forEach((a, i) => { const [x, z] = punkte[Math.floor(n * a)]; fund(arten[i], welt.stossen({ x: x + 1.2, z: z + 0.8 }, 0.4)); });
-    for (let i = 2; i < 5; i++) fund(arten[i], welt.freierPunkt(zufall, 0, 0, 10, 82));
+    /* Die übrigen Fundstücke liegen bei verschiedenen Orten: Umsehen lohnt sich */
+    const orte = welt.orte.filter(q => q.name).sort(() => zufall() - 0.5);
+    for (let i = 2; i < 5; i++) { const q = orte[i % orte.length]; fund(arten[i], welt.freierPunkt(zufall, q.x, q.z, Math.max(2, q.r * 0.4), q.r + 7, 2)); }
     aus('spuren', null, spuren); aus('funde', null, j.funde.map(f => [f.id, f.art, f.x, f.z, f.w])); waehlen();
   }
   /* Kommt jemand dazu oder geht jemand, wird er im gleichen Verhältnis zäher oder schwächer */
@@ -416,7 +423,7 @@ function neuesWesen(t, welt, jaeger, aus) {
 const TIERARTEN = { hirsch: { radius: 0.6, hoehe: 1.9 }, hase: { radius: 0.3, hoehe: 0.5 } };
 function neueTiere(welt, jaeger) {
   const zufall = Math.random, liste = [], p = { x: 0, z: 0 };
-  for (const [art, n] of [['hirsch', 3], ['hase', 4]]) for (let i = 0; i < n; i++) liste.push({ art, ...TIERARTEN[art], ...welt.freierPunkt(zufall, 0, 0, 5, 80), w: zufall() * TAU, v: 0, zt: zufall() * 4, geht: false, flieht: false, schlaf: 0 });
+  for (const [art, n] of [['hirsch', 3], ['hase', 4]]) for (let i = 0; i < n; i++) liste.push({ art, ...TIERARTEN[art], ...welt.irgendwo(zufall, 40), w: zufall() * TAU, v: 0, zt: zufall() * 4, geht: false, flieht: false, schlaf: 0 });
   function schritt(dt) {
     for (const t of liste) {
       if (t.schlaf > 0) { t.schlaf -= dt; t.v = 0; continue; } t.zt -= dt;
@@ -424,7 +431,7 @@ function neueTiere(welt, jaeger) {
       if (t.zt < 0) { t.flieht = false; t.geht = !t.geht; t.zt = 2 + zufall() * 5; if (t.geht) t.w += (zufall() - 0.5) * 2.5; }
       t.v = misch(t.v, t.flieht ? (t.art === 'hase' ? 6.5 : 8) : t.geht ? 1.1 : 0, klemm(dt * 4, 0, 1));
       p.x = t.x + Math.sin(t.w) * t.v * dt; p.z = t.z + Math.cos(t.w) * t.v * dt;
-      if (welt.hoehe(p.x, p.z) < WASSER + 0.2 || Math.hypot(p.x, p.z) > 96) t.w += Math.PI * 0.8; else { welt.stossen(p, t.radius * 0.8); t.x = p.x; t.z = p.z; }
+      if (welt.hoehe(p.x, p.z) < WASSER + 0.2 || welt.aussen(p.x, p.z) > -5) t.w += Math.PI * 0.8; else { welt.stossen(p, t.radius * 0.8); t.x = p.x; t.z = p.z; }
     }
   }
   return { liste, schritt };

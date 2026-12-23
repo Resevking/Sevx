@@ -183,7 +183,7 @@ function tierZeigen(dt) {
 
 /* ---------- Wo ist was, und wie klingt es von hier? ---------- */
 /* Punkt am Körper in Höhe h (bei normaler Größe) */
-const fuss = () => Math.max(welt.hoehe(tier.x, tier.z), WASSER - 0.9) - tier.sink;
+const fuss = () => Math.max((tier.zustand === 'tauchen' ? welt.grund : welt.hoehe)(tier.x, tier.z), WASSER - 0.9) - tier.sink;
 const koerper = (h, v = v2) => v.set(tier.x, fuss() + h * tier.o.groesse, tier.z);
 const zumSpieler = () => Math.hypot(sp.x - tier.x, sp.z - tier.z);
 const vonOrt = (x, z) => { const d = Math.hypot(x - sp.x, z - sp.z), a = winkelDiff(Math.atan2(-(x - sp.x), -(z - sp.z)), sp.blick); return { d, pan: -Math.sin(a) * klemm(d / 6, 0, 1) * 0.9, vol: klemm(1.15 / (1 + d / 26), 0, 1) }; };
@@ -278,6 +278,7 @@ function spuk(art = -1) {
   else if (art === 4) { flackern(0.7); dunkelBis = zeit + 2.3; j.schritte = 3; j.schrittUhr = 0.8; Ton.atmen(Math.random() < 0.5 ? -0.8 : 0.8, 0.7); setTimeout(() => zustand === 'jagd' && Ton.lampe(), 2300); }
   else { const q = hinten(-8, Math.random() * 6 - 3); kraehenLos(q.x, q.z); }
 }
+const naechsteKiste = () => welt.kisten.reduce((a, b) => (Math.hypot(b[0] - sp.x, b[1] - sp.z) < Math.hypot(a[0] - sp.x, a[1] - sp.z) ? b : a));
 const wachBalken = () => { $('#wBalken').style.width = klemm((tier.leben / tier.max) * 100, 0, 100) + '%'; $('#wName').textContent = tier.leben > 0 ? 'Wie wach: ' + tier.o.wesen : tier.o.wesen + ' schläft'; };
 
 /* ---------- Spieler ---------- */
@@ -305,7 +306,7 @@ function schiessen() {
   if (zustand !== 'jagd' || inKlauen() || sp.liegt || menuAuf()) return;
   Ton.start();
   if (sp.lade < 1) return;
-  if (jagd.pfeile <= 0) { Ton.leer(); melden('Keine Pfeile mehr! Nachschub liegt in der Kiste an der Hütte.'); marke('huette', ...LAGER.kiste, 8); return; }
+  if (jagd.pfeile <= 0) { Ton.leer(); melden('Keine Pfeile mehr! Der Kompass zeigt dir die nächste Kiste.', 3); marke('kiste', ...naechsteKiste(), 14); return; }
   jagd.pfeile--; sp.lade = 0; jagd.schuesse++; Ton.schuss(); setTimeout(() => zustand === 'jagd' && jagd.pfeile > 0 && Ton.laden(), wert('lader') * 550);
   const r = kamera.getWorldDirection(new T.Vector3()), hit = aufZiel(), v = PFEIL_TEMPO;
   if (hit && S.set.hilfe) { koerper(hit.h); const t = hit.d / v, fahr = tier.zustand === 'taumeln' ? 0 : tier.v; v2.x += Math.sin(tier.w) * fahr * t; v2.z += Math.cos(tier.w) * fahr * t; r.copy(v2.sub(auge).normalize()); }
@@ -478,7 +479,7 @@ function aktionSuchen() {
   else if (tier.zustand === 'betaeubt' && !tier.ufer && nah(tier.x, tier.z, 3.1 * tier.o.groesse)) aktion = ['Peilsender anlegen', () => regie.anlegen()];
   else { const f = jagd.funde.find(q => q.da && nah(q.x, q.z, 2.4));
     if (f) aktion = ['Spur untersuchen', () => regie.finden(f.id)];
-    else if (nah(...LAGER.kiste, 3) && jagd.pfeile < PFEILE) aktion = ['Pfeile auffüllen', () => { jagd.pfeile = PFEILE; regie.auffuellen(); Ton.laden(); anzeigePfeile(); melden('Wieder acht Pfeile.'); }]; }
+    else if (nah(...naechsteKiste(), 3) && jagd.pfeile < PFEILE) aktion = ['Pfeile auffüllen', () => { jagd.pfeile = PFEILE; regie.auffuellen(); Ton.laden(); anzeigePfeile(); melden('Wieder acht Pfeile.'); }]; }
   const b = $('#aktion'), t = aktion ? aktion[0] : ''; if (b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; } b.hidden = !aktion;
 }
 
@@ -494,6 +495,7 @@ const TIPPS = [
   [grob ? 'Zieh mit dem linken Daumen, um zu laufen. Ganz nach außen: rennen.' : 'Lauf mit W A S D. Umschalttaste: rennen.', () => sp.gesamt > 5],
   [grob ? 'Wisch rechts über das Bild, um dich umzuschauen.' : 'Klick ins Bild und schau dich mit der Maus um.', () => jagd.geschaut > 1.2],
   ['Siehst du die großen Fußabdrücke? Die Zehen zeigen, wohin er lief. Folge ihnen!', () => zumSpieler() < 44 || jagd.dauer > 40],
+  ['Tipp oben auf den Kompass. Dann siehst du die Karte mit allen Orten und Pfeilkisten.', () => false],
   ['Schalte die Wärmebildkamera ein. Alles Lebendige leuchtet orange.', () => false],
   ['Schleichen macht dich leise. Merkt er nichts, zählt dein erster Treffer doppelt.', () => sp.schleicht && jagd.tippUhr > 5],
 ];
@@ -547,11 +549,46 @@ function kompassMalen() {
   for (let i = 0; i < 24; i++) { const q = x((i * TAU) / 24); if (q < 12 || q > w - 12) continue; const f = i % 6 === 0; if (i % 3 === 0) { komp.font = `800 ${f ? 17 : 13}px "National Park",sans-serif`; komp.globalAlpha = f ? 1 : 0.75; komp.fillText(['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][i / 3], q, 17); } else { komp.globalAlpha = 0.45; komp.fillRect(q - 1, 13, 2, 7); } }
   komp.globalAlpha = 1; const klem = b => klemm(x(b), 13, w - 13);
   const hu = klem(peilung(LAGER.huette[0], LAGER.huette[1])); komp.fillStyle = '#c3cdb2'; komp.beginPath(); komp.moveTo(hu, 33); komp.lineTo(hu + 7, 39); komp.lineTo(hu + 5, 39); komp.lineTo(hu + 5, 44); komp.lineTo(hu - 5, 44); komp.lineTo(hu - 5, 39); komp.lineTo(hu - 7, 39); komp.fill();
-  jagd.marken = jagd.marken.filter(m => m.bis > zeit); for (const m of jagd.marken) if (m.art !== 'huette') { const q = klem(peilung(m.x, m.z)), p = m.bis > 1e8 ? 1 : klemm((m.bis - zeit) / 2, 0, 1); komp.globalAlpha = p; komp.fillStyle = '#ff6a1f'; const g = 7 + Math.sin(zeit * 7) * 1.3; komp.beginPath(); komp.moveTo(q, 44); komp.lineTo(q - g, 32); komp.lineTo(q + g, 32); komp.fill(); }
+  jagd.marken = jagd.marken.filter(m => m.bis > zeit); for (const m of jagd.marken) if (m.art === 'kiste') { const q = klem(peilung(m.x, m.z)); komp.globalAlpha = 1; komp.fillStyle = '#ff6a1f'; komp.fillRect(q - 5, 33, 10, 9); komp.fillStyle = '#2a1206'; komp.fillRect(q - 5, 36, 10, 1.6); } else { const q = klem(peilung(m.x, m.z)), p = m.bis > 1e8 ? 1 : klemm((m.bis - zeit) / 2, 0, 1); komp.globalAlpha = p; komp.fillStyle = '#ff6a1f'; const g = 7 + Math.sin(zeit * 7) * 1.3; komp.beginPath(); komp.moveTo(q, 44); komp.lineTo(q - g, 32); komp.lineTo(q + g, 32); komp.fill(); }
   for (const k of [...jagd.koeder.filter(q => q.rest > 0), ...jagd.fallen.filter(q => q.offen)]) { const q = klem(peilung(k.x, k.z)); komp.globalAlpha = 0.9; komp.fillStyle = '#f8e8bd'; komp.beginPath(); komp.arc(q, 38, 3.5, 0, TAU); komp.fill(); }
   for (const m of kameraden()) { const q = klem(peilung(m.x, m.z)); komp.globalAlpha = m.weg ? 0.35 : 1; komp.fillStyle = m.farbe; komp.beginPath(); komp.arc(q, 37, m.liegt ? 5 + Math.sin(zeit * 8) * 1.5 : 4.5, 0, TAU); komp.fill(); }
   komp.globalAlpha = 1; komp.fillStyle = '#ff6a1f'; komp.fillRect(w / 2 - 1.5, 0, 3, 7);
 }
+
+/* ---------- Karte: gezeichnet wie von Hand, mit Wegen, Orten und dir ---------- */
+function karteMalen(cv, breit, namen = true) {
+  const d = Math.min(devicePixelRatio || 1, 2), rand = 9, m = (breit - rand * 2) / welt.breite, hoch = Math.round(welt.tiefe * m + rand * 2), x = cv.getContext('2d'), X = v => rand + (v - welt.x0) * m, Z = v => rand + (v - welt.z0) * m;
+  cv.width = breit * d; cv.height = hoch * d; cv.style.aspectRatio = `${breit}/${hoch}`; x.setTransform(d, 0, 0, d, 0, 0); x.lineCap = x.lineJoin = 'round'; const r = wuerfel(5);
+  x.fillStyle = '#e6d2a0'; x.fillRect(0, 0, breit, hoch); for (let i = 0; i < 240; i++) { x.fillStyle = `rgba(122,84,40,${r() * 0.07})`; x.beginPath(); x.arc(r() * breit, r() * hoch, 2 + r() * 14, 0, TAU); x.fill(); }
+  /* Das Gebiet, dahinter die Berge */
+  const form = mehr => { x.beginPath(); for (const [ax, az, bx, bz, R] of welt.karte.gebiet) { const w = Math.atan2(bz - az, bx - ax), q = (R + mehr) * m; x.moveTo(X(ax) + Math.cos(w + Math.PI / 2) * q, Z(az) + Math.sin(w + Math.PI / 2) * q); x.arc(X(ax), Z(az), q, w + Math.PI / 2, w + Math.PI * 1.5); x.arc(X(bx), Z(bz), q, w - Math.PI / 2, w + Math.PI / 2); x.closePath(); } };
+  for (let i = 0; i < 200; i++) { const px = welt.x0 + r() * welt.breite, pz = welt.z0 + r() * welt.tiefe, a = welt.aussen(px, pz); if (a < 5) continue; const g = 3 + r() * 5; x.strokeStyle = 'rgba(94,62,30,.38)'; x.lineWidth = 1; x.beginPath(); x.moveTo(X(px) - g, Z(pz) + g * 0.7); x.lineTo(X(px), Z(pz) - g * 0.7); x.lineTo(X(px) + g, Z(pz) + g * 0.7); x.stroke(); }
+  x.fillStyle = 'rgba(94,62,30,.55)'; form(4); x.fill(); x.save(); form(0); x.clip(); x.fillStyle = '#efdfb4'; x.fillRect(0, 0, breit, hoch); x.globalAlpha = 0.42; x.drawImage(welt.klein, X(welt.x0), Z(welt.z0), welt.breite * m, welt.tiefe * m); x.globalAlpha = 1;
+  /* Wasser und Eis */
+  const kreis_ = (a, f) => { x.fillStyle = f; for (const [cx, cz, R] of a) { x.beginPath(); x.arc(X(cx), Z(cz), R * m, 0, TAU); x.fill(); } }; if (welt.karte.bach) { x.strokeStyle = '#5d8fa0'; x.lineWidth = Math.max(2.4, welt.karte.bach.breite * 2 * m); x.beginPath(); welt.karte.bach.punkte.forEach(([a, b], i) => (i ? x.lineTo(X(a), Z(b)) : x.moveTo(X(a), Z(b)))); x.stroke(); }
+  kreis_(welt.karte.flach || [], '#88aeb0'); kreis_(welt.wasser, '#5d8fa0'); kreis_(welt.karte.inseln || [], '#e2d09c'); kreis_(welt.eis, '#b9d8ea');
+  for (const [a, b, c, e] of welt.stege.map(s => [s.ax, s.az, s.bx, s.bz])) { x.strokeStyle = '#5a3b20'; x.lineWidth = Math.max(2.2, 2.4 * m); x.beginPath(); x.moveTo(X(a), Z(b)); x.lineTo(X(c), Z(e)); x.stroke(); }
+  for (const p of welt.karte.glut || []) { x.strokeStyle = '#d8491c'; x.lineWidth = 1.6; x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(X(a), Z(b)) : x.moveTo(X(a), Z(b)))); x.stroke(); }
+  /* Bäume und Wege */
+  const g = Math.max(1.5, 1.9 * m * 1.4); x.fillStyle = 'rgba(38,66,44,.6)'; if (namen) for (let i = 0; i < welt.tannen.length; i += 2) { const b = welt.tannen[i]; x.beginPath(); x.moveTo(X(b.x), Z(b.z) - g * 1.7); x.lineTo(X(b.x) + g, Z(b.z) + g * 0.6); x.lineTo(X(b.x) - g, Z(b.z) + g * 0.6); x.fill(); }
+  x.setLineDash([4, 4]); x.strokeStyle = '#7a4a22'; x.lineWidth = 1.9; for (const p of welt.wege) { x.beginPath(); p.forEach(([a, b], i) => (i ? x.lineTo(X(a), Z(b)) : x.moveTo(X(a), Z(b)))); x.stroke(); } x.setLineDash([]); x.restore();
+  /* Orte, Kisten und das Lager */
+  const schrift = (t, px, pz, gr = 12) => { x.font = `800 ${gr}px "National Park",sans-serif`; const l = x.measureText(t).width, links = px + l / 2 > breit - 5 ? breit - 5 - l : px - l / 2 < 5 ? 5 : px - l / 2; x.textAlign = 'left'; x.textBaseline = 'middle'; x.lineWidth = 3.5; x.strokeStyle = 'rgba(243,228,187,.92)'; x.strokeText(t, links, pz); x.fillStyle = '#3a2210'; x.fillText(t, links, pz); };
+  if (namen) for (const [a, b] of welt.kisten) { x.fillStyle = '#ff6a1f'; x.strokeStyle = '#3a2210'; x.lineWidth = 1.3; x.fillRect(X(a) - 3, Z(b) - 3, 6, 6); x.strokeRect(X(a) - 3, Z(b) - 3, 6, 6); }
+  for (const o of welt.orte) if (o.name) { x.fillStyle = '#3a2210'; x.beginPath(); x.arc(X(o.x), Z(o.z), namen ? 3.2 : 1.6, 0, TAU); x.fill(); if (namen) schrift(o.kurz, X(o.x), Z(o.z) + (o.z > 60 ? 12 : -12)); }
+  { const hx = X(84), hz = Z(-3); if (!namen) { x.translate(hx * 0.45, hz * 0.45); x.scale(0.55, 0.55); } x.fillStyle = '#8c3b2c'; x.strokeStyle = '#3a2210'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(hx, hz - 9); x.lineTo(hx + 8, hz - 2); x.lineTo(hx + 6, hz - 2); x.lineTo(hx + 6, hz + 5); x.lineTo(hx - 6, hz + 5); x.lineTo(hx - 6, hz - 2); x.lineTo(hx - 8, hz - 2); x.closePath(); x.fill(); x.stroke(); if (namen) schrift('Lager', hx, hz + 14); }
+  if (jagd && zustand !== 'menu') {
+    const punkt = (a, b, f, blick) => { const q = X(a), s = Z(b); x.save(); x.translate(q, s); x.rotate(-blick); x.fillStyle = f; x.strokeStyle = '#fff8e2'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -11); x.lineTo(7, 7); x.lineTo(0, 3.5); x.lineTo(-7, 7); x.closePath(); x.fill(); x.stroke(); x.restore(); };
+    for (const f of [...jagd.fallen.filter(q => q.offen), ...jagd.koeder.filter(q => q.rest > 0)]) { x.fillStyle = '#fff8e2'; x.strokeStyle = '#3a2210'; x.lineWidth = 1.5; x.beginPath(); x.arc(X(f.x), Z(f.z), 3.4, 0, TAU); x.fill(); x.stroke(); }
+    for (const k of kameraden()) punkt(k.x, k.z, k.farbe, k.blick); punkt(sp.x, sp.z, '#d3341f', sp.blick);
+  }
+  x.setTransform(d, 0, 0, d, 0, 0); x.strokeStyle = '#7a4a22'; x.lineWidth = 2; x.strokeRect(3, 3, breit - 6, hoch - 6);
+}
+/* Kleines Vorschaubild im Hauptmenü, nur für Reviere, die schon offen sind */
+function karteKnopf() { const an = menuBild === 'revier' && offen(wahl); $('#bKarte').hidden = !an; if (an && welt?.revier === REVIERE[wahl]) karteMalen($('#karteKlein'), 82, false); }
+const karteFeld = '<canvas id="karteGross" class="karte" role="img" aria-label="Karte des Reviers mit Wegen, Orten und Pfeilkisten"></canvas><p class="legende"><i style="background:#ff6a1f"></i>Kiste mit Pfeilen<i class="weg"></i>Weg</p>';
+function karteFuellen() { const c = $('#karteGross'); if (c) document.fonts.ready.then(() => c.isConnected && karteMalen(c, Math.min(620, c.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(c.parentElement).paddingLeft || 0)))); }
+function karteZeigen() { blatt(welt.revier.name, `${karteFeld}<p style="color:var(--matt)">${KARTENTEXT[welt.revier.id]}</p>`); karteFuellen(); }
 
 /* ---------- Steuerung ---------- */
 const stick = { id: null, x: 0, y: 0, rennt: false }, blicke = new Map();
@@ -598,7 +635,7 @@ function menuFuellen() {
 }
 let blendUhr = 0;
 function blenden(f, text = '') { $('#ladetext').textContent = text; $('#blende').classList.remove('weg'); clearTimeout(blendUhr); blendUhr = setTimeout(() => { f(); requestAnimationFrame(() => requestAnimationFrame(() => $('#blende').classList.add('weg'))); }, 460); }
-function blaettern(d) { if (menuBild === 'figur') return figurBlaettern(d); if (menuBild !== 'revier') return; const n = klemm(wahl + d, 0, REVIERE.length - 1); if (n === wahl) return; wahl = n; Ton.klick(); menuFuellen(); blenden(() => { weltLaden(wahl); menuKamera(0); versatz(); }, REVIERE[wahl].name); }
+function blaettern(d) { if (menuBild === 'figur') return figurBlaettern(d); if (menuBild !== 'revier') return; const n = klemm(wahl + d, 0, REVIERE.length - 1); if (n === wahl) return; wahl = n; Ton.klick(); menuFuellen(); $('#bKarte').hidden = true; blenden(() => { weltLaden(wahl); karteKnopf(); menuKamera(0); versatz(); }, REVIERE[wahl].name); }
 function insMenu(i = wahl) { wahl = i; blenden(() => { jagd = null; zustand = 'menu'; $('#hud').hidden = true; $('#blatt').hidden = true; $('#menu').hidden = false; weltLaden(wahl); menuFuellen(); bildWechseln('revier'); }, REVIERE[i].name); }
 function menuBruell() { if (menuBild !== 'revier') { for (const f of lagerListe) f.wink = Math.max(f.wink, menuBild === 'figur' && f !== lagerListe[figurWahl] ? 0 : 1.6); return; } if (tier.bruellt > zeit || !offen(wahl)) return; tier.bruellt = zeit + 1.2; Ton.bruellen(0, 0.7, tiefe()); ruettel = 0.4; }
 /* Schrittbewegung der Beine, passend zum Tempo */
@@ -632,8 +669,8 @@ let loeschen = false;
 function einstellungenZeigen() { loeschen = false; blatt('Einstellungen', `${einstellungen()}<div class="knoepfe" style="margin-top:14px"><button class="zweit" data-tu="mitnehmen">Spielstand mitnehmen</button><button class="zweit" data-tu="loeschen">Spielstand löschen</button></div>`); }
 function pausieren() {
   if (zustand !== 'jagd') return;
-  if (mit) { if (!$('#blatt').hidden) return; loslassen(); $('#zurufe').hidden = true; blatt('Kurze Pause', `<p style="color:var(--matt);margin-bottom:14px">Die anderen jagen weiter, und er auch. Pass auf dich auf!</p><div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd und Lobby verlassen</button></div>${einstellungen()}`, false); document.exitPointerLock?.(); return; }
-  zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); }
+  if (mit) { if (!$('#blatt').hidden) return; loslassen(); $('#zurufe').hidden = true; blatt('Kurze Pause', `${karteFeld}<p style="color:var(--matt);margin-bottom:14px">Die anderen jagen weiter, und er auch. Pass auf dich auf!</p><div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd und Lobby verlassen</button></div>${einstellungen()}`, false); karteFuellen(); document.exitPointerLock?.(); return; }
+  zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `${karteFeld}<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); karteFuellen(); }
 $('#blatt').addEventListener('click', e => {
   const k = e.target.closest('[data-kauf]'); if (k) { const a = AUSRUESTUNG.find(q => q.id === k.dataset.kauf), s = stufe(a.id), p = a.preis[s]; if (p !== undefined && S.geld >= p) { S.geld -= p; S.stufen[a.id] = s + 1; Ton.start(); Ton.kauf(); sichern(); if (mit) ichMelden(); ladenZeigen(); $('#geld').textContent = dollar(S.geld); } return; }
   const w = e.target.closest('.schalter'); if (w) { const an = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', an); S.set[w.id === 'eHilfe' ? 'hilfe' : 'fein'] = an; if (w.id === 'eFein') { dichte = dichteMax(); groesse(); } sichern(); return; }
@@ -646,6 +683,7 @@ $('#blatt').addEventListener('click', e => {
 $('#blatt').addEventListener('input', e => { if (e.target.id === 'eEmpf') S.set.empf = +e.target.value; if (e.target.id === 'eTon') { S.set.ton = +e.target.value; Ton.lautstaerke(S.set.ton); } });
 $('#blatt').addEventListener('change', e => { if (e.target.type === 'range') { sichern(); Ton.klick(); } });
 $('#zurueck').onclick = () => blaettern(-1); $('#vor').onclick = () => blaettern(1); $('#los').onclick = () => { if (zustand === 'menu' && offen(wahl) && menuBild === 'revier' && $('#blende').classList.contains('weg')) { if (mit) trennen(); jagdStart(); } };
+$('#bKarte').onclick = () => { if (zustand !== 'menu' || !offen(wahl)) return; Ton.start(); Ton.klick(); karteZeigen(); }; $('#kompass').addEventListener('pointerdown', e => { e.preventDefault(); if (zustand === 'jagd') { Ton.klick(); pausieren(); } });
 $('#bAusr').onclick = () => { Ton.start(); Ton.klick(); ladenZeigen(); }; $('#bAkten').onclick = () => { Ton.start(); Ton.klick(); aktenZeigen(); }; $('#bEinst').onclick = () => { Ton.start(); Ton.klick(); einstellungenZeigen(); };
 
 /* ---------- Hauptschleife ---------- */
@@ -659,6 +697,8 @@ function schritt(dt) {
     spielerSchritt(dt); kameraSetzen(dt); regie.schritt(dt); if (zustand !== 'jagd') return; pfeileFliegen(dt); if (zustand !== 'jagd') return; tiereZeigen(dt); kraehenSchritt(dt); tierZeigen(dt);
     for (const f of jagd.funde) if (f.da) f.g.scale.setScalar(1.1 + Math.sin(zeit * 3) * 0.25);
     const d = zumSpieler(); jagd.herzUhr -= dt; if (d < 30 && tier.zustand !== 'betaeubt' && jagd.herzUhr < 0) { jagd.herzUhr = misch(0.55, 1.3, d / 30); Ton.herz(misch(0.5, 0.05, d / 30)); }
+    /* Kommt man an einen besonderen Ort, steht sein Name da */
+    jagd.ortUhr = (jagd.ortUhr || 0) - dt; if (jagd.ortUhr < 0) { jagd.ortUhr = 0.5; const o = welt.ortBei(sp.x, sp.z); if (o && o !== jagd.ort && !['angriff', 'packen', 'drohen'].includes(tier.zustand)) { jagd.ort = o; const e = $('#ort'); e.textContent = o.name; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); } else if (!o && jagd.ort && Math.hypot(jagd.ort.x - sp.x, jagd.ort.z - sp.z) > jagd.ort.r + 25) jagd.ort = null; }
     gruseln(dt); Ton.umwelt(zeit, welt.revier.id, angst); anzeigen(dt);
   } else if (zustand === 'ende') {
     tierZeigen(dt); if (tier.zustand === 'betaeubt') { const a = tier.w + 0.35 + Math.sin(zeit * 0.12) * 0.5, g = tier.o.groesse, h = welt.hoehe(tier.x, tier.z), r = 3.6 * g; kamera.position.set(tier.x + Math.sin(a) * r, 0, tier.z + Math.cos(a) * r); kamera.position.y = Math.max(h, welt.hoehe(kamera.position.x, kamera.position.z)) + 1.4 * g; kamera.lookAt(tier.x, h + (W < H ? -0.5 : 0.7) * g, tier.z); if (kamera.fov !== 55) { kamera.fov = 55; kamera.updateProjectionMatrix(); } }
@@ -692,7 +732,7 @@ function lauf(t) {
 function los(d) {
   Ton.lautstaerke(S.set.ton); dichte = dichteMax(); while (wahl < REVIERE.length - 1 && gefangen(wahl)) wahl++;
   const alt = d?.jagd && REVIERE[d.revier] ? d : null; if (alt) wahl = d.revier;
-  weltLaden(wahl, alt?.seed); zustand = 'menu'; $('#menu').hidden = false; menuFuellen(); menuKamera(0); groesse(); if (alt) { jagdStart(alt); pausieren(); } else lobbyVomLink();
+  weltLaden(wahl, alt?.seed); karteKnopf(); zustand = 'menu'; $('#menu').hidden = false; menuFuellen(); menuKamera(0); groesse(); if (alt) { jagdStart(alt); pausieren(); } else lobbyVomLink();
   requestAnimationFrame(t => { letzte = t; seitWechsel = t + 3000; lauf(t); $('#blende').classList.add('weg'); }); wolkeVerbinden();
 }
 /* Wird die Seite aktualisiert, geht eine laufende Jagd weiter */

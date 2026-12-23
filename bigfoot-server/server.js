@@ -11,10 +11,12 @@ const LEER_NACH = 90000;
 /* ---------- Dateien des Spiels: einmal laden, dann aus dem Speicher ---------- */
 const ARTEN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const dateien = new Map();
+/* Fingerabdruck des Spiels: Wer noch eine ältere Fassung offen hat, hätte andere Karten und muss erst neu laden */
+const FASSUNG = (() => { const h = createHash('sha256'); for (const f of fs.readdirSync(G.ORDNER).sort()) if (ARTEN[path.extname(f)]) h.update(f).update(fs.readFileSync(path.join(G.ORDNER, f))); return h.digest('hex').slice(0, 12); })();
 for (const f of fs.readdirSync(G.ORDNER)) {
   const art = ARTEN[path.extname(f)]; if (!art) continue; let inhalt = fs.readFileSync(path.join(G.ORDNER, f));
   /* Daran erkennt das Spiel, dass es hier Lobbys gibt */
-  if (f === 'index.html') { const s = inhalt.toString('utf8'), neu = s.replace(/<html\b/i, '<html data-server="an"'); if (s === neu) throw new Error('index.html hat kein <html>'); inhalt = Buffer.from(neu); }
+  if (f === 'index.html') { const s = inhalt.toString('utf8'), neu = s.replace(/<html\b/i, `<html data-server="an" data-fassung="${FASSUNG}"`); if (s === neu) throw new Error('index.html hat kein <html>'); inhalt = Buffer.from(neu); }
   dateien.set('/' + f, { inhalt, art, marke: '"' + createHash('sha256').update(inhalt).digest('base64url').slice(0, 20) + '"' });
 }
 /* Die Android-App zum Herunterladen und der Nachweis, dass Einladungslinks zu ihr gehören */
@@ -38,7 +40,7 @@ server.requestTimeout = 15000; server.headersTimeout = 10000; server.maxHeadersC
 
 /* ---------- Lobbys ---------- */
 const lobbys = new Map();
-const status = () => { let leute = 0, jagden = 0; for (const l of lobbys.values()) { leute += l.verbunden; if (l.zustand === 'jagd') jagden++; } return { lobbys: lobbys.size, jagden, leute, laeuftSeit: Math.round(process.uptime()), rechenzeit: Math.round(last.mittel * 100) / 100, hinterher: last.verpasst }; };
+const status = () => { let leute = 0, jagden = 0; for (const l of lobbys.values()) { leute += l.verbunden; if (l.zustand === 'jagd') jagden++; } return { fassung: FASSUNG, lobbys: lobbys.size, jagden, leute, laeuftSeit: Math.round(process.uptime()), rechenzeit: Math.round(last.mittel * 100) / 100, hinterher: last.verpasst }; };
 /* Drei Ziffern, damit man offene Codes nicht so leicht errät */
 function neuerCode() { for (let i = 0; i < 200; i++) { const c = G.LOBBY_WORTE[randomInt(G.LOBBY_WORTE.length)] + '-' + randomInt(100, 1000); if (!lobbys.has(c)) return c; } return null; }
 /* „wald 472“, „Wald472“ und „WALD-472“ sind derselbe Code */
@@ -59,7 +61,7 @@ server.on('upgrade', (an, sock, kopf) => {
   /* Nur Seiten von diesem Server dürfen sich verbinden */
   let her = ''; try { her = new URL(an.headers.origin).host; } catch { /* leer */ } if (her !== an.headers.host) return nein('403 Forbidden');
   const ip = adresse(an); if (wss.clients.size >= MAX_LEUTE || (proAdresse.get(ip) || 0) >= PRO_ADRESSE) return nein('503 Service Unavailable');
-  wss.handleUpgrade(an, sock, kopf, ws => { ws.ip = ip; verbunden(ws); });
+  wss.handleUpgrade(an, sock, kopf, ws => { if (new URLSearchParams(an.url.split('?')[1] || '').get('f') !== FASSUNG) { ws.on('error', () => {}); sag(ws, 'fehler', 'neu'); ws.close(4009); return; } ws.ip = ip; verbunden(ws); });
 });
 
 const sag = (ws, ...n) => { if (ws.readyState === 1) ws.send(JSON.stringify(n)); };
@@ -89,6 +91,9 @@ function verteilen(ws, n) {
 }
 function setzen(ws, l, p) { ws.lobby = l; ws.spieler = p; l.leerSeit = 0; }
 function aufraeumen(l) { if (!l.spieler.size && lobbys.get(l.code) === l) lobbys.delete(l.code); }
+
+/* Alle Karten einmal vorbereiten, damit später keine Jagd deswegen stockt */
+for (const r of G.REVIERE) G.baueGelaende(r, 1);
 
 /* ---------- Der Takt ---------- */
 const last = { mittel: 0, verpasst: 0 }; let soll = performance.now();
