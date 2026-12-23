@@ -27,7 +27,7 @@ function baueTraggewehr() {
 }
 
 function baueFigur(i) {
-  const f = FIGUREN[i] || FIGUREN[0], a = aussehen(i), st = stoff({ side: T.DoubleSide }), teile = [], B = a.breite;
+  const f = FIGUREN[i] || FIGUREN[0], a = aussehen(i), st = stoff({ side: T.DoubleSide }, true), teile = [], B = a.breite;
   const haut = F(a.haut), hautD = F(a.haut).multiplyScalar(0.78), haar = F(a.haar), haarD = F(a.haar).multiplyScalar(0.7), jacke = F(a.jacke), jackeD = F(a.jacke).multiplyScalar(0.7), hose = F(a.hose), hoseD = F(a.hose).multiplyScalar(0.74), schuh = F(a.schuh), aermel = F(a.aermel), aermelD = F(a.aermel).multiplyScalar(0.72), hand = F(a.hand);
   const teil = (n, vater, x, y, z) => { const g = new T.Group(); g.position.set(x, y, z); if (n) { const m = new T.Mesh(n.bau(), st); m.userData.stoff = st; teile.push(m); g.add(m); } vater.add(g); return g; };
   const wurzel = new T.Group(), k = { wurzel, teile, i }; k.koerper = new T.Group(); k.koerper.scale.setScalar(a.groesse); wurzel.add(k.koerper);
@@ -158,7 +158,7 @@ function bewegeFigur(k, zeit, dt, s) {
 
 /* Schild über dem Kopf: Name in der Teamfarbe */
 function baueNamensschild(text, farbe) {
-  const c = document.createElement('canvas'); c.width = 384; c.height = 72; const x = c.getContext('2d'); x.font = '800 40px "National Park",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const c = document.createElement('canvas'); c.width = 768; c.height = 144; const x = c.getContext('2d'); x.scale(2, 2); x.font = '800 40px "National Park",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   const b = Math.min(372, x.measureText(text).width + 40); x.fillStyle = 'rgba(14,30,26,.78)'; x.beginPath(); x.roundRect ? x.roundRect(192 - b / 2, 6, b, 60, 30) : x.rect(192 - b / 2, 6, b, 60); x.fill(); x.fillStyle = farbe; x.fillText(text, 192, 38, 340);
   const s = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false, fog: false })); s.scale.set(1.28, 0.24, 1); s.renderOrder = 8; return s;
 }

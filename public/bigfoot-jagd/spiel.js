@@ -77,7 +77,8 @@ function groesse() {
   if (r.width) { k.width = r.width * d; k.height = r.height * d; }
   versatz();
 }
-const dichteMax = () => Math.min(devicePixelRatio || 1, S.set.fein ? 2 : 1.25);
+/* Mit schöner Grafik wird so scharf gezeichnet, wie der Bildschirm kann. Ruckelt es, geht die Schärfe von selbst zurück. */
+const dichteMax = () => Math.min(devicePixelRatio || 1, S.set.fein ? 3 : 1.25);
 /* Im Menü rückt das Bild aus dem Bereich der Bedienfläche heraus */
 function versatz() {
   if (zustand === 'menu' && !$('#menu').hidden) {
@@ -94,14 +95,14 @@ const auge = new T.Vector3(), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = n
 const sp = { id: 0, da: true, halb: 0.6, liegt: false, x: 0, z: 0, hoch: 1.68, blick: Math.PI / 2, nick: 0, herzen: 3, schleicht: false, puste: 1, laerm: 0, weg: 0, schonung: 0, stossX: 0, stossZ: 0, v: 0, lade: 1, akku: 1, ruf: 1 };
 
 /* Dinge, die in jeder Welt gebraucht werden */
-const punktBild = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
+const punktBild = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.scale(2, 2); const g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); })();
 const schattenStoff = new T.MeshBasicMaterial({ map: punktBild, color: '#050a0c', transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
 const scheibe = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 const fussBild = (() => {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 200; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 512; c.height = 800; const x = c.getContext('2d'); x.scale(4, 4);
   const male = () => { x.beginPath(); x.ellipse(62, 88, 37, 36, 0, 0, TAU); x.fill(); x.beginPath(); x.moveTo(28, 92); x.quadraticCurveTo(40, 130, 36, 164); x.quadraticCurveTo(60, 196, 88, 164); x.quadraticCurveTo(86, 130, 98, 90); x.fill(); [[28, 38, 14, 17], [52, 26, 10, 13], [72, 27, 9, 12], [89, 35, 8, 10], [103, 48, 7, 9]].forEach(([a, b, r, s]) => { x.beginPath(); x.ellipse(a, b, r, s, 0, 0, TAU); x.fill(); }); };
-  x.shadowColor = '#0f0'; x.shadowBlur = 13; x.fillStyle = '#0f0'; male(); male(); x.shadowBlur = 0; x.fillStyle = '#f00'; male();
-  return new T.CanvasTexture(c);
+  x.shadowColor = '#0f0'; x.shadowBlur = 52; x.fillStyle = '#0f0'; male(); male(); x.shadowBlur = 0; x.fillStyle = '#f00'; male();
+  return Object.assign(new T.CanvasTexture(c), { anisotropy: 8 });
 })();
 
 const ABDR = 340;
@@ -713,7 +714,7 @@ function lauf(t) {
   requestAnimationFrame(lauf); const roh = t - letzte; letzte = t; if (!welt || !W) return; const dt = klemm(roh / 1000, 0, 0.05);
   if (zustand !== 'pause') schritt(dt); malen(dt);
   /* Ruckelt es, wird die Auflösung schrittweise gesenkt */
-  if (roh < 250) bildMass = misch(bildMass, roh, 0.04); if (t - seitWechsel > 2500) { if (bildMass > 27 && dichte > 0.75) { dichte = Math.max(0.75, dichte * 0.82); seitWechsel = t; bildMass = 18; groesse(); } }
+  if (roh < 250) bildMass = misch(bildMass, roh, 0.04); if (t - seitWechsel > 2500) { if (bildMass > (dichte > 2 ? 21 : 27) && dichte > 0.75) { dichte = Math.max(0.75, dichte * 0.82); seitWechsel = t; bildMass = 18; groesse(); } }
 }
 
 /* Filmkorn */

@@ -219,8 +219,8 @@ function baueSchild(text) {
   for (const x of [-0.95, 0.95]) n.form(walze(0.09, 0.11, 2.1, 6), h, matrix(x, 0.9, 0));
   const g = new T.Group();
   g.add(new T.Mesh(n.bau(), stoff()));
-  const c = document.createElement('canvas'); c.width = 512; c.height = 192;
-  const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 384;
+  const x = c.getContext('2d'); x.scale(2, 2);
   x.fillStyle = '#5b3620'; x.fillRect(0, 0, 512, 192);
   x.strokeStyle = 'rgba(0,0,0,.18)'; x.lineWidth = 3;
   for (let i = 0; i < 12; i++) { x.beginPath(); x.moveTo(0, i * 17); x.bezierCurveTo(150, i * 17 + 9, 330, i * 17 - 9, 512, i * 17 + 4); x.stroke(); }
@@ -228,7 +228,7 @@ function baueSchild(text) {
   x.fillStyle = '#f4dfa6'; x.textAlign = 'center'; x.textBaseline = 'middle';
   let px = 78; do { x.font = `800 ${px}px "National Park", "Trebuchet MS", sans-serif`; px -= 4; } while (x.measureText(text).width > 440);
   x.fillText(text, 256, 100);
-  const tex = new T.CanvasTexture(c);
+  const tex = new T.CanvasTexture(c); tex.anisotropy = 8;
   const b = new T.Mesh(kasten(2.3, 0.86, 0.1), new T.MeshLambertMaterial({ map: tex }));
   b.position.y = 1.5; g.add(b);
   return g;
@@ -254,18 +254,59 @@ function baueZelt() {
 function baueWarnung(text, z) {
   const n = new Netz(), g = new T.Group();
   n.form(walze(0.05, 0.08, 1.7, 5), F('#4a3424'), matrix(0, 0.75, 0, 0, 0, 0.07)); g.add(new T.Mesh(n.bau(), stoff()));
-  const c = document.createElement('canvas'); c.width = 384; c.height = 160; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 768; c.height = 320; const x = c.getContext('2d'); x.scale(2, 2);
   x.fillStyle = '#6d5038'; x.fillRect(0, 0, 384, 160); x.strokeStyle = 'rgba(20,10,4,.35)'; x.lineWidth = 3;
   for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(0, i * 19 + z() * 9); x.lineTo(384, i * 19 + z() * 14); x.stroke(); }
   x.fillStyle = x.strokeStyle = '#d9cdb0'; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = 340 / text.length, f = Math.min(80, w * 1.55);
   [...text].forEach((b, i) => { x.save(); x.translate(22 + w * (i + 0.5), 78 + (z() - 0.5) * 18); x.rotate((z() - 0.5) * 0.28); x.font = `800 ${f * (0.9 + z() * 0.2)}px "National Park", "Trebuchet MS", sans-serif`; x.fillText(b, 0, 0); if (z() < 0.4) { x.lineWidth = 4; x.beginPath(); x.moveTo(0, f * 0.2); x.lineTo((z() - 0.5) * 4, f * 0.45 + z() * 26); x.stroke(); } x.restore(); });
-  const b = new T.Mesh(kasten(1.35, 0.56, 0.06), new T.MeshLambertMaterial({ map: new T.CanvasTexture(c) })); b.position.set(-0.08, 1.38, 0.07); b.rotation.z = (z() - 0.5) * 0.3; g.add(b);
+  const b = new T.Mesh(kasten(1.35, 0.56, 0.06), new T.MeshLambertMaterial({ map: Object.assign(new T.CanvasTexture(c), { anisotropy: 8 }) })); b.position.set(-0.08, 1.38, 0.07); b.rotation.z = (z() - 0.5) * 0.3; g.add(b);
   return g;
 }
 
 /* ---------- Stoffe ---------- */
 
-const stoff = (o = {}) => new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...o });
+/* ---------- Feine Oberflächen ----------
+   Die Modelle haben nur Farben an den Ecken. Damit Rinde, Fell, Holz und Stein auch von Nahem nicht glatt aussehen,
+   legt sich eine fein gezeichnete Struktur darüber: an den Seiten Striche von oben nach unten, obenauf Körnung. */
+const FEIN = { an: true, bild: { value: null }, stark: { value: 1 }, sanft: { value: 0.4 } };
+/* Zeichnet etwas so, dass es am Rand des Bildes auf der anderen Seite weitergeht */
+function kachelnd(x, G, px, py, rand, male) {
+  for (const dx of px < rand ? [0, G] : px > G - rand ? [0, -G] : [0]) for (const dy of py < rand ? [0, G] : py > G - rand ? [0, -G] : [0]) { x.save(); x.translate(px + dx, py + dy); male(); x.restore(); }
+}
+/* Bringt ein graues Bild auf mittlere Helligkeit, damit die Struktur nichts heller oder dunkler macht */
+function ausgleichen(x, G) {
+  const b = x.getImageData(0, 0, G, G), d = b.data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; const ab = 127.5 - s / (d.length / 4);
+  for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = klemm(d[i] + ab, 0, 255); x.putImageData(b, 0, 0); return b;
+}
+const kachelTextur = c => { const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t; };
+function oberflaeche() {
+  const G = 512, c = document.createElement('canvas'); c.width = c.height = G; const x = c.getContext('2d', { willReadFrequently: true }), z = wuerfel(31), grau = (hell, a) => `rgba(${hell ? '255,255,255' : '0,0,0'},${a})`;
+  x.fillStyle = '#808080'; x.fillRect(0, 0, G, G);
+  /* weiche Flecken, dann Sprenkel, dann breite und feine Striche */
+  for (let i = 0; i < 150; i++) { const r = 18 + z() * 46, h = z() < 0.5; kachelnd(x, G, z() * G, z() * G, r, () => { const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, grau(h, 0.1)); g.addColorStop(1, grau(h, 0)); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2); }); }
+  for (let i = 0; i < 9000; i++) { x.fillStyle = grau(z() < 0.5, 0.05 + z() * 0.12); const s = 1 + z() * 2.2; x.fillRect(z() * G, z() * G, s, s * (1 + z() * 2)); }
+  x.lineCap = 'round';
+  for (let i = 0; i < 1500; i++) {
+    const breit = i < 260, l = (breit ? 40 : 10) + z() * (breit ? 120 : 64), w = (z() - 0.5) * 0.14, kr = (z() - 0.5) * l * 0.2;
+    x.strokeStyle = grau(z() < 0.47, breit ? 0.07 + z() * 0.1 : 0.1 + z() * 0.2); x.lineWidth = breit ? 3 + z() * 6 : 0.7 + z() * 1.6;
+    kachelnd(x, G, z() * G, z() * G, l, () => { x.rotate(w); x.beginPath(); x.moveTo(0, -l / 2); x.quadraticCurveTo(kr, 0, 0, l / 2); x.stroke(); });
+  }
+  ausgleichen(x, G); return kachelTextur(c);
+}
+function stoff(o = {}, sanft = false) {
+  const m = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...o });
+  /* Ohne „Schöne Grafik“ bleibt alles beim Einfachen, das schont schwache Handys */
+  m.onBeforeCompile = s => {
+    if (!FEIN.an) return; s.uniforms.feinBild = FEIN.bild; s.uniforms.feinStark = sanft ? FEIN.sanft : FEIN.stark; FEIN.bild.value ||= oberflaeche();
+    s.vertexShader = 'varying vec3 feinOrt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n feinOrt = position;');
+    s.fragmentShader = 'uniform sampler2D feinBild; uniform float feinStark; varying vec3 feinOrt;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 feinN = abs(normalize(cross(dFdx(feinOrt), dFdy(feinOrt))));
+      vec2 feinUv = feinN.y > .7 ? feinOrt.xz * .95 : vec2((feinN.x > feinN.z ? feinOrt.z : feinOrt.x) * .95, feinOrt.y * .3);
+      diffuseColor.rgb *= 1. + (texture2D(feinBild, feinUv).r - .5) * feinStark;`);
+  };
+  m.customProgramCacheKey = () => 'fein' + FEIN.an;
+  return m;
+}
 const leuchtstoff = (o = {}) => new T.MeshBasicMaterial({ vertexColors: true, ...o });
 
 /* Sieht im Wärmebild heiß aus: Mitte hell, Rand rot */

@@ -17,7 +17,7 @@ function baueSchilf(z, f) {
 /* Ein weicher Lichtschein für Laternen, Irrlichter und Augen */
 let scheinBild = null;
 function schein(farbe, groesse, deck = 0.9) {
-  if (!scheinBild) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); scheinBild = new T.CanvasTexture(c); }
+  if (!scheinBild) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.scale(2, 2); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); scheinBild = new T.CanvasTexture(c); }
   /* Jeder Schein hat seine eigene Kopie, sonst nähme das Aufräumen einer Karte der nächsten das Bild weg */
   const s = new T.Sprite(new T.SpriteMaterial({ map: scheinBild.clone(), color: farbe, transparent: true, opacity: deck, blending: T.AdditiveBlending, depthWrite: false })); s.material.map.needsUpdate = true; s.scale.setScalar(groesse); return s;
 }

@@ -1,7 +1,37 @@
 'use strict';
 /* Bigfoot-Jagd – macht aus dem Gelände (gelaende.js) eine sichtbare Landschaft. Westen ist -x, Norden ist -z. */
 
+/* Feine Struktur für den Boden, einmal gezeichnet und immer wieder aneinandergelegt.
+   Rot: Körnung von Erde und Gras. Grün: Risse im Fels. Blau: Steinchen, Nadeln und Krümel. */
+let bodenFein = null;
+function bodenStruktur() {
+  const G = 1024, c = document.createElement('canvas'); c.width = c.height = G; const x = c.getContext('2d', { willReadFrequently: true }), z = wuerfel(41), grau = (hell, a) => `rgba(${hell ? '255,255,255' : '0,0,0'},${a})`, aus = x.createImageData(G, G);
+  const neu = () => { x.globalCompositeOperation = 'source-over'; x.fillStyle = '#808080'; x.fillRect(0, 0, G, G); x.lineCap = 'round'; };
+  const flecken = (n, r0, r1, a) => { for (let i = 0; i < n; i++) { const r = r0 + z() * r1, h = z() < 0.5; kachelnd(x, G, z() * G, z() * G, r, () => { const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, grau(h, a)); g.addColorStop(1, grau(h, 0)); x.fillStyle = g; x.fillRect(-r, -r, r * 2, r * 2); }); } };
+  const fertig = kanal => { const d = ausgleichen(x, G).data; for (let i = 0; i < d.length; i += 4) { aus.data[i + kanal] = d[i]; aus.data[i + 3] = 255; } };
+  /* Erde und Gras: Flecken, Krümel und viele kurze Halme in alle Richtungen */
+  neu(); flecken(260, 20, 60, 0.12);
+  for (let i = 0; i < 30000; i++) { x.fillStyle = grau(z() < 0.5, 0.06 + z() * 0.16); const s = 1 + z() * 2.6; x.fillRect(z() * G, z() * G, s, s); }
+  for (let i = 0; i < 9000; i++) { const l = 5 + z() * 17, w = z() * TAU, kr = (z() - 0.5) * l * 0.7; x.strokeStyle = grau(z() < 0.55, 0.1 + z() * 0.22); x.lineWidth = 0.8 + z() * 1.5; kachelnd(x, G, z() * G, z() * G, l, () => { x.rotate(w); x.beginPath(); x.moveTo(0, -l / 2); x.quadraticCurveTo(kr, 0, 0, l / 2); x.stroke(); }); }
+  fertig(0);
+  /* Fels: große Flecken, raue Körnung und gezackte Risse */
+  neu(); flecken(200, 30, 90, 0.16);
+  for (let i = 0; i < 22000; i++) { x.fillStyle = grau(z() < 0.5, 0.05 + z() * 0.13); const s = 1 + z() * 3; x.fillRect(z() * G, z() * G, s * (1 + z() * 2), s); }
+  for (let i = 0; i < 230; i++) { const n = 4 + Math.floor(z() * 7); let w = z() * TAU; const p = [[0, 0]]; for (let k = 0; k < n; k++) { w += (z() - 0.5) * 1.5; const l = 9 + z() * 26, q = p[p.length - 1]; p.push([q[0] + Math.cos(w) * l, q[1] + Math.sin(w) * l]); }
+    x.strokeStyle = grau(false, 0.3 + z() * 0.4); x.lineWidth = 0.9 + z() * 2; kachelnd(x, G, z() * G, z() * G, 240, () => { x.beginPath(); p.forEach(([a, b], k) => (k ? x.lineTo(a, b) : x.moveTo(a, b))); x.stroke(); x.strokeStyle = grau(true, 0.16); x.lineWidth = 1; x.translate(1.4, 1.4); x.stroke(); }); }
+  fertig(1);
+  /* Steinchen und Krümel: helle Punkte mit dunklem Rand, dazu Nadeln */
+  neu();
+  for (let i = 0; i < 1500; i++) { const r = 1.4 + z() * z() * 6.5, w = z() * TAU, e = 0.6 + z() * 0.4, h = 0.25 + z() * 0.6; kachelnd(x, G, z() * G, z() * G, 12, () => { x.rotate(w); x.fillStyle = grau(false, 0.35); x.beginPath(); x.ellipse(0.8, 0.8, r * 1.15, r * e * 1.15, 0, 0, TAU); x.fill(); x.fillStyle = grau(true, h); x.beginPath(); x.ellipse(0, 0, r, r * e, 0, 0, TAU); x.fill(); }); }
+  for (let i = 0; i < 1300; i++) { const l = 7 + z() * 13, w = z() * TAU; x.strokeStyle = grau(z() < 0.3, 0.3 + z() * 0.3); x.lineWidth = 1 + z(); kachelnd(x, G, z() * G, z() * G, l, () => { x.rotate(w); x.beginPath(); x.moveTo(0, -l / 2); x.lineTo(0, l / 2); x.stroke(); }); }
+  fertig(2);
+  x.putImageData(aus, 0, 0); return kachelTextur(c);
+}
+/* Wie stark Körnung, Steinchen und Relief in jedem Revier sind. Schnee ist glatt und glitzert, Fels ist rau. */
+const BODENART = { tannental: [0.66, 0.32, 0.008, 0.85], nebelsee: [0.58, 0.26, 0.007, 0.8], schwarzmoor: [0.68, 0.3, 0.008, 0.85], frostkamm: [0.2, 0.1, 0.003, 0.5], blutmond: [0.74, 0.42, 0.011, 0.9] };
+
 function baueWelt(revier, seed, fein) {
+  FEIN.an = fein; FEIN.stark.value = BODENART[revier.id][3];
   const w = baueGelaende(revier, seed), { zu, r1, r2, r3, H, hoehe, grund, liste, wegAbstand, x0, z0, nx, nz, breite, tiefe } = w;
   const szene = new T.Scene(), g = new T.Group(); szene.add(g);
   Object.assign(w, { szene, fein, zeit: { value: 0 } });
@@ -31,7 +61,8 @@ function baueWelt(revier, seed, fein) {
     bild.data[k] = c.r * 255 * s; bild.data[k + 1] = c.g * 255 * s; bild.data[k + 2] = c.b * 255 * s; bild.data[k + 3] = 255;
   }
   kx.putImageData(bild, 0, 0);
-  const G = fein ? 2048 : 1024, M = G / lang_, gross = document.createElement('canvas'); gross.width = Math.round(breite * M); gross.height = Math.round(tiefe * M);
+  /* Die große Zeichnung des Bodens: so fein, wie das Gerät es verträgt */
+  const kraeftig = maler.capabilities.maxTextureSize >= 4096 && (navigator.deviceMemory || 4) >= 4, G = !fein ? 1024 : !kraeftig ? 2048 : matchMedia('(pointer:coarse)').matches && !(navigator.deviceMemory >= 8) ? 3072 : 4096, M = G / lang_, gross = document.createElement('canvas'); gross.width = Math.round(breite * M); gross.height = Math.round(tiefe * M);
   const x2 = gross.getContext('2d'), px = v => (v - x0) * M, pz = v => (v - z0) * M;
   x2.imageSmoothingQuality = 'high'; x2.drawImage(klein, 0, 0, gross.width, gross.height);
   const rgba = (f, a) => `rgba(${(f.r * 255) | 0},${(f.g * 255) | 0},${(f.b * 255) | 0},${a})`;
@@ -48,7 +79,7 @@ function baueWelt(revier, seed, fein) {
     const g = x2.createRadialGradient(px(ex), pz(ez), 0, px(ex), pz(ez), er * 1.04 * M); g.addColorStop(0, 'rgba(150,184,208,.92)'); g.addColorStop(0.8, 'rgba(178,205,224,.9)'); g.addColorStop(1, 'rgba(214,228,242,0)'); x2.fillStyle = g; x2.beginPath(); x2.arc(px(ex), pz(ez), er * 1.04 * M, 0, TAU); x2.fill();
     for (let i = 0; i < 46; i++) { let a = zu() * TAU, x = ex + Math.cos(a) * zu() * er * 0.8, z = ez + Math.sin(a) * zu() * er * 0.8; a = zu() * TAU; x2.strokeStyle = `rgba(236,246,255,${0.25 + zu() * 0.45})`; x2.lineWidth = (0.06 + zu() * 0.14) * M; x2.beginPath(); x2.moveTo(px(x), pz(z)); for (let q = 0; q < 7; q++) { a += (zu() - 0.5) * 1.1; x += Math.cos(a) * 2; z += Math.sin(a) * 2; if (Math.hypot(x - ex, z - ez) > er * 0.96) break; x2.lineTo(px(x), pz(z)); } x2.stroke(); }
   }
-  for (let i = 0; i < (fein ? 26000 : 13000); i++) {
+  for (let i = 0; i < 13 * G; i++) {
     x2.fillStyle = rgba(flecken[i % 3], 0.2 + zu() * 0.3);
     const s = (0.05 + zu() * 0.12) * M; x2.fillRect(zu() * gross.width, zu() * gross.height, s, s * (0.6 + zu()));
   }
@@ -68,24 +99,32 @@ function baueWelt(revier, seed, fein) {
   const gl = x2.createRadialGradient(px(LAGER.feuer[0]), pz(LAGER.feuer[1]), 0, px(LAGER.feuer[0]), pz(LAGER.feuer[1]), 8 * M);
   gl.addColorStop(0, 'rgba(255,168,70,.75)'); gl.addColorStop(0.35, 'rgba(255,130,50,.28)'); gl.addColorStop(1, 'rgba(255,120,40,0)');
   x2.fillStyle = gl; x2.fillRect(px(LAGER.feuer[0] - 8), pz(LAGER.feuer[1] - 8), 16 * M, 16 * M);
-  const tex = new T.CanvasTexture(gross); tex.flipY = false; tex.anisotropy = 4;
+  const tex = new T.CanvasTexture(gross); tex.flipY = false; tex.anisotropy = 8;
+  /* Ist das Bild bei der Grafikkarte angekommen, braucht es den Platz im Arbeitsspeicher nicht mehr */
+  tex.onUpdate = () => { gross.width = gross.height = 0; };
 
-  /* Von Nahem reicht die große Zeichnung nicht: Eine kleine Struktur wiederholt sich darüber, und steile Hänge zeigen Gesteinsschichten */
-  const korn = document.createElement('canvas'); korn.width = korn.height = 256; const kc = korn.getContext('2d'), kd = kc.createImageData(256, 256), kr1 = rauschen(77), kw = wuerfel(78);
-  const kachel = (x, y, g) => { const u = x / 256, v = y / 256, a = kr1(x / g, y / g), b = kr1((x - 256) / g, y / g), d = kr1(x / g, (y - 256) / g), e = kr1((x - 256) / g, (y - 256) / g); return misch(misch(a, b, u), misch(d, e, u), v); };
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const v = klemm(128 + kachel(x, y, 22) * 34 + kachel(x, y, 7) * 40 + (kw() - 0.5) * 46, 20, 236), k = (y * 256 + x) * 4; kd.data[k] = kd.data[k + 1] = kd.data[k + 2] = v; kd.data[k + 3] = 255; }
-  kc.putImageData(kd, 0, 0); const kornTex = new T.CanvasTexture(korn); kornTex.wrapS = kornTex.wrapT = T.RepeatWrapping; kornTex.anisotropy = 4; w.kornTex = kornTex;
+  /* Von Nahem reicht die große Zeichnung nicht: Die feine Struktur wiederholt sich darüber, steile Hänge zeigen Gesteinsschichten,
+     und im Licht der Lampe wirft jede Unebenheit einen kleinen Schatten. */
+  const kornTex = bodenFein ||= bodenStruktur(), [koernung, kiesel, relief] = BODENART[revier.id];
   const [s1, s2] = (w.karte.schichten || [FM(revier.boden[3], '#ffffff', 0.07), FM(revier.boden[3], '#000000', 0.16)]).map(F), stark = w.karte.schichten ? 1 : 0.6;
-  const bodenStoff = new T.MeshLambertMaterial({ map: tex });
+  const bodenStoff = new T.MeshLambertMaterial({ map: tex }); bodenStoff.extensions = { derivatives: true };
+  bodenStoff.customProgramCacheKey = () => 'boden' + fein;
   bodenStoff.onBeforeCompile = q => {
-    Object.assign(q.uniforms, { korn: { value: kornTex }, s1: { value: s1 }, s2: { value: s2 }, stark: { value: stark } });
-    q.vertexShader = 'varying vec3 ort; varying float steil;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n ort = position; steil = normal.y;');
-    q.fragmentShader = 'uniform sampler2D korn; uniform vec3 s1, s2; uniform float stark; varying vec3 ort; varying float steil;\n' + q.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      float kn = texture2D(korn, ort.xz * .19).r, kf = texture2D(korn, ort.xz * .031).r;
-      float hang = smoothstep(.8, .58, steil + (kf - .5) * .16) * stark, band = ort.y * .5 + (kf - .5) * .9 + sin(ort.x * .09) * .5 + sin(ort.z * .11) * .5;
+    Object.assign(q.uniforms, { korn: { value: kornTex }, s1: { value: s1 }, s2: { value: s2 }, stark: { value: stark }, art: { value: new T.Vector3(koernung, kiesel, fein ? relief : 0) } });
+    q.vertexShader = 'varying vec3 ort; varying vec3 lot;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n ort = position; lot = normal;');
+    q.fragmentShader = 'uniform sampler2D korn; uniform vec3 s1, s2, art; uniform float stark; varying vec3 ort; varying vec3 lot; float bodenHoch;\n' + q.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 nah = texture2D(korn, ort.xz * .23).rgb; float kf = texture2D(korn, ort.xz * .029).r;
+      float hang = smoothstep(.8, .58, lot.y + (kf - .5) * .16) * stark, band = ort.y * .5 + (kf - .5) * .9 + sin(ort.x * .09) * .5 + sin(ort.z * .11) * .5;
       float fb = fract(band), st = smoothstep(.3, .36, fb) * smoothstep(.98, .92, fb) * .8 + .35 * step(.7, fract(band * .37));
+      float gx = lot.x * lot.x, gz = lot.z * lot.z;
+      float fels = mix(texture2D(korn, vec2(ort.x, ort.y) * .17).g, texture2D(korn, vec2(ort.z, ort.y) * .17).g, gx / (gx + gz + .0001));
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(s1, s2, clamp(st, 0., 1.)), hang);
-      diffuseColor.rgb *= .62 + kn * .76;`);
+      bodenHoch = mix(nah.r + (nah.b - .5) * .8, fels, min(hang * 1.5, 1.));
+      diffuseColor.rgb *= (1. + (mix(nah.r, fels, min(hang * 1.5, 1.)) - .5) * art.x * 2.) * (1. + (nah.b - .5) * art.y * (1. - hang)) * (.88 + kf * .24);`)
+      .replace('#include <normal_fragment_maps>', !fein ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
+      { float nahe = smoothstep(34., 5., length(vViewPosition)); vec2 dH = vec2(dFdx(bodenHoch), dFdy(bodenHoch)) * art.z * nahe;
+        vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+        normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2)); }`);
   };
   /* Der Boden ist in Stücke von 64 m geteilt, damit nur gezeichnet wird, was im Bild ist */
   const NB = nx + 1, hAt = (i, j) => H[klemm(j, 0, nz) * NB + klemm(i, 0, nx)], TEIL = 32;
@@ -102,13 +141,14 @@ function baueWelt(revier, seed, fein) {
 
   /* ---------- Bäume zeichnen, in Stücken von 48 m ---------- */
   const wind = (st, art) => {
+    const vorher = st.onBeforeCompile, kennung = st.customProgramCacheKey();
     st.onBeforeCompile = s => {
-      s.uniforms.uZeit = w.zeit;
+      vorher.call(st, s); s.uniforms.uZeit = w.zeit;
       s.vertexShader = 'uniform float uZeit;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         float wi = sin(uZeit * 1.4 + instanceMatrix[3].x * .21 + instanceMatrix[3].z * .17) + .5 * sin(uZeit * 2.7 + instanceMatrix[3].z * .6);
         transformed.x += wi * ${art};`);
     };
-    st.customProgramCacheKey = () => art;
+    st.customProgramCacheKey = () => art + kennung;
     return st;
   };
   const baumStoff = wind(stoff(), 'position.y * position.y * .0016'), festStoff = stoff(), schilfStoff = wind(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'max(position.y, 0.) * .05');
@@ -329,7 +369,7 @@ function baueWelt(revier, seed, fein) {
     if (m.geometry) m.geometry.dispose();
     for (const s of [m.material].flat()) if (s && s !== waermeStoff) { s.map?.dispose(); s.dispose(); }
     if (m.isInstancedMesh) m.dispose();
-  }) || kornTex.dispose();
+  });
   w.wahl = zu;
   return w;
 }
