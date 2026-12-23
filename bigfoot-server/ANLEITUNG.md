@@ -56,6 +56,8 @@ Nur mal schnell ausprobieren, noch ohne Domain? Dann als zweite Zeile `sudo bash
 3. Er schickt den anderen über **Einladen** den Link oder sagt ihnen den Code, zum Beispiel `WALD-472`.
 4. Sind alle da, startet er die Jagd.
 
+**App für Android:** `https://bigfoot.deine-domain.ch/bigfoot-jagd.apk` auf dem Handy öffnen, herunterladen und installieren. Die App ist fest auf `bigfoot.r2games.tech` eingestellt.
+
 Auf dem iPhone: in Safari **Teilen → Zum Home-Bildschirm**. Auf Android: im Browser-Menü **Zum Startbildschirm hinzufügen**. Dann sieht es aus wie eine App.
 
 **Spielstand mitnehmen:** Im alten Spiel **Optionen → Spielstand mitnehmen → Kopieren**. Im neuen an derselben Stelle einsetzen.

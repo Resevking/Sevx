@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "tech.r2games.bigfoot",
+      "sha256_cert_fingerprints": [
+        "6F:E1:72:2F:DC:C1:BA:4D:C3:11:5D:CF:55:CB:E6:77:F1:12:92:B9:87:9E:C2:B7:C2:A3:F1:79:4B:78:7B:4E"
+      ]
+    }
+  }
+]

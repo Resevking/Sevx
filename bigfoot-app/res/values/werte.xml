@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="name">Bigfoot-Jagd</string>
+  <string name="teilen">Freunde einladen</string>
+  <color name="wald">#14302a</color>
+  <style name="Spiel" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/wald</item>
+    <item name="android:statusBarColor">@color/wald</item>
+    <item name="android:navigationBarColor">@color/wald</item>
+    <item name="android:colorPrimary">@color/wald</item>
+    <item name="android:colorAccent">#ff6a1f</item>
+  </style>
+</resources>

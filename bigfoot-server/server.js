@@ -17,6 +17,11 @@ for (const f of fs.readdirSync(G.ORDNER)) {
   if (f === 'index.html') { const s = inhalt.toString('utf8'), neu = s.replace(/<html\b/i, '<html data-server="an"'); if (s === neu) throw new Error('index.html hat kein <html>'); inhalt = Buffer.from(neu); }
   dateien.set('/' + f, { inhalt, art, marke: '"' + createHash('sha256').update(inhalt).digest('base64url').slice(0, 20) + '"' });
 }
+/* Die Android-App zum Herunterladen und der Nachweis, dass Einladungslinks zu ihr gehören */
+const APP = path.join(__dirname, 'app');
+for (const [weg, f, art] of [['/bigfoot-jagd.apk', 'bigfoot-jagd.apk', 'application/vnd.android.package-archive'], ['/.well-known/assetlinks.json', 'assetlinks.json', 'application/json']]) {
+  if (!fs.existsSync(path.join(APP, f))) continue; const inhalt = fs.readFileSync(path.join(APP, f)); dateien.set(weg, { inhalt, art, marke: '"' + createHash('sha256').update(inhalt).digest('base64url').slice(0, 20) + '"' });
+}
 if (!dateien.has('/index.html')) throw new Error('Das Spiel fehlt: ' + G.ORDNER);
 
 const server = http.createServer((an, ab) => {

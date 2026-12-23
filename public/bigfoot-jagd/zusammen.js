@@ -2,7 +2,7 @@
 /* Bigfoot-Jagd – Figurenwahl am Lagerfeuer und alles, was zum Zusammenspielen gehört: Lobby, Verbindung, Mitspieler.
    Den Bigfoot steuert dann der Server (Ordner bigfoot-server). Hier kommen seine Bewegungen und Ereignisse an. */
 
-/* Nur der eigene Spielserver setzt data-server; überall sonst gibt es nur das Einzelspiel */
+/* Nur der eigene Spielserver setzt data-server auf „an“; überall sonst gibt es nur das Einzelspiel. Die App setzt ohne Internet „offline“. */
 const SERVER = document.documentElement.dataset.server === 'an';
 let mit = null, lagerListe = [], menuBild = 'revier', figurWahl = 0, figurZurueck = 'revier', lagerBlick = null;
 
@@ -100,6 +100,7 @@ function lobbyHinweis(t) { const e = $('#lHinweis'); if (e) { e.textContent = t;
 const wahlZeile = (id, titel, unter, zu, auf) => `<div class="wahl"><button data-l="${id}-" aria-label="Voriges Revier" ${zu ? 'disabled' : ''}>${ikone('links')}</button><div><h2>${titel}</h2><p>${unter}</p></div><button data-l="${id}+" aria-label="Nächstes Revier" ${auf ? 'disabled' : ''}>${ikone('rechts')}</button></div>`;
 function lobbyFuellen(hinweis = '') {
   const e = $('#pLobby'), code = $('#lCode')?.value || '', kopf = (t, u) => `<div class="lkopf"><div><h2>${t}</h2>${u ? `<p>${u}</p>` : ''}</div><button data-l="zu" aria-label="Schließen">${ikone('zu')}</button></div><p id="lHinweis" class="lhinweis" role="status" ${hinweis ? '' : 'hidden'}>${hinweis}</p>`;
+  if (document.documentElement.dataset.server === 'offline') { e.innerHTML = kopf('Zusammen jagen') + '<p>Dafür brauchst du Internet. Schalt WLAN oder mobile Daten ein und versuch es nochmal.</p><button class="haupt" data-l="netz">Nochmal versuchen</button>'; return; }
   if (!SERVER) { e.innerHTML = kopf('Zusammen jagen') + '<p>Hier geht das noch nicht. Zusammen jagen klappt, sobald das Spiel auf seinem eigenen Server läuft.</p><p style="color:var(--matt)">Dann jagt ihr zu viert im selben Wald denselben Bigfoot.</p>'; return; }
   if (!mit) {
     e.innerHTML = `${kopf('Zusammen jagen', 'Bis zu vier Jäger, ein Bigfoot')}<div class="lname"><span>Du heißt <b>${rufname(S.name)}</b></span><button data-l="wuerfeln">Neuer Name</button></div>
@@ -120,6 +121,7 @@ function lobbyListe() {
 $('#pLobby').addEventListener('click', async e => {
   const b = e.target.closest('[data-l]'); if (!b) return; const t = b.dataset.l; Ton.start(); Ton.klick();
   if (t === 'zu') { funk.gewollt = !!mit; if (!mit) trennen(); bildWechseln('revier'); } else if (t === 'raus') { trennen(); lobbyOeffnen(); }
+  else if (t === 'netz') { window.BigfootApp?.verbinden(); setTimeout(() => lobbyHinweis('Immer noch kein Internet.'), 900); }
   else if (t === 'wuerfeln') { S.name = nameWuerfeln(); sichern(); if (mit) ichMelden(); lobbyFuellen(); lobbyLager(); }
   else if (t === 'neu') { const i = offen(wahl) ? wahl : 0; verbinden('neu', i, steckbrief()); } else if (t === 'dazu') verbinden('rein', b.dataset.code, steckbrief());
   else if (t === 'r-' || t === 'r+') { const i = mit.revier + (t === 'r+' ? 1 : -1); if (REVIERE[i] && offen(i)) senden('revier', i); } else if (t === 'offen') senden('offen', !mit.offen);
