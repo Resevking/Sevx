@@ -820,7 +820,7 @@ function los(d) {
   Ton.lautstaerke(S.set.ton); dichte = dichteMax(); while (wahl < REVIERE.length - 1 && gefangen(wahl)) wahl++;
   const alt = d?.jagd && REVIERE[d.revier] ? d : null; if (alt) wahl = d.revier;
   weltLaden(wahl, alt?.seed); karteKnopf(); zustand = 'menu'; $('#menu').hidden = false; menuFuellen(); menuKamera(0); groesse(); if (alt) { jagdStart(alt); pausieren(); } else lobbyVomLink();
-  requestAnimationFrame(t => { letzte = t; seitWechsel = t + 3000; lauf(t); $('#blende').classList.add('weg'); }); wolkeVerbinden();
+  requestAnimationFrame(t => { letzte = t; seitWechsel = t + 3000; lauf(t); $('#blende').classList.add('weg'); window.spielLaeuft?.(); }); wolkeVerbinden();
 }
 /* Wird die Seite aktualisiert, geht eine laufende Jagd weiter */
 window.claude?.hot?.snapshot?.(() => (jagd && !mit && (zustand === 'jagd' || zustand === 'pause') && tier.zustand !== 'betaeubt' ? { revier: welt.nr, seed: welt.seed, leben: tier.leben,

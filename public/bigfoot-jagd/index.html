@@ -27,7 +27,7 @@ h1,h2,h3,p,ul{margin:0;padding:0}
 #blende{position:fixed;inset:0;background:var(--wald);opacity:1;transition:opacity .45s;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:14px;z-index:30}
 #blende.weg{opacity:0}
 #blende svg{width:64px;height:92px;fill:var(--creme)}
-#blende p{max-width:300px;text-align:center}
+#blende p{max-width:300px;text-align:center}#blende.fehler{pointer-events:auto;padding:24px}#blende.fehler p{max-width:min(540px,100%);text-align:left;white-space:pre-line;line-height:1.4;overflow-wrap:anywhere}#ladeNeu{min-height:50px;padding:6px 26px;border-radius:9px;background:var(--orange);color:var(--dunkel);font-weight:800;font-size:18px}
 
 /* ---------- Menü ---------- */
 #menu{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
@@ -326,7 +326,24 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 <div id="schwarz"></div>
 <div id="blatt" hidden><div role="dialog" aria-modal="true"></div></div>
 <div id="blitz"></div>
-<div id="blende"><svg><use href="#i-fuss"/></svg><p id="ladetext">Der Wald wird geladen …</p></div>
+<div id="blende"><svg><use href="#i-fuss"/></svg><p id="ladetext">Der Wald wird geladen …</p><button id="ladeNeu" hidden>Seite neu laden</button></div>
+<script>
+/* Geht beim Start etwas schief, steht es auf dem Ladebild, statt dass es ewig lädt */
+(() => {
+  let fertig = false; const blende = document.querySelector('#blende'), knopf = document.querySelector('#ladeNeu');
+  const zeig = t => { if (fertig) return; fertig = true; blende.classList.remove('weg'); blende.classList.add('fehler'); document.querySelector('#ladetext').textContent = t; knopf.hidden = false; };
+  window.spielLaeuft = () => { fertig = true; blende.classList.remove('fehler'); knopf.hidden = true; };
+  addEventListener('error', e => {
+    if (fertig) return; const von = e.target;
+    if (von && von !== window) { if (von.tagName === 'SCRIPT') zeig(`Eine Datei des Spiels kam nicht an (${(von.src || '').split('/').pop()}).\nPrüf deine Internetverbindung und lade die Seite neu.`); return; }
+    const m = String(e.message || ''); if (!m) return;
+    zeig(/webgl/i.test(m) ? 'Dein Browser kann hier keine 3D-Grafik zeigen. Ohne die läuft das Spiel nicht.\n\nSo klappt es meistens:\n1. In den Einstellungen des Browsers nach „Grafikbeschleunigung“ oder „Hardwarebeschleunigung“ suchen, sie einschalten und den Browser neu starten.\n2. Den Browser auf den neuesten Stand bringen.\n3. Einen anderen Browser nehmen, zum Beispiel Chrome oder Edge.'
+      : `Das Spiel konnte nicht starten. Lade die Seite neu.\nHilft das nicht, gib diese Zeile weiter:\n${m} (${(e.filename || '').split('/').pop()}:${e.lineno || 0})`);
+  }, true);
+  setTimeout(() => zeig('Das Laden dauert ungewöhnlich lange.\nPrüf deine Internetverbindung und lade die Seite neu.'), 30000);
+  knopf.onclick = () => location.reload();
+})();
+</script>
 
 <script src="three.min.js"></script>
 <script>if (!window.THREE) document.getElementById('ladetext').textContent = 'Die 3D-Technik konnte nicht geladen werden. Prüf deine Internetverbindung und lade neu.';</script>
