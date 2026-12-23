@@ -144,11 +144,12 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 #werkzeug .rund:disabled{opacity:.42}
 #werkzeug .akku{position:absolute;left:11px;right:11px;bottom:8px;height:4px;border-radius:2px;background:rgba(255,255,255,.2)}#werkzeug .akku b{display:block;height:100%;background:currentColor;border-radius:2px}
 #werkzeug svg{margin-top:-2px}
-#aktion{position:absolute;left:50%;bottom:calc(33% + var(--u));transform:translateX(-50%);min-height:52px;padding:8px 20px;border-radius:9px;background:var(--creme);color:#2b2413;font-weight:800;font-size:17px;box-shadow:0 5px 0 rgba(0,0,0,.4);white-space:nowrap}
+#aktion,#aktion2{position:absolute;left:calc(50% - 30px);bottom:calc(33% + var(--u));transform:translateX(-50%);min-height:52px;padding:8px 20px;border-radius:9px;background:var(--creme);color:#2b2413;font-weight:800;font-size:17px;box-shadow:0 5px 0 rgba(0,0,0,.4);white-space:nowrap}
+#aktion2{bottom:calc(33% + 66px + var(--u));background:var(--orange);color:var(--dunkel)}
 @media(orientation:landscape) and (max-height:560px){
   #hud.zoom #werkzeug{display:none}
   #werkzeug{right:auto;left:50%;bottom:calc(12px + var(--u));transform:translateX(-50%);grid-auto-flow:column}
-  #aktion{bottom:calc(80px + var(--u))}#hilfe{bottom:calc(84px + var(--u));right:16px}#meldung{top:34%}
+  #aktion,#aktion2{left:50%}#aktion{bottom:calc(80px + var(--u))}#aktion2{bottom:calc(144px + var(--u))}#hilfe{bottom:calc(84px + var(--u));right:16px}#meldung{top:34%}
   .oben{grid-template-columns:120px 1fr 120px}#lage{top:calc(56px + var(--o))}#wach{top:calc(94px + var(--o))}
 }
 
@@ -276,6 +277,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
   <div id="meldung" role="status"></div>
   <div id="hilfe" hidden></div>
   <div id="stick"><i></i><div id="puste"><b></b></div></div>
+  <button id="aktion2" hidden></button>
   <button id="aktion" hidden></button>
   <div id="werkzeug">
     <button class="rund" id="wWaerme" aria-label="Wärmebildkamera"><svg class="i"><use href="#i-waerme"/></svg><span class="akku"><b></b></span></button>

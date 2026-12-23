@@ -465,9 +465,11 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* was: 0 = auf oder zu, 1 = verrammeln oder flicken. Dafür liegen in jedem Haus zwei Stapel Bretter. */
   function tuer(p, id, was) {
     const h = welt.haeuser[id]; if (!h || !p.da) return; const tr = h.tuer; if (Math.hypot(tr.x - p.x, tr.z - p.z) > 3.4) return;
-    if (was === 1) { if (h.bretter <= 0 || (!tr.kaputt && (!tr.zu || tr.hp >= 5))) return; h.bretter--; tr.kaputt = false; tr.zu = true; tr.hp = 6; ton('haemmern', tr.x, tr.z, 1); }
+    const imWeg = q => Math.hypot(q.x - tr.x, q.z - tr.z) < 0.85, besetzt = () => imWeg(t) || jaeger.some(q => q.da && imWeg(q));
+    /* Verrammeln geht nur von drinnen. Steht die Tür noch offen, fällt sie dabei gleich ins Schloss. */
+    if (was === 1) { if (h.bretter <= 0 || !h.innen(p.x, p.z) || (!tr.kaputt && tr.zu && tr.hp >= 5) || (!tr.zu && besetzt())) return; h.bretter--; tr.kaputt = false; tr.zu = true; tr.hp = 6; ton('haemmern', tr.x, tr.z, 1); }
     else {
-      if (tr.kaputt) return; const imWeg = q => Math.hypot(q.x - tr.x, q.z - tr.z) < 0.85; if (!tr.zu && (imWeg(t) || jaeger.some(q => q.da && imWeg(q)))) return;
+      if (tr.kaputt || (!tr.zu && besetzt())) return;
       tr.zu = !tr.zu; tr.hp = tr.zu ? 2 : 0; ton('tuer', tr.x, tr.z, 1);
     }
     tr.block.aus = !tr.zu; tuerMelden(h);

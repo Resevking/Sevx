@@ -90,7 +90,7 @@ function versatz() {
 addEventListener('resize', groesse);
 
 /* ---------- Spielzustand ---------- */
-let zustand = 'laden', vorPause = 'jagd', wahl = 0, welt = null, tier = null, jagd = null, zeit = 0, ruettel = 0, fahrt = 0, thermo = false, zoom = false, aktion = null, wesen = null, wild = null, regie = null;
+let zustand = 'laden', vorPause = 'jagd', wahl = 0, welt = null, tier = null, jagd = null, zeit = 0, ruettel = 0, fahrt = 0, thermo = false, zoom = false, aktion = null, aktion2 = null, wesen = null, wild = null, regie = null;
 const auge = new T.Vector3(), v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), HOCH = new T.Vector3(0, 1, 0);
 const sp = { id: 0, da: true, halb: 0.6, liegt: false, x: 0, z: 0, hoch: 1.68, blick: Math.PI / 2, nick: 0, herzen: 3, schleicht: false, puste: 1, laerm: 0, weg: 0, schonung: 0, stossX: 0, stossZ: 0, v: 0, lade: 1, akku: 1, ruf: 1 };
 
@@ -225,7 +225,12 @@ const EREIGNIS = {
   packen(id, a) { if (id === sp.id) gepackt(a); else { melden(`Er hat ${wen(id)} gepackt! Schieß ihn weg!`, 3); ortTon('bruellen', tier.x, tier.z, 1.2, tiefe()); } },
   befreit(id, von) { if (id === sp.id) { $('#hud').classList.remove('pack'); melden(`${wer(von)} hat dich befreit!`, 3); } else if (von === sp.id) melden(`Du hast ${wen(id)} befreit!`, 3); },
   /* Häuser */
-  tuer(id, zu, hp, kaputt, bretter) { const h = welt.haeuser[id]; if (!h) return; Object.assign(h.tuer, { zu: !!zu, hp, kaputt: !!kaputt }); h.tuer.block.aus = !zu; h.bretter = bretter; },
+  tuer(id, zu, hp, kaputt, bretter) {
+    const h = welt.haeuser[id]; if (!h) return; const tr = h.tuer, vorher = tr.gemeldet || 0, nah = Math.hypot(tr.x - sp.x, tr.z - sp.z) < 7;
+    Object.assign(tr, { zu: !!zu, hp, kaputt: !!kaputt, gemeldet: zu ? hp : 0 }); tr.block.aus = !zu; h.bretter = bretter; if (!nah || !zu || hp <= vorher) return;
+    /* Rückmeldung für alle, die an der Tür stehen */
+    melden(hp > 2 ? `Verrammelt! Die Tür hält jetzt ${hp} Schläge.` : bretter > 0 ? 'Tür zu. Sie hält 2 Schläge. Mit Brettern hält sie 6.' : 'Tür zu. Sie hält 2 Schläge.', 3);
+  },
   tuerHaelt(hp) { melden(hp > 1 ? `Die Tür hält noch ${hp} Schläge!` : 'Noch ein Schlag, dann ist die Tür hin!', 2); },
   erholt() { wachBalken(); if (!jagd.erholtGesagt) { jagd.erholtGesagt = true; melden('Er erholt sich! Bleib ihm auf den Fersen.', 3.2); } },
   sprung() { Ton.schreck(0.6); hinweis('Er springt! Renn zur Seite!'); },
@@ -481,21 +486,20 @@ function ausrollen(was) {
 function rufen() { if (sp.ruf < 1 || sp.liegt) return; sp.ruf = 0; Ton.ruf(); regie.rufen(); }
 /* An einer Haustür: schließen, öffnen, verrammeln oder flicken */
 function tuerAktion() {
-  const h = welt.haeuser.find(q => Math.hypot(q.tuer.x - sp.x, q.tuer.z - sp.z) < 2.3); if (!h) return null; const tr = h.tuer, gefahr = zumSpieler() < 70 && tier.zustand !== 'betaeubt';
-  if (tr.kaputt) return h.bretter > 0 ? ['Tür flicken', () => regie.tuer(h.id, 1)] : null;
-  if (!tr.zu) return h.innen(sp.x, sp.z) || gefahr ? ['Tür schließen', () => regie.tuer(h.id, 0)] : null;
-  if (h.innen(sp.x, sp.z) && gefahr && tr.hp < 5 && h.bretter > 0) return ['Tür verrammeln', () => regie.tuer(h.id, 1)];
-  return ['Tür öffnen', () => regie.tuer(h.id, 0)];
+  const h = welt.haeuser.find(q => Math.hypot(q.tuer.x - sp.x, q.tuer.z - sp.z) < 2.3); if (!h) return null; const tr = h.tuer, drin = h.innen(sp.x, sp.z), noch = ` (noch ${h.bretter}×)`;
+  /* Der zweite Knopf ist für die Bretter: verrammeln geht nur von drinnen, solange noch ein Stapel da ist */
+  const bretter = drin && h.bretter > 0 && (tr.kaputt || tr.hp < 5) ? [(tr.kaputt ? 'Tür flicken' : 'Tür verrammeln') + noch, () => regie.tuer(h.id, 1)] : null;
+  return [tr.kaputt ? null : tr.zu ? [tr.hp > 2 ? 'Tür öffnen (Bretter weg)' : 'Tür öffnen', () => regie.tuer(h.id, 0)] : ['Tür schließen', () => regie.tuer(h.id, 0)], bretter];
 }
 function aktionSuchen() {
-  aktion = null; const nah = (x, z, r) => Math.hypot(x - sp.x, z - sp.z) < r;
+  aktion = aktion2 = null; const nah = (x, z, r) => Math.hypot(x - sp.x, z - sp.z) < r;
   const hilfe = !sp.liegt && mit && hilfeSuchen();
   if (sp.liegt) aktion = null; else if (hilfe) aktion = hilfe;
   else if (tier.zustand === 'betaeubt' && !tier.ufer && nah(tier.x, tier.z, 3.1 * tier.o.groesse)) aktion = ['Peilsender anlegen', () => regie.anlegen()];
   else { const f = jagd.funde.find(q => q.da && nah(q.x, q.z, 2.4)), tr = tuerAktion();
-    if (tr) aktion = tr; else if (f) aktion = ['Spur untersuchen', () => regie.finden(f.id)];
+    if (tr) [aktion, aktion2] = tr; else if (f) aktion = ['Spur untersuchen', () => regie.finden(f.id)];
     else if (nah(...naechsteKiste(), 3) && jagd.pfeile < PFEILE) aktion = ['Pfeile auffüllen', () => { jagd.pfeile = PFEILE; regie.auffuellen(); Ton.laden(); anzeigePfeile(); melden('Wieder acht Pfeile.'); }]; }
-  const b = $('#aktion'), t = aktion ? aktion[0] : ''; if (b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; } b.hidden = !aktion;
+  for (const [b, a] of [[$('#aktion'), aktion], [$('#aktion2'), aktion2]]) { const t = a ? a[0] : ''; if (b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; } b.hidden = !a; }
 }
 
 /* ---------- Anzeige ---------- */
@@ -632,11 +636,11 @@ addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (zustand === 'jagd') e.preventDefault(); }, { passive: false });
 function zurufeZeigen() { if (mit) $('#zurufe').hidden = !$('#zurufe').hidden; }
 const taste = (id, f, ziehen) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); if (zustand !== 'jagd') return; Ton.start(); if (ziehen) blicke.set(e.pointerId, [e.clientX, e.clientY]); if (b.hasPointerCapture?.(e.pointerId)) b.releasePointerCapture(e.pointerId); f(); }); b.addEventListener('click', e => { if (e.detail === 0 && zustand === 'jagd') f(); }); };
-taste('#schuss', schiessen, true); taste('#ziel', () => { zielen(); Ton.klick(); }); taste('#schleich', () => { schleichen(); Ton.klick(); }); taste('#wWaerme', () => waermebild()); taste('#wRuf', rufen); taste('#wKoeder', () => ausrollen('koeder')); taste('#wNetz', () => ausrollen('netz')); taste('#wZuruf', zurufeZeigen); taste('#aktion', () => aktion?.[1]()); taste('#pause', () => pausieren());
+taste('#schuss', schiessen, true); taste('#ziel', () => { zielen(); Ton.klick(); }); taste('#schleich', () => { schleichen(); Ton.klick(); }); taste('#wWaerme', () => waermebild()); taste('#wRuf', rufen); taste('#wKoeder', () => ausrollen('koeder')); taste('#wNetz', () => ausrollen('netz')); taste('#wZuruf', zurufeZeigen); taste('#aktion', () => aktion?.[1]()); taste('#aktion2', () => aktion2?.[1]()); taste('#pause', () => pausieren());
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); if (e.target.matches?.('input,textarea')) return; if (zustand === 'jagd' && !menuAuf()) {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); eingabe.tasten[k] = true; if (e.repeat) return;
-    ({ ' ': schiessen, q: zielen, c: schleichen, 1: waermebild, 2: rufen, 3: () => ausrollen('koeder'), 4: () => ausrollen('netz'), 5: zurufeZeigen, e: () => aktion?.[1](), escape: pausieren, p: pausieren })[k]?.();
+    ({ ' ': schiessen, q: zielen, c: schleichen, 1: waermebild, 2: rufen, 3: () => ausrollen('koeder'), 4: () => ausrollen('netz'), 5: zurufeZeigen, e: () => aktion?.[1](), f: () => aktion2?.[1](), escape: pausieren, p: pausieren })[k]?.();
   } else if (k === 'escape' && !$('#blatt').hidden && $('#blatt [data-tu=zu]')) $('#blatt [data-tu=zu]').click(); else if (zustand === 'menu' && $('#blatt').hidden && (k === 'arrowleft' || k === 'arrowright')) blaettern(k === 'arrowleft' ? -1 : 1);
 });
 addEventListener('keyup', e => { delete eingabe.tasten[e.key.toLowerCase()]; });
@@ -683,7 +687,7 @@ function aktenZeigen() {
 }
 const regler = (id, t, a, b, s, v) => `<label class="reihe" for="${id}">${t}<input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`;
 const schalter = (id, t, v) => `<div class="reihe"><span id="${id}L">${t}</span><button class="schalter" id="${id}" role="switch" aria-checked="${v}" aria-labelledby="${id}L"></button></div>`;
-const einstellungen = () => `${regler('eEmpf', 'Umschau-Tempo', 0.4, 2.4, 0.1, S.set.empf)}${regler('eTon', 'Lautstärke', 0, 1, 0.05, S.set.ton)}${schalter('eHilfe', 'Zielhilfe', S.set.hilfe)}${schalter('eFein', 'Schöne Grafik', S.set.fein)}${grob ? '' : '<p class="tasten">Tastatur: W A S D laufen, Umschalt rennen, C schleichen, Maus oder Leertaste schießen, rechte Maustaste oder Q zielen, 1 Wärmebild, 2 Lockruf, 3 Köder, 4 Netz, 5 Zuruf, E Aktion, P Pause.</p>'}`;
+const einstellungen = () => `${regler('eEmpf', 'Umschau-Tempo', 0.4, 2.4, 0.1, S.set.empf)}${regler('eTon', 'Lautstärke', 0, 1, 0.05, S.set.ton)}${schalter('eHilfe', 'Zielhilfe', S.set.hilfe)}${schalter('eFein', 'Schöne Grafik', S.set.fein)}${grob ? '' : '<p class="tasten">Tastatur: W A S D laufen, Umschalt rennen, C schleichen, Maus oder Leertaste schießen, rechte Maustaste oder Q zielen, 1 Wärmebild, 2 Lockruf, 3 Köder, 4 Netz, 5 Zuruf, E Aktion, F verrammeln, P Pause.</p>'}`;
 let loeschen = false;
 function einstellungenZeigen() { loeschen = false; blatt('Einstellungen', `${einstellungen()}<div class="knoepfe" style="margin-top:14px"><button class="zweit" data-tu="mitnehmen">Spielstand mitnehmen</button><button class="zweit" data-tu="loeschen">Spielstand löschen</button></div>`); }
 function pausieren() {
@@ -762,5 +766,5 @@ const beginn = d => { let ab = false; const f = () => { if (!ab) { ab = true; lo
 if (window.claude?.hot?.ready) claude.hot.ready(beginn); else beginn(window.claude?.hot?.data ?? {});
 
 /* Für Tests in der Konsole */
-window.bigfoot = { get EIGEN() { return wesen?.EIGEN; }, get wesen() { return wesen; }, get wild() { return wild; }, get mit() { return mit; }, get lager() { return lagerListe; }, sichtbar, spuk, aufZiel, get angst() { return angst; }, get auge() { return auge; }, get W() { return W; }, jagdStart, jagdEnde, insMenu, aktionSuchen, get aktion() { return aktion; }, get drauf() { return sp.drauf; }, get welt() { return welt; }, get tier() { return tier; }, get jagd() { return jagd; }, get zustand() { return zustand; }, get S() { return S; }, get wahl() { return wahl; }, sp, kamera, maler, schritt, malen, schiessen, waermebild, zielen, weltLaden, eingabe, bildWechseln, funk, senden,
+window.bigfoot = { get EIGEN() { return wesen?.EIGEN; }, get wesen() { return wesen; }, get wild() { return wild; }, get mit() { return mit; }, get lager() { return lagerListe; }, sichtbar, spuk, aufZiel, get angst() { return angst; }, get auge() { return auge; }, get W() { return W; }, jagdStart, jagdEnde, insMenu, aktionSuchen, get aktion() { return aktion; }, get aktion2() { return aktion2; }, get drauf() { return sp.drauf; }, get welt() { return welt; }, get tier() { return tier; }, get jagd() { return jagd; }, get zustand() { return zustand; }, get S() { return S; }, get wahl() { return wahl; }, sp, kamera, maler, schritt, malen, schiessen, waermebild, zielen, weltLaden, eingabe, bildWechseln, funk, senden,
   wechsel: (z, d) => wesen.wechsel(z, d), drohen: () => wesen.drohen(), fliehen: () => wesen.fliehen(), packen: () => wesen.packen(sp), tierGetroffen: u => wesen.getroffen(sp, wert('pfeil'), u) };
