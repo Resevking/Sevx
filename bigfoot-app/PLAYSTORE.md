@@ -68,15 +68,31 @@ In der Play Console auf „App erstellen“:
 - Gewalt: Ja, leicht. Man schießt mit Betäubungspfeilen auf Fabelwesen. Es gibt kein Blut und keine Verletzungen, die Wesen schlafen ein. Ein Wesen kann den Spieler packen, der Spieler verliert dann ein Herz.
 - Angst und Grusel: Ja. Dunkler Wald, Schreckmomente, unheimliche Geräusche.
 - Sexuelle Inhalte, derbe Sprache, Drogen, Alkohol, Glücksspiel: Nein
-- Austausch zwischen Spielern: Man kann online zusammen spielen. Es gibt keinen freien Chat, nur sechs feste Zurufe. Namen werden gewürfelt und nicht getippt.
+- Austausch zwischen Spielern: Man kann online zusammen spielen. Es gibt keinen freien Chat, nur sechs feste Zurufe. Spieler können sich und ihrer Lobby einen eigenen Namen geben. Andere sehen diesen Namen.
 - Standort teilen: Nein
 - Käufe in der App: Nein
 
-**Formular zur Datensicherheit.** Google zählt nur Daten, die das Gerät verlassen und länger als für die laufende Anfrage aufbewahrt werden. Das Spiel schickt beim Zusammenspielen Spielername, Figur und Bewegungen an den Server. Der Server hält sie nur im Arbeitsspeicher, bis die Lobby zu ist. Nach den Regeln von Google ist das eine kurzzeitige Verarbeitung, die man nicht angeben muss. Daraus folgt:
+**Formular zur Datensicherheit.** Das Spiel schickt beim Zusammenspielen Spielername, Figur und Bewegungen an den Server. Der Server hält sie nur im Arbeitsspeicher, bis die Lobby zu ist. Seit man den Spielernamen selbst eintippen kann, zählt er bei Google als „Name“ (dazu gehören auch Spitznamen). Am sichersten gibst du das so an:
 
-- Erhebt oder teilt die App Nutzerdaten: Nein
+- Erhebt oder teilt die App Nutzerdaten: Ja
+- Werden die Daten verschlüsselt übertragen: Ja
+- Können Nutzer verlangen, dass Daten gelöscht werden: Ja. Auf dem Server bleibt ohnehin nichts liegen, und der Spielstand lässt sich im Spiel löschen.
+- Datentyp: Personenbezogene Daten, Name
+- Erhoben: Ja. Weitergegeben: Nein.
+- Wird nur kurzzeitig verarbeitet: Ja
+- Pflicht oder freiwillig: Freiwillig. Man kann beim gewürfelten Namen bleiben.
+- Zweck: App-Funktionen
 
 Das ist meine Lesart der Regeln. Die Erklärung gibst du ab, also lies die Hilfetexte im Formular einmal selbst. Baust du später ein Konto, eine Bestenliste oder Werbung ein, musst du das Formular ändern.
+
+**Eigene Namen sind für Google „Inhalte von Nutzern“.** Dafür verlangt Google Regeln, eine Prüfung, eine Meldefunktion und eine Möglichkeit, Leute auszusperren. Das Spiel hat dafür:
+
+- Regeln, die beim Eintippen des Namens stehen, und noch einmal in der Datenschutzerklärung
+- einen Wortfilter auf dem Server, der Schimpfwörter auch in verdrehter Schreibweise ablehnt
+- „Namen melden“ bei jedem Mitspieler und bei jeder Lobby. Ein gemeldeter Name ist sofort für alle weg.
+- „Rauswerfen“ für den Leiter einer Lobby. Wer hinausgeworfen wurde, kommt zehn Minuten nicht zurück.
+
+Fragt Google bei der Prüfung nach, kannst du genau diese vier Punkte nennen. Rutscht ein Wort durch den Filter, sag es mir, dann kommt es auf die Liste.
 
 ### Schritt 5: Store-Eintrag
 
@@ -143,7 +159,7 @@ VERSCHANZ DICH
 In jedem Revier stehen Hütten. Schließ die Tür, verrammle sie mit Brettern und halte durch, während er dagegen hämmert. Aber steh nicht zu nah am Fenster.
 
 ALLEIN ODER ZU VIERT
-Eröffne eine Lobby, schick deinen Freunden den Code und jagt zusammen. Es gibt keinen Chat, nur feste Zurufe wie „Hier ist er!“ oder „Hilfe!“.
+Eröffne eine Lobby, gib ihr einen Namen, schick deinen Freunden den Code und jagt zusammen. Es gibt keinen Chat, nur feste Zurufe wie „Hier ist er!“ oder „Hilfe!“.
 
 ACHT JÄGER ZUR AUSWAHL
 Waldläuferin, Förster, Fallenstellerin, Sprinter, Forscherin, Holzfäller, Sanitäter und Nachteule. Jede Figur kann eine Sache besser als die anderen.
@@ -168,7 +184,7 @@ Das Spiel ist auf Deutsch.
 Jede neue Fassung braucht eine höhere Nummer und muss mit demselben Schlüssel unterschrieben sein wie die erste:
 
 ```
-ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=7 VERSION=1.6 ./bauen.sh
+ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=8 VERSION=1.7 ./bauen.sh
 ```
 
 Das Bundle liegt danach in `bau/bigfoot-jagd.aab`. Die Schlüsseldatei gehört nie in dieses Projekt. Geht sie verloren, kann man bei Google einen neuen Upload-Schlüssel beantragen.

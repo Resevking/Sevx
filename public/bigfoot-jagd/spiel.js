@@ -6,14 +6,14 @@ const grob = matchMedia('(pointer:coarse)').matches;
 
 /* ---------- Speicherstand ---------- */
 const SCHLUESSEL = 'bigfoot-jagd-v1';
-const neu = () => ({ v: 1, n: 0, seit: Date.now(), geld: 0, reviere: {}, stufen: {}, tipps: 0, figur: 0, name: nameWuerfeln(), set: { empf: 1, ton: 0.8, hilfe: true, fein: true } });
+const neu = () => ({ v: 1, n: 0, seit: Date.now(), geld: 0, reviere: {}, stufen: {}, tipps: 0, figur: 0, name: nameWuerfeln(), eigen: '', set: { empf: 1, ton: 0.8, hilfe: true, fein: true } });
 function sauber(d) {
   const b = neu(); if (!d || typeof d !== 'object') return b;
   const z = (x, s, a = 0, e = 1e9) => (Number.isFinite(x) ? klemm(x, a, e) : s);
   b.n = z(d.n, 0); b.seit = z(d.seit, b.seit, 0, 1e15); b.geld = Math.round(z(d.geld, 0)); b.tipps = z(d.tipps, 0);
   for (const r of REVIERE) { const q = d.reviere?.[r.id]; if (q) b.reviere[r.id] = { fang: z(q.fang, 0), zeit: z(q.zeit, 0), sterne: z(q.sterne, 0, 0, 3), foto: typeof q.foto === 'string' && q.foto.startsWith('data:image/jpeg') ? q.foto : '' }; }
   for (const a of AUSRUESTUNG) b.stufen[a.id] = Math.round(z(d.stufen?.[a.id], 0, 0, 3));
-  b.figur = Math.round(z(d.figur, 0, 0, FIGUREN.length - 1)); if (Array.isArray(d.name) && NAME_A[d.name[0]] && NAME_B[d.name[1]]) b.name = [d.name[0], d.name[1]];
+  b.figur = Math.round(z(d.figur, 0, 0, FIGUREN.length - 1)); if (Array.isArray(d.name) && NAME_A[d.name[0]] && NAME_B[d.name[1]]) b.name = [d.name[0], d.name[1]]; b.eigen = eigenName(d.eigen, NAME_LANG);
   if (d.set) b.set = { empf: z(d.set.empf, 1, 0.3, 2.5), ton: z(d.set.ton, 0.8, 0, 1), hilfe: d.set.hilfe !== false, fein: d.set.fein !== false };
   return b;
 }
@@ -448,7 +448,7 @@ function schnappschuss() {
   try { return c.toDataURL('image/jpeg', 0.8); } catch { return ''; }
 }
 /* Wer hat was geschafft? */
-const teamTafel = () => `<ul class="lteam tafel">${(jagd.liste || []).map(([id, treffer, , geholfen]) => { const m = spielerVon(id); return m ? `<li><i style="background:${m.farbe}"></i><span><b>${rufname(m.name)}${id === mit.id ? ' (du)' : ''}</b>${treffer} Treffer${geholfen ? `, ${geholfen}× aufgeholfen` : ''}</span></li>` : ''; }).join('')}</ul>`;
+const teamTafel = () => `<ul class="lteam tafel">${(jagd.liste || []).map(([id, treffer, , geholfen]) => { const m = spielerVon(id); return m ? `<li><i style="background:${m.farbe}"></i><span><b>${esc(nameVon(m))}${id === mit.id ? ' (du)' : ''}</b>${treffer} Treffer${geholfen ? `, ${geholfen}× aufgeholfen` : ''}</span></li>` : ''; }).join('')}</ul>`;
 function jagdEnde(grund) {
   if (zustand !== 'jagd') return;
   const r = tier.o, nr = welt.nr, sieg = grund === 'sieg', q = S.reviere[r.id] ||= { fang: 0, zeit: 0, sterne: 0, foto: '' }, zeilen = []; let foto = '', sterne = 0, geld = 0;

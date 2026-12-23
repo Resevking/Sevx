@@ -4,7 +4,7 @@
 
 /* Nur der eigene Spielserver setzt data-server auf „an“; überall sonst gibt es nur das Einzelspiel. Die App setzt ohne Internet „offline“. */
 const SERVER = document.documentElement.dataset.server === 'an';
-let mit = null, lagerListe = [], menuBild = 'revier', figurWahl = 0, figurZurueck = 'revier', lagerBlick = null;
+let mit = null, lagerListe = [], menuBild = 'revier', figurWahl = 0, figurZurueck = 'revier', lagerBlick = null, lobbyForm = null, lobbyNotiz = null;
 
 /* ---------- Am Lagerfeuer: Figuren wählen und auf die anderen warten ---------- */
 const LAGERMITTE = { x: 79.2, z: -2.2 }, figurWinkel = i => -Math.PI / 2 + 0.25 + (i - 3.5) * 0.47;
@@ -45,13 +45,16 @@ $('#bMit').onclick = () => { Ton.start(); Ton.klick(); lobbyOeffnen(); };
 
 /* ---------- Namen ---------- */
 const SCHWACH = { Bär: 'Bären', Rabe: 'Raben', Hase: 'Hasen', Falke: 'Falken' };
-const spielerVon = id => mit?.spieler.get(id), wer = id => (spielerVon(id) ? rufname(spielerVon(id).name) : 'Jemand');
+/* Wer sich selbst einen Namen gegeben hat, heißt so. Sonst gilt der gewürfelte. */
+const esc = t => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), nameVon = m => m.eigen || rufname(m.name), meinName = () => S.eigen || rufname(S.name);
+const spielerVon = id => mit?.spieler.get(id), wer = id => (spielerVon(id) ? nameVon(spielerVon(id)) : 'Jemand');
 const gebeugt = id => { const s = spielerVon(id); if (!s) return ''; const a = NAME_A[s.name[0]].replace(/er$/, 'en'), b = NAME_B[s.name[1]]; return `${a} ${SCHWACH[b] || b}`; };
-const wen = id => (spielerVon(id) ? 'den ' + gebeugt(id) : 'jemanden'), dem = id => (spielerVon(id) ? 'dem ' + gebeugt(id) : 'jemandem');
+const wen = id => { const s = spielerVon(id); return s ? s.eigen || 'den ' + gebeugt(id) : 'jemanden'; }, dem = id => { const s = spielerVon(id); return s ? s.eigen || 'dem ' + gebeugt(id) : 'jemandem'; };
 const kameraden = () => (mit && jagd ? [...mit.spieler.values()].filter(m => m.k) : []);
 
 /* ---------- Verbindung ---------- */
-const FEHLER = { unbekannt: 'Diese Lobby gibt es nicht. Stimmt der Code?', voll: 'Die Lobby ist schon voll.', zuviel: 'Zu viele Versuche. Warte eine Minute.', server: 'Der Server ist gerade voll. Versuch es später nochmal.', alt: 'Die Lobby gibt es nicht mehr.', neu: 'Es gibt eine neue Fassung des Spiels. Lade die Seite bitte neu.' };
+const FEHLER = { unbekannt: 'Diese Lobby gibt es nicht. Stimmt der Code?', voll: 'Die Lobby ist schon voll.', zuviel: 'Zu viele Versuche. Warte eine Minute.', server: 'Der Server ist gerade voll. Versuch es später nochmal.', alt: 'Die Lobby gibt es nicht mehr.', neu: 'Es gibt eine neue Fassung des Spiels. Lade die Seite bitte neu.',
+  raus: 'Der Leiter hat dich aus der Lobby genommen.', gemeldet: 'Jemand hat deinen Namen gemeldet. Hier trägst du jetzt wieder den gewürfelten.', lgemeldet: 'Der Name der Lobby wurde gemeldet und ist weg.' };
 const funk = { ws: null, warte: [], versuche: 0, uhr: 0, status: '', gewollt: false };
 function senden(...n) { if (funk.ws?.readyState === 1) funk.ws.send(JSON.stringify(n)); }
 function verbinden(...zuerst) {
@@ -66,13 +69,13 @@ function abgerissen() {
   if (mit) { mit.weg = true; if (zustand === 'jagd') melden('Verbindung weg. Ich versuche es wieder …', 4); else lobbyHinweis('Verbindung weg. Ich versuche es wieder …'); }
   funk.uhr = setTimeout(() => { if (funk.gewollt) mit ? verbinden('wieder', mit.code, mit.marke) : verbinden('liste'); }, Math.min(5000, 600 * funk.versuche));
 }
-function trennen() { funk.gewollt = false; clearTimeout(funk.uhr); if (funk.ws) { funk.ws.onclose = null; senden('raus'); funk.ws.close(); funk.ws = null; } funk.versuche = 0; mit = null; try { sessionStorage.removeItem('bigfoot-lobby'); } catch { /* egal */ } }
+function trennen() { lobbyForm = lobbyForm === 'ich' ? 'ich' : null; funk.gewollt = false; clearTimeout(funk.uhr); if (funk.ws) { funk.ws.onclose = null; senden('raus'); funk.ws.close(); funk.ws = null; } funk.versuche = 0; mit = null; try { sessionStorage.removeItem('bigfoot-lobby'); } catch { /* egal */ } }
 /* Die Lobby ist weg: zurück ins Menü und sagen, warum */
 function abschied(text) {
   const war = zustand; trennen(); if (war === 'menu') { if (menuBild === 'lobby') { lobbyFuellen(text); lobbyLager(); } return; } if (war === 'ende') return;
   insMenu(); setTimeout(() => zustand === 'menu' && blatt('Lobby verloren', `<p style="margin-bottom:18px">${text}</p><button class="haupt" data-tu="zu">Alles klar</button>`), 1100);
 }
-const steckbrief = () => ({ name: S.name, figur: S.figur, stufen: AUSRUESTUNG.map(a => stufe(a.id)) });
+const steckbrief = () => ({ name: S.name, eigen: S.eigen || '', figur: S.figur, stufen: AUSRUESTUNG.map(a => stufe(a.id)) });
 const ichMelden = () => senden('ich', steckbrief());
 
 const NACHRICHT = {
@@ -81,12 +84,18 @@ const NACHRICHT = {
     const t = FEHLER[was] || 'Das hat nicht geklappt.';
     /* Der Server hat eine neuere Fassung: Seite neu laden, aber höchstens einmal pro Minute */
     if (was === 'neu') { let zuletzt = 0; try { zuletzt = +sessionStorage.getItem('bigfoot-neu') || 0; if (Date.now() - zuletzt > 60000) { sessionStorage.setItem('bigfoot-neu', Date.now()); funk.gewollt = false; location.reload(); return; } } catch { /* dann von Hand */ } }
-    if (was === 'alt' || was === 'neu') abschied(t); else if (menuBild === 'lobby') lobbyFuellen(t); },
-  du(id, marke, code) { mit ||= { spieler: new Map(), snaps: [] }; Object.assign(mit, { id, marke, code, weg: false }); try { sessionStorage.setItem('bigfoot-lobby', JSON.stringify([code, marke, Date.now()])); } catch { /* egal */ } },
+    if (was === 'alt' || was === 'neu' || was === 'raus') { lobbyForm = null; abschied(t); } else if (menuBild === 'lobby') lobbyFuellen(t); },
+  du(id, marke, code) { lobbyNotiz = null; mit ||= { spieler: new Map(), snaps: [] }; Object.assign(mit, { id, marke, code, weg: false }); try { sessionStorage.setItem('bigfoot-lobby', JSON.stringify([code, marke, Date.now()])); } catch { /* egal */ } },
   lobby(d) {
-    if (!mit) return; const alt = mit.spieler; Object.assign(mit, { code: d.code, offen: d.offen, leiter: d.leiter, revier: d.revier, laeuft: d.laeuft }); mit.spieler = new Map();
-    d.spieler.forEach(([id, a, b, figur, weg]) => { const m = alt.get(id) || { id, herzen: 0, x: LAGER.start[0], z: LAGER.start[1], blick: 0, nick: 0, v: 0 }; if (m.k && m.figur !== figur) kameradWeg(m); Object.assign(m, { name: [a, b], figur, weg, farbe: TEAMFARBEN[id % TEAMFARBEN.length] }); mit.spieler.set(id, m); alt.delete(id); });
+    if (!mit) return; const alt = mit.spieler; Object.assign(mit, { code: d.code, name: d.name || '', offen: d.offen, leiter: d.leiter, revier: d.revier, laeuft: d.laeuft }); mit.spieler = new Map();
+    d.spieler.forEach(([id, a, b, figur, weg, eigen]) => {
+      const m = alt.get(id) || { id, herzen: 0, x: LAGER.start[0], z: LAGER.start[1], blick: 0, nick: 0, v: 0 }, hiess = m.name && nameVon(m); if (m.k && m.figur !== figur) kameradWeg(m);
+      Object.assign(m, { name: [a, b], eigen: typeof eigen === 'string' ? eigen : '', figur, weg, farbe: TEAMFARBEN[id % TEAMFARBEN.length] }); mit.spieler.set(id, m); alt.delete(id);
+      /* Neuer Name mitten in der Jagd: das Schild über dem Kopf neu schreiben */
+      if (m.k && m.schild && hiess !== nameVon(m)) { welt.szene.remove(m.schild); wegwerfen(m.schild); m.schild = baueNamensschild(nameVon(m), m.farbe); welt.szene.add(m.schild); }
+    });
     for (const m of alt.values()) kameradWeg(m); if (jagd && zustand === 'jagd') { for (const m of mit.spieler.values()) if (m.id !== mit.id && !m.k) kameradDazu(m); teamZeigen(); }
+    if (typeof lobbyForm === 'number' && !mit.spieler.has(lobbyForm)) lobbyForm = null;
     if (zustand === 'menu') { if (menuBild === 'lobby') { if (d.revier !== wahl) { wahl = d.revier; blenden(() => { weltLaden(wahl); bildWechseln('lobby'); }, REVIERE[wahl].name); } else { lobbyFuellen(); lobbyLager(); } } }
   },
   los(d) { if (!mit) return; blenden(() => { wahl = d.revier; jagd = null; zustand = 'menu'; menuBild = 'revier'; weltLaden(d.revier, d.seed); $('#blatt').hidden = true; menuKamera(0); mit.snaps = []; mit.versatz = undefined; mit.sperre = 0; jagdStart(null, d); senden('bereit'); }, REVIERE[d.revier].name); },
@@ -95,38 +104,69 @@ const NACHRICHT = {
 };
 
 /* ---------- Lobby-Fläche ---------- */
-function lobbyOeffnen() { bildWechseln('lobby'); if (SERVER && !mit) { verbinden('liste'); clearInterval(funk.takt); funk.takt = setInterval(() => { if (menuBild !== 'lobby' || mit) clearInterval(funk.takt); else senden('liste'); }, 4000); } }
+function lobbyOeffnen() { lobbyNotiz = null; bildWechseln('lobby'); if (SERVER && !mit) { verbinden('liste'); clearInterval(funk.takt); funk.takt = setInterval(() => { if (menuBild !== 'lobby' || mit) clearInterval(funk.takt); else senden('liste'); }, 4000); } }
 function lobbyLager() {
-  if (menuBild !== 'lobby') return; lagerRaeumen(); const l = mit?.spieler.size ? [...mit.spieler.values()] : [{ id: 0, name: S.name, figur: S.figur, farbe: TEAMFARBEN[0] }];
-  l.forEach((m, i) => { const f = lagerStellen(m.figur, 77.3 + Math.abs(i - (l.length - 1) / 2) * 0.25, -3.3 - (i - (l.length - 1) / 2) * (l.length > 3 ? 0.88 : 1.02), Math.PI / 2, rufname(m.name), m.farbe); if (l.length > 2) { f.schild.scale.multiplyScalar(0.8); f.schild.position.y += (i % 2) * 0.24; } if (mit && !(mit.begruesst ||= new Set()).has(m.id)) { mit.begruesst.add(m.id); f.wink = 1.8; } });
+  if (menuBild !== 'lobby') return; lagerRaeumen(); const l = mit?.spieler.size ? [...mit.spieler.values()] : [{ id: 0, name: S.name, eigen: S.eigen, figur: S.figur, farbe: TEAMFARBEN[0] }];
+  l.forEach((m, i) => { const f = lagerStellen(m.figur, 77.3 + Math.abs(i - (l.length - 1) / 2) * 0.25, -3.3 - (i - (l.length - 1) / 2) * (l.length > 3 ? 0.88 : 1.02), Math.PI / 2, nameVon(m), m.farbe); if (l.length > 2) { f.schild.scale.multiplyScalar(0.8); f.schild.position.y += (i % 2) * 0.24; } if (mit && !(mit.begruesst ||= new Set()).has(m.id)) { mit.begruesst.add(m.id); f.wink = 1.8; } });
 }
-function lobbyHinweis(t) { const e = $('#lHinweis'); if (e) { e.textContent = t; e.hidden = !t; } }
+function lobbyHinweis(t) { lobbyNotiz = t ? [t, performance.now() + 5000] : null; const e = $('#lHinweis'); if (e) { e.textContent = t; e.hidden = !t; } }
 const wahlZeile = (id, titel, unter, zu, auf) => `<div class="wahl"><button data-l="${id}-" aria-label="Voriges Revier" ${zu ? 'disabled' : ''}>${ikone('links')}</button><div><h2>${titel}</h2><p>${unter}</p></div><button data-l="${id}+" aria-label="Nächstes Revier" ${auf ? 'disabled' : ''}>${ikone('rechts')}</button></div>`;
+/* Das Feld für einen eigenen Namen. Die Regeln stehen gleich darunter: wer speichert, hält sich daran. */
+const namensFeld = (id, lang, wert, platz, regel, knopf = '') => `<form class="lrein lnamen" id="${id}"><input maxlength="${lang}" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="${platz}" aria-label="${platz}" value="${esc(wert)}"><button class="zweit">Speichern</button></form><p class="lregel">${regel}${knopf}</p>`;
+const NAMENSREGEL = 'Bitte nicht deinen echten Namen und nichts Gemeines. Andere können Namen melden.';
+function lobbyAktion() {
+  if (lobbyForm === 'ich') return namensFeld('nForm', NAME_LANG, S.eigen || '', 'Dein Name', `2 bis ${NAME_LANG} Zeichen. ${NAMENSREGEL}`, ' <button data-l="wuerfeln">Lieber würfeln</button>');
+  if (!mit || lobbyForm === null) return ''; const leite = mit.leiter === mit.id;
+  if (lobbyForm === 'lobby') return leite ? namensFeld('lnForm', LOBBY_LANG, mit.name, 'Name der Lobby', `Der Name steht in der Liste der offenen Lobbys. ${NAMENSREGEL} Leer lassen: kein Name.`) : `<div class="lzwei"><button class="zweit" data-l="lmelden">Lobby-Namen melden</button><button class="zweit" data-l="formzu">Abbrechen</button></div>`;
+  const m = mit.spieler.get(lobbyForm); if (!m) return '';
+  return `<div class="lzwei">${m.eigen ? `<button class="zweit" data-l="melden" data-id="${m.id}">Namen melden</button>` : ''}${leite ? `<button class="zweit" data-l="weg" data-id="${m.id}">Rauswerfen</button>` : ''}${m.eigen && leite ? '' : '<button class="zweit" data-l="formzu">Abbrechen</button>'}</div>`;
+}
 function lobbyFuellen(hinweis = '') {
+  /* Ein Hinweis bleibt ein paar Sekunden stehen, auch wenn die Lobby sich gleich wieder neu zeichnet */
+  if (hinweis) lobbyNotiz = [hinweis, performance.now() + 5000]; else if (lobbyNotiz && performance.now() < lobbyNotiz[1]) hinweis = lobbyNotiz[0];
   const e = $('#pLobby'), code = $('#lCode')?.value || '', kopf = (t, u) => `<div class="lkopf"><div><h2>${t}</h2>${u ? `<p>${u}</p>` : ''}</div><button data-l="zu" aria-label="Schließen">${ikone('zu')}</button></div><p id="lHinweis" class="lhinweis" role="status" ${hinweis ? '' : 'hidden'}>${hinweis}</p>`;
+  /* Was gerade getippt wird, bleibt stehen, auch wenn die Lobby sich in dem Moment ändert */
+  const feld = e.querySelector('.lnamen input'), getippt = feld ? [feld.closest('form').id, feld.value, document.activeElement === feld] : null;
+  const zurueck = () => { const f = getippt && e.querySelector(`#${getippt[0]} input`); if (f) { f.value = getippt[1]; if (getippt[2]) f.focus(); } };
   if (document.documentElement.dataset.server === 'offline') { e.innerHTML = kopf('Zusammen jagen') + '<p>Dafür brauchst du Internet. Schalt WLAN oder mobile Daten ein und versuch es nochmal.</p><button class="haupt" data-l="netz">Nochmal versuchen</button>'; return; }
   if (!SERVER) { e.innerHTML = kopf('Zusammen jagen') + '<p>Hier geht das noch nicht. Zusammen jagen klappt, sobald das Spiel auf seinem eigenen Server läuft.</p><p style="color:var(--matt)">Dann jagt ihr zu viert im selben Wald denselben Bigfoot.</p>'; return; }
   if (!mit) {
-    e.innerHTML = `${kopf('Zusammen jagen', 'Bis zu vier Jäger, ein Bigfoot')}<div class="lname"><span>Du heißt <b>${rufname(S.name)}</b></span><button data-l="wuerfeln">Neuer Name</button></div>
+    if (lobbyForm !== 'ich') lobbyForm = null;
+    e.innerHTML = `${kopf('Zusammen jagen', 'Bis zu vier Jäger, ein Bigfoot')}<div class="lname"><span>Du heißt <b>${esc(meinName())}</b></span><span><button data-l="eigen" aria-expanded="${lobbyForm === 'ich'}">Ändern</button><button data-l="wuerfeln">Würfeln</button></span></div>${lobbyAktion()}
       <button class="haupt" data-l="neu">Lobby aufmachen</button><form class="lrein" id="lForm"><input id="lCode" maxlength="12" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="WALD-123" aria-label="Code der Lobby" value="${code.replace(/[^A-Za-zÄÖÜäöü0-9 -]/g, '')}"><button class="zweit">Mit Code rein</button></form><div id="lListe"></div>`;
-    $('#lForm').onsubmit = v => { v.preventDefault(); const c = $('#lCode').value.trim(); $('#lCode').blur(); if (c) { Ton.klick(); verbinden('rein', c, steckbrief()); } }; lobbyListe(); return;
+    $('#lForm').onsubmit = v => { v.preventDefault(); const c = $('#lCode').value.trim(); $('#lCode').blur(); if (c) { Ton.klick(); verbinden('rein', c, steckbrief()); } }; delete $('#lListe').dataset.h; lobbyListe(); zurueck(); return;
   }
   const r = REVIERE[mit.revier], leite = mit.leiter === mit.id, n = mit.spieler.size;
-  e.innerHTML = `<div class="lkopf"><div><p>Euer Code</p><h2 class="lcode">${mit.code}</h2></div><button class="lladen" data-l="einladen">${ikone('teilen')}<span>Einladen</span></button><button data-l="raus" aria-label="Lobby verlassen">${ikone('zu')}</button></div><p id="lHinweis" class="lhinweis" role="status" ${hinweis ? '' : 'hidden'}>${hinweis}</p>
+  const titel = leite ? `<button class="lbenennen" data-l="lobbyname" aria-expanded="${lobbyForm === 'lobby'}">${mit.name ? esc(mit.name) : 'Lobby benennen'}${ikone('stift')}</button>` : mit.name ? `<button class="lbenennen" data-l="lobbyname" aria-label="${esc(mit.name)}, Namen melden">${esc(mit.name)}${ikone('fahne')}</button>` : '<p>Euer Code</p>';
+  const zeile = m => { const ich = m.id === mit.id, kann = ich || leite || m.eigen; return `<li class="${m.weg ? 'weg' : ''}${kann ? ' tipp' : ''}${lobbyForm === (ich ? 'ich' : m.id) ? ' an' : ''}" ${kann ? `data-l="${ich ? 'eigen' : 'wer'}" data-id="${m.id}" role="button" tabindex="0"` : ''}><i style="background:${m.farbe}"></i><span><b>${esc(nameVon(m))}${ich ? ' (du)' : ''}${kann ? ikone(ich ? 'stift' : 'mehr') : ''}</b>${m.weg ? 'Verbindung weg' : `${FIGUREN[m.figur].name}, ${FIGUREN[m.figur].kann}`}</span></li>`; };
+  e.innerHTML = `<div class="lkopf"><div>${titel}<h2 class="lcode">${mit.code}</h2></div><button class="lladen" data-l="einladen">${ikone('teilen')}<span>Einladen</span></button><button data-l="raus" aria-label="Lobby verlassen">${ikone('zu')}</button></div><p id="lHinweis" class="lhinweis" role="status" ${hinweis ? '' : 'hidden'}>${hinweis}</p>
     ${leite ? wahlZeile('r', r.name, r.wesen, mit.revier === 0, mit.revier === REVIERE.length - 1 || !offen(mit.revier + 1)) : `<div class="wahl einzeln"><div><h2>${r.name}</h2><p>${r.wesen}</p></div></div>`}
-    <ul class="lteam">${[...mit.spieler.values()].map(m => `<li class="${m.weg ? 'weg' : ''}"><i style="background:${m.farbe}"></i><span><b>${rufname(m.name)}${m.id === mit.id ? ' (du)' : ''}</b>${m.weg ? 'Verbindung weg' : `${FIGUREN[m.figur].name}, ${FIGUREN[m.figur].kann}`}</span></li>`).join('')}${n < TEAM_MAX ? `<li class="frei"><i></i><span>${TEAM_MAX - n === 1 ? 'Ein Platz' : TEAM_MAX - n + ' Plätze'} frei</span></li>` : ''}</ul>
+    <ul class="lteam">${[...mit.spieler.values()].map(zeile).join('')}${n < TEAM_MAX ? `<li class="frei"><i></i><span>${TEAM_MAX - n === 1 ? 'Ein Platz' : TEAM_MAX - n + ' Plätze'} frei</span></li>` : ''}</ul>${lobbyAktion()}
     <div class="lzwei"><button class="zweit" data-l="figur">Figur wechseln</button><button class="zweit" data-l="offen" aria-pressed="${mit.offen}" ${leite ? '' : 'disabled'}>Offen für alle: ${mit.offen ? 'Ja' : 'Nein'}</button></div>
     <button class="haupt" data-l="los" ${leite || mit.laeuft ? '' : 'disabled'}>${mit.laeuft ? 'Zur Jagd dazustoßen' : leite ? (n > 1 ? `Zu ${['', '', 'zweit', 'dritt', 'viert'][n]} losjagen` : 'Allein losjagen') : 'Gleich geht es los …'}</button>`;
+  zurueck();
 }
 function lobbyListe() {
-  const e = $('#lListe'), l = funk.liste || []; if (!e) return; const h = l.length ? '<h3>Offene Lobbys</h3>' + l.map(([code, rv, n, laeuft]) => `<div class="loffen"><span><b>${REVIERE[rv].name}</b>${n} von ${TEAM_MAX}${laeuft ? ', schon auf der Jagd' : ''}</span><button data-l="dazu" data-code="${code}">Dazu</button></div>`).join('') : '<p class="lleer">Gerade ist keine Lobby offen. Mach selbst eine auf!</p>';
+  const e = $('#lListe'), l = funk.liste || []; if (!e) return; const h = l.length ? '<h3>Offene Lobbys</h3>' + l.map(([code, rv, n, laeuft, name]) => `<div class="loffen"><span><b>${name ? esc(name) : REVIERE[rv].name}</b>${name ? REVIERE[rv].name + ', ' : ''}${n} von ${TEAM_MAX}${laeuft ? ', schon auf der Jagd' : ''}</span>${name ? `<button class="lfahne" data-l="listmelden" data-code="${code}" aria-label="Namen ${esc(name)} melden">${ikone('fahne')}</button>` : ''}<button data-l="dazu" data-code="${code}">Dazu</button></div>`).join('') : '<p class="lleer">Gerade ist keine Lobby offen. Mach selbst eine auf!</p>';
   if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; }
 }
+$('#pLobby').addEventListener('keydown', v => { if ((v.key === 'Enter' || v.key === ' ') && v.target.matches('li[data-l]')) { v.preventDefault(); v.target.click(); } });
+/* Eigener Name für sich oder die Lobby: prüfen, merken, dem Server sagen */
+$('#pLobby').addEventListener('submit', v => {
+  const f = v.target.closest('.lnamen'); if (!f) return; v.preventDefault(); const roh = f.querySelector('input').value.trim(); f.querySelector('input').blur(); Ton.klick();
+  if (f.id === 'nForm') { const n = eigenName(roh, NAME_LANG); if (!n) return lobbyHinweis(`Dieser Name geht nicht. Nimm 2 bis ${NAME_LANG} Buchstaben oder Ziffern, ohne Schimpfwörter.`); S.eigen = n; sichern(); lobbyForm = null; if (mit) ichMelden(); lobbyFuellen(); lobbyLager(); }
+  else if (mit) { const n = eigenName(roh, LOBBY_LANG); if (roh && !n) return lobbyHinweis(`Dieser Name geht nicht. Nimm 2 bis ${LOBBY_LANG} Buchstaben oder Ziffern, ohne Schimpfwörter.`); lobbyForm = null; senden('name', n); lobbyFuellen(); }
+});
 $('#pLobby').addEventListener('click', async e => {
   const b = e.target.closest('[data-l]'); if (!b) return; const t = b.dataset.l; Ton.start(); Ton.klick();
   if (t === 'zu') { funk.gewollt = !!mit; if (!mit) trennen(); bildWechseln('revier'); } else if (t === 'raus') { trennen(); lobbyOeffnen(); }
   else if (t === 'netz') { window.BigfootApp?.verbinden(); setTimeout(() => lobbyHinweis('Immer noch kein Internet.'), 900); }
-  else if (t === 'wuerfeln') { S.name = nameWuerfeln(); sichern(); if (mit) ichMelden(); lobbyFuellen(); lobbyLager(); }
+  else if (t === 'wuerfeln') { S.name = nameWuerfeln(); S.eigen = ''; lobbyForm = null; sichern(); if (mit) ichMelden(); lobbyFuellen(); lobbyLager(); }
+  else if (t === 'eigen' || t === 'lobbyname' || t === 'wer') { const f = t === 'eigen' ? 'ich' : t === 'lobbyname' ? 'lobby' : +b.dataset.id; lobbyForm = lobbyForm === f ? null : f; lobbyFuellen(); $('#pLobby .lnamen input')?.focus(); }
+  else if (t === 'formzu') { lobbyForm = null; lobbyFuellen(); }
+  else if (t === 'melden' || t === 'lmelden') { senden('melden', t === 'lmelden' ? 'lobby' : +b.dataset.id); lobbyForm = null; lobbyFuellen('Danke fürs Melden. Der Name ist jetzt für alle weg.'); }
+  else if (t === 'listmelden') { senden('melden', b.dataset.code); b.disabled = true; lobbyHinweis('Danke fürs Melden. Melden ihn zwei Leute, verschwindet der Name.'); }
+  else if (t === 'weg') { senden('weg', +b.dataset.id); lobbyForm = null; lobbyFuellen(); }
   else if (t === 'neu') { const i = offen(wahl) ? wahl : 0; verbinden('neu', i, steckbrief()); } else if (t === 'dazu') verbinden('rein', b.dataset.code, steckbrief());
   else if (t === 'r-' || t === 'r+') { const i = mit.revier + (t === 'r+' ? 1 : -1); if (REVIERE[i] && offen(i)) senden('revier', i); } else if (t === 'offen') senden('offen', !mit.offen);
   else if (t === 'figur') { figurZurueck = 'lobby'; bildWechseln('figur'); } else if (t === 'los') { b.disabled = true; senden('los'); }
@@ -143,7 +183,7 @@ function lobbyVomLink() {
 /* ---------- Mitspieler zeigen ---------- */
 const lichtScheibe = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 function kameradDazu(m) {
-  m.k = baueFigur(m.figur); m.teile = m.k.teile; welt.szene.add(m.k.wurzel); schattenAn(m, 0.55); m.schild = baueNamensschild(rufname(m.name), m.farbe); welt.szene.add(m.schild);
+  m.k = baueFigur(m.figur); m.teile = m.k.teile; welt.szene.add(m.k.wurzel); schattenAn(m, 0.55); m.schild = baueNamensschild(nameVon(m), m.farbe); welt.szene.add(m.schild);
   m.fleck = new T.Mesh(lichtScheibe, new T.MeshBasicMaterial({ map: punktBild, color: '#ffe0a0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.fleck.renderOrder = 2; welt.szene.add(m.fleck);
   if (thermo) for (const t of m.teile) t.material = waermeStoff;
 }
@@ -160,7 +200,7 @@ function kameradenZeigen(dt) {
   }
 }
 function teamZeigen() {
-  const h = kameraden().map(m => `<li class="${m.liegt ? 'liegt' : ''}${m.weg ? ' weg' : ''}"><i style="background:${m.farbe}"></i>${rufname(m.name)}<span>${m.liegt ? 'braucht Hilfe!' : m.weg ? 'ist kurz weg' : '♥'.repeat(Math.max(0, m.herzen))}</span></li>`).join(''), e = $('#team'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; }
+  const h = kameraden().map(m => `<li class="${m.liegt ? 'liegt' : ''}${m.weg ? ' weg' : ''}"><i style="background:${m.farbe}"></i>${esc(nameVon(m))}<span>${m.liegt ? 'braucht Hilfe!' : m.weg ? 'ist kurz weg' : '♥'.repeat(Math.max(0, m.herzen))}</span></li>`).join(''), e = $('#team'); if (e.dataset.h !== h) { e.dataset.h = h; e.innerHTML = h; }
 }
 
 /* ---------- Bewegungen vom Server ---------- */
@@ -218,7 +258,7 @@ const MIT_EREIGNIS = {
   lager(id, x, z) { if (id === sp.id) { sp.x = x; sp.z = z; sp.vx = sp.vz = 0; hinfallen(false); const s = $('#schwarz'); s.classList.add('an'); setTimeout(() => s.classList.remove('an'), 900); melden('Du wachst im Lager auf. Zurück zu den anderen!', 3.5); } else melden(`${wer(id)} ist im Lager aufgewacht.`, 3); },
   zurueck(x, z) { sp.x = x; sp.z = z; sp.vx = sp.vz = 0; },
   zuruf(id, n) { const m = spielerVon(id); if (!m) return; melden(`${wer(id)}: ${ZURUFE[n]}`, 3); m.k && ortTon('ruf2', m.x, m.z, 1); marke('laut', m.x, m.z, 5); },
-  rein(id) { melden(`${wer(id)} ist dazugekommen.`); }, raus(id, a, b) { melden(`${rufname([a, b])} ist gegangen.`); }, warte() { melden('Wir warten auf die anderen …', 6); }, geht() { melden(`${welt.revier.name}: Findet ${tier.o.wen}!`, 3.5); },
+  rein(id) { melden(`${wer(id)} ist dazugekommen.`); }, raus(id, a, b, eigen) { melden(`${eigen || rufname([a, b])} ist gegangen.`); }, warte() { melden('Wir warten auf die anderen …', 6); }, geht() { melden(`${welt.revier.name}: Findet ${tier.o.wen}!`, 3.5); },
 };
 function hinfallen(an) { if (sp.liegt === an) return; sp.liegt = an; sp.da = !an; $('#hud').classList.toggle('liegt', an); if (an) { if (zoom) zielen(false); if (thermo) waermebild(false); $('#hud').classList.remove('pack'); Ton.atmen(0, 0.7); melden('Du liegst am Boden. Ruf um Hilfe!', 3.5); } else { sp.schleicht = false; schleichen(false); } }
 const liegeText = () => (mit?.hilfe > 0 ? `Gleich stehst du wieder! ${Math.round(mit.hilfe * 100)} %` : `Halte durch! Noch ${Math.max(0, Math.ceil(mit?.liegtUhr || 0))} Sekunden`);

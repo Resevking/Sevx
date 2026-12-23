@@ -14,7 +14,7 @@ const tiefRund = x => (Array.isArray(x) ? x.map(tiefRund) : rund(x));
 
 class Lobby {
   constructor(code, revier) {
-    Object.assign(this, { code, revier, offen: false, leiter: 0, zustand: 'lager', spieler: new Map(), naechste: 0, leerSeit: 0, geaendert: true, seit: Date.now() });
+    Object.assign(this, { code, revier, offen: false, name: '', nameZu: false, fremdGemeldet: new Set(), verbannt: new Map(), leiter: 0, zustand: 'lager', spieler: new Map(), naechste: 0, leerSeit: 0, geaendert: true, seit: Date.now() });
   }
 
   /* ---------- Kommen und Gehen ---------- */
@@ -22,7 +22,7 @@ class Lobby {
   freieNummer() { for (let i = 0; i < G.TEAM_MAX; i++) if (![...this.spieler.keys()].includes(i)) return i; return -1; }
   rein(ws, brief) {
     const id = this.freieNummer(); if (id < 0) return null;
-    const p = { id, marke: randomBytes(12).toString('hex'), ws, wegSeit: 0, da: false, bereit: false, aus: [], ...this.pruefeBrief(brief) };
+    const p = { id, marke: randomBytes(12).toString('hex'), ws, ip: ws.ip, wegSeit: 0, da: false, bereit: false, gemeldet: false, meldungen: 0, aus: [], ...this.pruefeBrief(brief) };
     this.spieler.set(id, p); if (this.verbunden === 1 || !this.spieler.has(this.leiter)) this.leiter = id;
     this.an(p, 'du', id, p.marke, this.code); if (this.zustand === 'jagd') { this.wesen.menge(this.spieler.size); this.anfangen(p); this.allen(['rein', id], id); } this.rundruf(); if (this.zustand === 'jagd') this.schickeWelt(p); return p;
   }
@@ -36,17 +36,22 @@ class Lobby {
   leiterPruefen() { const p = this.spieler.get(this.leiter); if (p && (p.ws || Date.now() - p.wegSeit < 6000)) return; const alt = this.leiter; this.leiterSuchen(); if (alt !== this.leiter) this.rundruf(); }
   raus(p) {
     this.spieler.delete(p.id); p.ws = null; p.da = false; for (const q of this.spieler.values()) if (q.hilft === p.id) q.hilft = -1; if (this.leiter === p.id) this.leiterSuchen();
-    if (this.zustand === 'jagd') { this.jaeger = this.jaeger.filter(q => q !== p); this.jaegerListe.splice(0, this.jaegerListe.length, ...this.jaeger); if (this.spieler.size) this.wesen.menge(this.spieler.size); this.allen(['raus', p.id, ...p.name]); this.alleAmBoden(); } this.rundruf();
+    if (this.zustand === 'jagd') { this.jaeger = this.jaeger.filter(q => q !== p); this.jaegerListe.splice(0, this.jaegerListe.length, ...this.jaeger); if (this.spieler.size) this.wesen.menge(this.spieler.size); this.allen(['raus', p.id, ...p.name, this.zeigName(p)]); this.alleAmBoden(); } this.rundruf();
   }
   leiterSuchen() { const p = [...this.spieler.values()].find(q => q.ws) || [...this.spieler.values()][0]; this.leiter = p ? p.id : 0; }
   pruefeBrief(b) {
-    const s = {}, n = Array.isArray(b?.name) ? b.name : []; s.name = [eintrag(G.NAME_A, n[0]) ? n[0] : 0, eintrag(G.NAME_B, n[1]) ? n[1] : 0]; s.figur = eintrag(G.FIGUREN, b?.figur) ? b.figur : 0;
+    const s = {}, n = Array.isArray(b?.name) ? b.name : []; s.name = [eintrag(G.NAME_A, n[0]) ? n[0] : 0, eintrag(G.NAME_B, n[1]) ? n[1] : 0]; s.eigen = G.eigenName(b?.eigen, G.NAME_LANG); s.figur = eintrag(G.FIGUREN, b?.figur) ? b.figur : 0;
     s.stufen = {}; G.AUSRUESTUNG.forEach((a, i) => { const q = b?.stufen?.[i]; s.stufen[a.id] = Number.isInteger(q) ? G.klemm(q, 0, 3) : 0; }); s.werte = G.werteVon(s.stufen, s.figur); return s;
   }
 
   /* ---------- Senden ---------- */
   an(p, ...n) { if (p.ws?.readyState === 1) p.ws.send(JSON.stringify(n)); }
-  rundruf() { this.geaendert = true; const d = { code: this.code, offen: this.offen, leiter: this.leiter, revier: this.revier, laeuft: this.zustand === 'jagd', spieler: [...this.spieler.values()].map(p => [p.id, ...p.name, p.figur, p.ws ? 0 : 1]) }; for (const p of this.spieler.values()) this.an(p, 'lobby', d); }
+  /* Eigene Namen: Ein gemeldeter Name ist für alle weg, der Jäger trägt dann wieder seinen gewürfelten */
+  zeigName(p) { return p.gemeldet ? '' : p.eigen; }
+  nameWeg() { if (!this.name) return; this.name = ''; this.nameZu = true; this.rundruf(); this.an(this.spieler.get(this.leiter), 'fehler', 'lgemeldet'); }
+  /* Meldet jemand von außen den Namen einer offenen Lobby, braucht es zwei verschiedene Melder */
+  fremdMelden(ip) { if (!this.name || !this.offen) return; this.fremdGemeldet.add(ip); if (this.fremdGemeldet.size >= 2) this.nameWeg(); }
+  rundruf() { this.geaendert = true; const d = { code: this.code, name: this.name, offen: this.offen, leiter: this.leiter, revier: this.revier, laeuft: this.zustand === 'jagd', spieler: [...this.spieler.values()].map(p => [p.id, ...p.name, p.figur, p.ws ? 0 : 1, this.zeigName(p)]) }; for (const p of this.spieler.values()) this.an(p, 'lobby', d); }
   /* Ereignisse sammeln sich und gehen mit dem nächsten Bild hinaus */
   allen(e, ausser = -1) { for (const p of this.spieler.values()) if (p.bereit && p.id !== ausser && p.aus.length < 200) p.aus.push(e); }
   ereignis(was, an, ...w) {
@@ -112,9 +117,17 @@ class Lobby {
     /* Neue Figur oder Ausrüstung: mitten in der Jagd gilt sie erst ab der nächsten */
     if (art === 'ich') { const b = this.pruefeBrief(n[1]); if (this.zustand === 'lager') { Object.assign(p, b); this.rundruf(); } else p.spaeter = b; return; }
     if (art === 'raus') { const ws = p.ws; this.raus(p); if (ws) ws.spieler = null; return; }
+    if (art === 'melden') {
+      if (++p.meldungen > 8) return;
+      if (n[1] === 'lobby') { if (p.id !== this.leiter) this.nameWeg(); return; }
+      const q = this.spieler.get(n[1]); if (q && q !== p && q.eigen && !q.gemeldet) { q.gemeldet = true; this.rundruf(); this.an(q, 'fehler', 'gemeldet'); } return;
+    }
+    /* Der Leiter kann jemanden hinausbitten. Zehn Minuten lang kommt von dort niemand neu herein. */
+    if (art === 'weg' && p.id === this.leiter) { const q = this.spieler.get(n[1]); if (!q || q === p) return; if (q.ip) this.verbannt.set(q.ip, Date.now() + 600000); const ws = q.ws; this.an(q, 'fehler', 'raus'); this.raus(q); if (ws) ws.spieler = ws.lobby = null; return; }
     if (p.id === this.leiter && this.zustand === 'lager') {
       if (art === 'revier' && eintrag(G.REVIERE, n[1])) { this.revier = n[1]; return this.rundruf(); }
       if (art === 'offen') { this.offen = n[1] === true; return this.rundruf(); } if (art === 'los') return this.start();
+      if (art === 'name') { if (this.nameZu) return this.an(p, 'fehler', 'lgemeldet'); this.name = G.eigenName(n[1], G.LOBBY_LANG); this.fremdGemeldet.clear(); return this.rundruf(); }
     }
     if (this.zustand !== 'jagd') return; if (art === 'los') { if (!p.bereit) this.schickeWelt(p); return; }
     if (art === 'bereit') { p.bereit = true; p.aus = []; p.letztes = Date.now(); if (!this.laeuft && this.jaeger.some(q => q.ws && !q.bereit)) p.aus.push(['warte']); return; }

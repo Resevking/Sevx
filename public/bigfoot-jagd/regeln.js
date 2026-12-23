@@ -40,6 +40,34 @@ const NAME_B = ['Fuchs', 'Dachs', 'Luchs', 'Marder', 'Uhu', 'Bär', 'Wolf', 'Hir
 const rufname = n => `${NAME_A[n[0]] || NAME_A[0]} ${NAME_B[n[1]] || NAME_B[0]}`;
 const nameWuerfeln = () => [Math.floor(Math.random() * NAME_A.length), Math.floor(Math.random() * NAME_B.length)];
 
+/* ---------- Eigene Namen ----------
+   Jäger und Lobbys dürfen einen eigenen Namen tragen. Erlaubt sind Buchstaben, Ziffern, Leerzeichen, Binde- und Unterstrich.
+   Schimpfwörter fängt ein Wortfilter ab. Die Liste steht verdreht da (ROT13), damit sie niemand beim Lesen vor der Nase hat.
+   teil: steckt irgendwo im Namen, fest: ebenso, aber nur genau so geschrieben, anfang: ein Wort beginnt so, ganz: ein Wort lautet so. */
+const NAME_LANG = 14, LOBBY_LANG = 20;
+const rot13 = t => t.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97)), einfach = t => t.replace(/(.)\1+/g, '$1');
+const SPERRE = {
+  teil: rot13('nefpuybpu jvpuf svpx uherafbua fpuynzcr sbgmr zvfftroheg fcnfg oruvaqreg fpujhpugry xnanxr artre mvtrhare onfgneq qerpxfnh whqrafnh fpurvff xnpx cravf cvzzry zhfpuv gvggra cbeab iretrjnyg xvaqrefpunaq anmv uvgyre fvrturvy ubybpnhfg shpx fuvg ovgpu phag nffubyr chffl juber fyhg avttn snttbg ergneq intvan qvyqb oybjwbo jnaxre qvpxurnq').split(' '),
+  fest: rot13('avttre cvff ahggr').split(' '), anfang: rot13('nefpu frk uher crqb cnrqb cnqb cbea encvfg').split(' '), ganz: rot13('pbpx pbpxf nany zbatb xxx gjng snt sntf ff jnax genafr genafra').split(' '),
+};
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+function gemein(text) {
+  const roh = text.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); if (roh.includes('1488')) return true;
+  for (const v of [roh, roh.replace(/[013457]/g, c => LEET[c])]) {
+    const woerter = v.replace(/(.)\1{2,}/g, '$1$1').split(/[^a-z]+/).filter(Boolean), lang = woerter.join(''), kurz = einfach(lang);
+    if (SPERRE.teil.some(s => lang.includes(s) || kurz.includes(einfach(s))) || SPERRE.fest.some(s => lang.includes(s))) return true;
+    if ([lang, ...woerter, ...v.split(/[^a-z]+/)].some(w => SPERRE.ganz.includes(w) || SPERRE.anfang.some(s => w.startsWith(s)))) return true;
+  }
+  return false;
+}
+/* Gibt den aufgeräumten Namen zurück, oder '' wenn er nicht geht */
+function eigenName(text, lang = NAME_LANG) {
+  if (typeof text !== 'string' || text.length > 80) return '';
+  const t = [...text.normalize('NFKC').replace(/[^\p{L}\p{N} _-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, lang).join('').trim();
+  if (t.length < 2 || (t.match(/\p{L}/gu) || []).length < 2 || (t.match(/\p{N}/gu) || []).length > 4 || gemein(t)) return '';
+  return t;
+}
+
 /* Kurze Zurufe statt Chat */
 const ZURUFE = ['Hier ist er!', 'Kommt her!', 'Hilfe!', 'Pssst, leise!', 'Vorsicht!', 'Super gemacht!'];
 const LOBBY_WORTE = ['WALD', 'MOOS', 'UHU', 'FUCHS', 'BACH', 'TANNE', 'NEBEL', 'FARN', 'PILZ', 'DACHS', 'LUCHS', 'RABE', 'EICHE', 'BIRKE', 'STEIN', 'HIRSCH', 'WOLF', 'EULE', 'SPUR', 'MOOR', 'MOND', 'NACHT', 'LAGER', 'FEUER', 'KIEFER', 'BEERE', 'IGEL', 'OTTER', 'BIBER', 'FALKE', 'HUFE', 'FELS', 'QUELLE', 'WURZEL', 'ZWEIG', 'NUSS'];

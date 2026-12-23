@@ -47,7 +47,7 @@ const status = () => { let leute = 0, jagden = 0; for (const l of lobbys.values(
 function neuerCode() { for (let i = 0; i < 200; i++) { const c = G.LOBBY_WORTE[randomInt(G.LOBBY_WORTE.length)] + '-' + randomInt(100, 1000); if (!lobbys.has(c)) return c; } return null; }
 /* „wald 472“, „Wald472“ und „WALD-472“ sind derselbe Code */
 const codeLesen = c => { const m = typeof c === 'string' && c.length < 24 && /^\s*([A-Za-zÄÖÜäöü]+)[\s\-–_]*(\d{3})\s*$/.exec(c); return m ? m[1].toUpperCase() + '-' + m[2] : null; };
-const offene = () => [...lobbys.values()].filter(l => l.offen && l.verbunden && l.spieler.size < G.TEAM_MAX).slice(0, 12).map(l => [l.code, l.revier, l.spieler.size, l.zustand === 'jagd' ? 1 : 0]);
+const offene = () => [...lobbys.values()].filter(l => l.offen && l.verbunden && l.spieler.size < G.TEAM_MAX).slice(0, 12).map(l => [l.code, l.revier, l.spieler.size, l.zustand === 'jagd' ? 1 : 0, l.name]);
 
 /* Wer zu oft falsche Codes probiert oder zu viele Lobbys aufmacht, muss warten. Adressen stehen nur kurz im Speicher, nie in einer Datei. */
 const zaehler = new Map(), proAdresse = new Map();
@@ -81,12 +81,15 @@ function verbunden(ws) {
 function verteilen(ws, n) {
   if (ws.spieler) { const l = ws.lobby; l.nachricht(ws.spieler, n); if (!ws.spieler) { ws.lobby = null; aufraeumen(l); } return; }
   if (n[0] === 'liste') return sag(ws, 'liste', offene());
+  /* Den Namen einer offenen Lobby melden, ohne drin zu sein */
+  if (n[0] === 'melden') { if (!zuviel(ws.ip, 'melden', 6)) lobbys.get(codeLesen(n[1]))?.fremdMelden(ws.ip); return sag(ws, 'liste', offene()); }
   if (n[0] === 'neu') {
     if (lobbys.size >= MAX_LOBBYS) return sag(ws, 'fehler', 'server'); if (zuviel(ws.ip, 'neu', NEU_PRO_MINUTE)) return sag(ws, 'fehler', 'zuviel');
     const code = neuerCode(); if (!code) return sag(ws, 'fehler', 'server'); const l = new Lobby(code, eintrag(G.REVIERE, n[1]) ? n[1] : 0); lobbys.set(code, l); return setzen(ws, l, l.rein(ws, n[2]));
   }
   if (n[0] === 'rein') {
     if (gesperrt(ws.ip, 'code', 15)) return sag(ws, 'fehler', 'zuviel'); const l = lobbys.get(codeLesen(n[1])); if (!l) { zuviel(ws.ip, 'code', 15); return sag(ws, 'fehler', 'unbekannt'); }
+    if (l.verbannt.get(ws.ip) > Date.now()) return sag(ws, 'fehler', 'raus');
     const p = l.rein(ws, n[2]); if (!p) return sag(ws, 'fehler', 'voll'); return setzen(ws, l, p);
   }
   if (n[0] === 'wieder') { const l = lobbys.get(codeLesen(n[1])), p = typeof n[2] === 'string' && l?.wieder(ws, n[2]); if (!p) return sag(ws, 'fehler', 'alt'); setzen(ws, l, p); }
