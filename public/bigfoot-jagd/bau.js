@@ -1,38 +1,9 @@
 'use strict';
-/* Bigfoot-Jagd – Bausteine: Zufall, Rauschen und alle 3D-Modelle (alles aus Code, keine Bilddateien). */
+/* Bigfoot-Jagd – Bausteine: alle 3D-Modelle (alles aus Code, keine Bilddateien). */
 
 const T = THREE;
-const TAU = Math.PI * 2;
-const klemm = (x, a, b) => (x < a ? a : x > b ? b : x);
-const misch = (a, b, t) => a + (b - a) * t;
-const glatt = (a, b, x) => { x = klemm((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const F = h => new T.Color(h);
 const FM = (a, b, t) => F(a).lerp(F(b), t);
-const winkelDiff = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
-
-function wuerfel(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/* Weiches 2D-Rauschen, Werte von -1 bis 1 */
-function rauschen(seed) {
-  const r = wuerfel(seed), p = new Float32Array(16384);
-  for (let i = 0; i < p.length; i++) p[i] = r() * 2 - 1;
-  const w = (x, z) => p[((z & 127) << 7) | (x & 127)];
-  return (x, z) => {
-    const xi = Math.floor(x), zi = Math.floor(z);
-    let u = x - xi, v = z - zi;
-    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
-    return misch(misch(w(xi, zi), w(xi + 1, zi), u), misch(w(xi, zi + 1), w(xi + 1, zi + 1), u), v);
-  };
-}
-
 const _q = new T.Quaternion(), _e = new T.Euler();
 const matrix = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) =>
   new T.Matrix4().compose(new T.Vector3(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), new T.Vector3(sx, sy, sz));
@@ -509,7 +480,7 @@ function baueKraehe() {
 
 /* ---------- Ausrüstung ---------- */
 
-function baueGewehr() {
+function baueGewehr(aermel = '#4c5a3a', hand = '#c8752f') {
   const g = new T.Group(), n = new Netz(), holz = F('#8a5430'), holzD = F('#5c361e'), stahl = F('#59626a'), stahlH = F('#97a3ab'), schwarz = F('#23262a');
   const hf = (x, y) => (y > 0 ? holz : holzD);
   n.form(kasten(0.07, 0.09, 0.42), hf, matrix(0, -0.025, -0.1));
@@ -525,11 +496,11 @@ function baueGewehr() {
   for (const z of [-0.15, 0.0]) n.form(kasten(0.02, 0.06, 0.03), stahl, matrix(0, 0.08, z));
   n.form(kasten(0.05, 0.018, 0.018), stahlH, matrix(0.05, 0.03, 0.05));
   n.form(knolle(0), stahlH, matrix(0.085, 0.03, 0.05, 0, 0, 0, 0.02));
-  const hs = F('#c8752f'), hsD = F('#8f4d1c');
+  const hs = F(hand), hsD = F(hand).multiplyScalar(0.68), arm = F(aermel);
   n.form(knolle(1), (x, y) => (y > 0 ? hs : hsD), matrix(0.005, -0.075, -0.3, 0, 0, 0, 0.06, 0.05, 0.075));
-  n.form(walze(0.05, 0.075, 0.42, 7), F('#4c5a3a'), matrix(-0.12, -0.2, -0.16, 0.9, 0, -0.75));
+  n.form(walze(0.05, 0.075, 0.42, 7), arm, matrix(-0.12, -0.2, -0.16, 0.9, 0, -0.75));
   n.form(knolle(1), (x, y) => (y > 0 ? hs : hsD), matrix(0.012, -0.11, 0.11, 0, 0, 0, 0.055, 0.06, 0.06));
-  n.form(walze(0.05, 0.08, 0.44, 7), F('#4c5a3a'), matrix(0.08, -0.22, 0.3, 1.0, 0, 0.35));
+  n.form(walze(0.05, 0.08, 0.44, 7), arm, matrix(0.08, -0.22, 0.3, 1.0, 0, 0.35));
   const m = new T.Mesh(n.bau(), stoff());
   const p = new Netz();
   p.form(walze(0.012, 0.012, 0.1, 6), F('#dfe6ea'), matrix(0, 0.035, 0.02, Math.PI / 2, 0, 0));

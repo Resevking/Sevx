@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bigfoot-Jagd</title>
-<meta name="claude:search" content="Bigfoot-Jagd ist ein 3D-Handyspiel in Ich-Perspektive auf Deutsch: Man verfolgt Bigfoot und seine Verwandten durch fünf Wald-Reviere, liest Fußabdrücke, schleicht, legt Köder und Netze aus, benutzt eine Wärmebildkamera und betäubt das Wesen mit Pfeilen. Gruselige Low-Poly-Wälder, in denen es während der Jagd Nacht wird, mit Taschenlampe, leuchtenden Augen und Schreckmomenten, Bedienung mit Daumen-Joystick oder Tastatur. Horror hunting game, cryptid, Sasquatch, Yeti, browser game.">
+<meta name="claude:search" content="Bigfoot-Jagd ist ein 3D-Handyspiel in Ich-Perspektive auf Deutsch: Man verfolgt Bigfoot und seine Verwandten durch fünf Wald-Reviere, liest Fußabdrücke, schleicht, legt Köder und Netze aus, benutzt eine Wärmebildkamera und betäubt das Wesen mit Pfeilen. Gruselige Low-Poly-Wälder, in denen es während der Jagd Nacht wird, mit Taschenlampe, leuchtenden Augen und Schreckmomenten, Bedienung mit Daumen-Joystick oder Tastatur. Acht spielbare Figuren mit eigenen Stärken; auf eigenem Server jagen bis zu vier Spieler zusammen. Horror hunting game, co-op multiplayer, cryptid, Sasquatch, Yeti, browser game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14302a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -52,15 +52,37 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 .haupt{min-height:58px;border-radius:9px;background:var(--orange);color:var(--dunkel);font-weight:800;font-size:21px;box-shadow:0 5px 0 #a83c08;padding:6px 18px;width:100%}
 .haupt:active{transform:translateY(4px);box-shadow:0 1px 0 #a83c08}
 .haupt:disabled{background:#33594b;color:var(--matt);box-shadow:0 5px 0 #0e221d}
-.neben{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.neben button{min-height:52px;border-radius:9px;background:var(--wald2);display:grid;justify-items:center;align-content:center;gap:1px;font-size:14px;font-weight:700}
+.zusammen{display:grid;grid-template-columns:1.55fr 1fr;gap:10px}
+.gemeinsam{min-height:58px;border-radius:9px;background:var(--creme);color:var(--wald);font-weight:800;font-size:17px;line-height:1.1;box-shadow:0 5px 0 #b39a63;padding:6px 10px}
+.gemeinsam:active{transform:translateY(4px);box-shadow:0 1px 0 #b39a63}
+.neben{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.neben button{padding:0 2px;font-size:clamp(11.5px,3.4vw,14px)!important;min-height:52px;border-radius:9px;background:var(--wald2);display:grid;justify-items:center;align-content:center;gap:1px;font-size:14px;font-weight:700}
+
+/* Figurenwahl */
+.kann{display:grid;grid-template-columns:52px 1fr;gap:14px;align-items:center;min-height:86px}
+.kann>span{width:52px;height:52px;border-radius:50%;background:var(--creme);color:var(--wald);display:grid;place-items:center}.kann svg{width:30px;height:30px}
+.kann b{font-size:19px;font-weight:800;line-height:1.2}.kann p{color:var(--matt);line-height:1.35}
+.punkte{display:flex;justify-content:center;gap:7px}.punkte i{width:9px;height:9px;border-radius:50%;background:#33594b}.punkte i.an{background:var(--creme)}
+/* Lobby */
+#pLobby{max-height:min(66vh,560px);max-height:min(66dvh,560px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;gap:12px}
+.lkopf{display:flex;align-items:center;gap:10px}.lkopf>div{flex:1}.lkopf h2{font-size:26px;line-height:1.05;font-weight:800}.lkopf p{color:var(--matt);font-size:15px}
+.lkopf>button{width:46px;height:46px;border-radius:50%;background:var(--wald2);display:grid;place-items:center;flex:none}.lkopf>.lladen{width:auto;border-radius:9px;padding:0 13px;display:flex;align-items:center;gap:7px;font-weight:800;background:var(--creme);color:var(--wald)}.lladen svg{width:20px;height:20px}
+.lcode{letter-spacing:.03em;white-space:nowrap;-webkit-user-select:text;user-select:text}.lhinweis{padding:9px 13px;border-radius:9px;background:var(--creme);color:#2b2413;font-weight:700;line-height:1.3}
+.lname{display:flex;align-items:center;justify-content:space-between;gap:10px}.lname button{min-height:44px;padding:4px 13px;border-radius:9px;background:var(--wald2);font-weight:700;flex:none}
+.lrein{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0}.lrein input,.feld{font:800 18px "National Park",sans-serif;letter-spacing:.03em;width:100%;min-height:50px;border-radius:9px;border:2px solid #4d7565;background:#0e221d;color:var(--creme);padding:6px 13px;-webkit-user-select:text;user-select:text;text-transform:uppercase}
+.lrein input::placeholder{color:#8ba394}.feld{font-size:14px;font-weight:500;letter-spacing:0;text-transform:none;resize:none;margin:12px 0 10px;overflow-wrap:anywhere}.feld::placeholder{color:#8ba394}
+#lListe h3{font-size:17px;font-weight:800;margin-bottom:2px}.loffen{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:2px solid var(--wald2)}.loffen b{display:block;line-height:1.15}.loffen span{color:var(--matt);font-size:15px}.loffen b{color:var(--creme);font-size:17px}.loffen button{min-height:44px;padding:4px 20px;border-radius:9px;background:var(--orange);color:var(--dunkel);font-weight:800;box-shadow:0 3px 0 #a83c08}.lleer{color:var(--matt)}
+.wahl.einzeln{grid-template-columns:1fr}#pLobby>.haupt[data-l=los]{position:sticky;bottom:0;z-index:1}.lzwei button{padding:4px 8px;font-size:16px}
+@media(max-width:360px){.lladen span{display:none}.zusammen .haupt{font-size:20px}.lzwei button{font-size:15px}.lrein input{font-size:16px}}
+.lteam{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:9px 14px}.lteam li{display:grid;grid-template-columns:12px 1fr;gap:9px;align-items:start;font-size:14px;line-height:1.25;color:var(--matt)}.lteam i{width:12px;height:12px;border-radius:50%;margin-top:4px;background:#33594b}.lteam b{display:block;color:var(--creme);font-size:15.5px;line-height:1.2}.lteam .weg{opacity:.55}.lteam.tafel{margin-bottom:18px}
+.lzwei{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lzwei button:disabled{color:var(--matt)}
 
 /* ---------- Anzeige im Spiel ---------- */
 #hud{position:fixed;inset:0;z-index:4;pointer-events:none}
 #hud button{pointer-events:auto;touch-action:none}
 .oben{position:absolute;top:calc(10px + var(--o));left:calc(12px + var(--l));right:calc(12px + var(--r));display:grid;grid-template-columns:92px 1fr 92px;align-items:start}
-#herzen{display:flex;flex-wrap:wrap;gap:2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-#herzen svg{width:22px;height:22px;fill:#e5332a;stroke:#5a0d0a;stroke-width:1.6}#herzen svg.leer{fill:rgba(10,18,16,.55);stroke:var(--creme)}
+#herzen{display:flex;gap:2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+#herzen svg{width:22px;height:22px;fill:#e5332a;stroke:#5a0d0a;stroke-width:1.6}#herzen svg:first-child:nth-last-child(n+4),#herzen svg:first-child:nth-last-child(n+4)~svg{width:18px;height:18px}#herzen svg.leer{fill:rgba(10,18,16,.55);stroke:var(--creme)}
 #kompass{width:100%;max-width:340px;height:44px;margin:auto;display:block}
 .rechts{display:flex;justify-content:flex-end;align-items:center;gap:8px;font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
 .rechts button{width:44px;height:44px;margin:-4px -4px 0 0;border-radius:50%;background:rgba(14,30,26,.72);display:grid;place-items:center}
@@ -91,6 +113,12 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 @keyframes korn{0%{transform:translate(0,0)}25%{transform:translate(-38px,22px)}50%{transform:translate(29px,-41px)}75%{transform:translate(-17px,-26px)}}
 #schwarz{z-index:9;background:#020303;opacity:0;transition:opacity .5s}#schwarz.an{opacity:1;transition:opacity .15s}
 #hud.pack>:not(#treffer){visibility:hidden}
+#hud.liegt :is(#schuss,#ziel,#schleich,#stick,#kreuz,#wWaerme,#wRuf,#wKoeder,#wNetz){visibility:hidden}
+#hud:not(.mit) :is(#wZuruf,#team){display:none}
+#team{position:absolute;left:calc(12px + var(--l));top:calc(104px + var(--o));list-style:none;display:grid;gap:3px;font-size:13.5px;font-weight:700;line-height:1.2;text-shadow:0 1px 3px #000;max-width:33vw}
+#team li{padding-left:14px;position:relative}#team i{position:absolute;left:0;top:4px;width:9px;height:9px;border-radius:50%}#team span{display:block;color:#ff6b5e;font-size:12px;letter-spacing:.05em}#team .liegt span{color:var(--creme);background:#a3201a;padding:0 5px;border-radius:3px;width:max-content;letter-spacing:0;text-shadow:none}#team .weg{opacity:.6}#team .weg span{color:var(--creme);letter-spacing:0}
+#zurufe{position:absolute;right:calc(14px + var(--r));bottom:calc(30px + var(--u));width:min(330px,calc(100% - 28px));display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border-radius:12px;background:var(--wald);box-shadow:0 0 30px rgba(0,0,0,.6);z-index:2}
+#zurufe button{min-height:52px;border-radius:9px;background:var(--creme);color:var(--wald);font-weight:800;font-size:16px}
 #stick{position:absolute;width:124px;height:124px;margin:-62px;border-radius:50%;background:rgba(14,30,26,.38);box-shadow:inset 0 0 0 2px rgba(248,232,189,.5)}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(248,232,189,.82)}
 #stick.renn i{background:var(--orange)}
@@ -150,6 +178,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 .tasten{color:var(--matt);font-size:14.5px;border-top:2px solid var(--wald2);padding:14px 0}
 @media(max-width:480px){.schluss{grid-template-columns:minmax(0,138px) minmax(0,1fr);gap:16px;padding-bottom:16px}.schluss dl{font-size:15px;gap:6px 8px}.schluss .summe{font-size:19px}.schluss .foto{padding:7px 7px 9px}}
 @media(orientation:landscape) and (max-height:560px){
+  #team{top:calc(74px + var(--o));max-width:180px}#pLobby{max-height:none}#menu .neben{gap:5px}.kann{min-height:0}
   #menu{flex-direction:row}.brett{margin-top:calc(26px + var(--o));padding:10px 18px 8px}h1{font-size:34px}
   .kopf{flex:1;justify-content:flex-start;gap:14px}
   .revier{width:min(46%,390px);align-content:center;overflow-y:auto;gap:9px;padding-block:10px;padding-left:18px}.wahl h2{font-size:24px}#rText{font-size:14.5px;min-height:0;line-height:1.3}.haupt{min-height:50px}.neben button{min-height:46px}
@@ -182,6 +211,10 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
   <symbol id="i-magazin" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.700 5.800M4 4v6h6"/><path d="M12 8.500V12l2.800 1.800"/></symbol>
   <symbol id="i-weste" viewBox="0 0 24 24"><path d="M8 3L4.500 5v6L6 12.500V21h12v-8.500l1.500-1.500V5L16 3c-.500 4-7.500 4-8 0ZM12 8v13"/></symbol>
   <symbol id="i-teilen" viewBox="0 0 24 24"><path d="M12 15V3.500M7.500 7.500L12 3l4.500 4.500M5 12v8.500h14V12"/></symbol>
+  <symbol id="i-figur" viewBox="0 0 24 24"><circle cx="12" cy="7.500" r="4"/><path d="M4.500 20.500c.500-5 3.500-7 7.500-7s7 2 7.500 7Z"/></symbol>
+  <symbol id="i-hilfe" viewBox="0 0 24 24"><path d="M4 8h16v12H4zM9 8V5h6v3M12 11v6M9 14h6"/></symbol>
+  <symbol id="i-lampe" viewBox="0 0 24 24"><path d="M3 9h7l4-2.500v11L10 15H3zM17.500 7.500l3-2M18 12h3.500M17.500 16.500l3 2"/></symbol>
+  <symbol id="i-zuruf" viewBox="0 0 24 24"><path d="M4 4.500h16v11H11L6.500 20v-4.500H4Z"/><path d="M8.500 10h.01M12 10h.01M15.500 10h.01" stroke-width="2.800"/></symbol>
   <symbol id="i-stern" viewBox="0 0 24 24"><path d="M12 2.500l2.900 6.200 6.800.800-5 4.600 1.300 6.700-6-3.300-6 3.300 1.300-6.700-5-4.600 6.800-.800Z"/></symbol>
 </defs></svg>
 
@@ -189,7 +222,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 
 <main id="menu" hidden>
   <div class="kopf"><div class="brett"><h1>Bigfoot-Jagd</h1></div><div class="eck"><div class="geld" id="geld">$0</div><claude-share hidden><button class="teilen" aria-label="Spiel teilen"><svg class="i"><use href="#i-teilen"/></svg></button></claude-share></div></div>
-  <section class="revier" aria-live="polite">
+  <section class="revier" id="pRevier" aria-live="polite">
     <div class="wahl">
       <button id="zurueck" aria-label="Voriges Revier"><svg class="i"><use href="#i-links"/></svg></button>
       <div><h2 id="rName"></h2><p id="rZeit"></p></div>
@@ -201,13 +234,25 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
       <div>Angriffslust<div class="stufen" id="rMut"></div></div>
       <div>Prämie<b id="rLohn"></b></div>
     </div>
-    <button class="haupt" id="los">Jagd starten</button>
+    <div class="zusammen"><button class="haupt" id="los">Jagd starten</button><button class="gemeinsam" id="bMit">Zusammen jagen</button></div>
     <div class="neben">
+      <button id="bFigur" aria-label="Figur wählen"><svg class="i"><use href="#i-figur"/></svg><span id="bFigurName">Figur</span></button>
       <button id="bAusr"><svg class="i"><use href="#i-rucksack"/></svg>Ausrüstung</button>
       <button id="bAkten"><svg class="i"><use href="#i-akte"/></svg>Akten</button>
-      <button id="bEinst"><svg class="i"><use href="#i-regler"/></svg>Einstellungen</button>
+      <button id="bEinst" aria-label="Einstellungen"><svg class="i"><use href="#i-regler"/></svg>Optionen</button>
     </div>
   </section>
+  <section class="revier" id="pFigur" aria-live="polite" hidden>
+    <div class="wahl">
+      <button id="fZurueck" aria-label="Vorige Figur"><svg class="i"><use href="#i-links"/></svg></button>
+      <div><h2 id="fName"></h2><p id="fBeruf"></p></div>
+      <button id="fVor" aria-label="Nächste Figur"><svg class="i"><use href="#i-rechts"/></svg></button>
+    </div>
+    <div class="punkte" id="fPunkte" aria-hidden="true"></div>
+    <div class="kann"><span><svg class="i" id="fBild"><use href="#i-figur"/></svg></span><div><b id="fKann"></b><p id="fText"></p></div></div>
+    <button class="haupt" id="fNehmen"></button>
+  </section>
+  <section class="revier" id="pLobby" hidden></section>
 </main>
 
 <div id="hud" hidden>
@@ -217,6 +262,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
   <div id="kreuz"><svg class="i"><circle cx="12" cy="12" r="1.200" fill="currentColor" stroke="none"/><path d="M12 2.500v4.500M12 17v4.500M2.500 12H7M17 12h4.500"/></svg></div>
   <div class="oben"><div id="herzen"></div><canvas id="kompass"></canvas><div class="rechts"><span id="uhr"></span><button id="pause" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></button></div></div>
   <div class="laerm" id="laerm"><svg class="i"><use href="#i-ohr"/></svg></div>
+  <ul id="team"></ul>
   <div id="lage" role="status"></div>
   <div id="wach" hidden><span id="wName"></span><div><i id="wBalken"></i></div></div>
   <div id="meldung" role="status"></div>
@@ -228,10 +274,12 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
     <button class="rund" id="wRuf" aria-label="Lockruf"><svg class="i"><use href="#i-ruf"/></svg><span class="akku"><b></b></span></button>
     <button class="rund" id="wKoeder" aria-label="Köder auslegen"><svg class="i"><use href="#i-koeder"/></svg><span class="zahl"></span></button>
     <button class="rund" id="wNetz" aria-label="Netzfalle auslegen"><svg class="i"><use href="#i-netz"/></svg><span class="zahl"></span></button>
+    <button class="rund" id="wZuruf" aria-label="Den anderen etwas zurufen"><svg class="i"><use href="#i-zuruf"/></svg></button>
   </div>
   <button class="rund" id="schleich" aria-label="Schleichen"><svg class="i"><use href="#i-schleich"/></svg></button>
   <button class="rund" id="ziel" aria-label="Zielfernrohr"><svg class="i"><use href="#i-ziel"/></svg></button>
   <button class="rund" id="schuss" aria-label="Betäubungspfeil schießen"><svg class="i"><use href="#i-schuss"/></svg><span class="zahl" id="pfeile"></span></button>
+  <div id="zurufe" hidden></div>
 </div>
 
 <div id="duester"></div>
@@ -243,9 +291,16 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>if (!window.THREE) document.getElementById('ladetext').textContent = 'Die 3D-Technik konnte nicht geladen werden. Prüf deine Internetverbindung und lade neu.';</script>
+<script src="rechnen.js"></script>
+<script src="gelaende.js"></script>
+<script src="regeln.js"></script>
+<script src="wesen.js"></script>
 <script src="bau.js"></script>
+<script src="figuren.js"></script>
 <script src="welt.js"></script>
 <script src="ton.js"></script>
+<script src="basis.js"></script>
+<script src="zusammen.js"></script>
 <script src="spiel.js"></script>
 </body>
 </html>

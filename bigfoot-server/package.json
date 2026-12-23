@@ -1,0 +1,16 @@
+{
+  "name": "bigfoot-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Spielserver für Bigfoot-Jagd: Lobbys mit Code, bis zu vier Jäger, der Server steuert den Bigfoot",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/alles.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "license": "MIT"
+}

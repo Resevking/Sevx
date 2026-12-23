@@ -56,6 +56,8 @@ const Ton = (() => {
     stampf(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.15); ton(z, t, 'sine', 78, 38, 0.18, 1); stoss(z, t, 0.12, 'lowpass', 260, 0.7, 0.9); },
     ast(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.5); stoss(z, t, 0.05, 'bandpass', 2100, 2, 1.6); stoss(z, t + 0.05, 0.07, 'bandpass', 1300, 2, 1); },
     schuss() { const t = ac.currentTime, z = weg(0.1, 0.55, 0.25); stoss(z, t, 0.16, 'highpass', 900, 0.6, 0.9); ton(z, t, 'triangle', 210, 60, 0.12, 0.9); },
+    pfeilschuss(pan, v) { const t = ac.currentTime, z = weg(pan, v * 0.6, 0.35); stoss(z, t, 0.16, 'highpass', 900, 0.6, 0.9); ton(z, t, 'triangle', 210, 60, 0.12, 0.8); },
+    ruf2(pan, v) { const t = ac.currentTime, z = weg(pan, v * 0.35, 0.3); for (const [d, f] of [[0, 620], [0.13, 830]]) ton(z, t + d, 'triangle', f, f * 1.04, 0.11, 1); },
     leer() { stoss(weg(0.1, 0.25), ac.currentTime, 0.03, 'bandpass', 2600, 4, 1); },
     laden() { const t = ac.currentTime, z = weg(0.15, 0.22); stoss(z, t, 0.04, 'bandpass', 1800, 5, 1.6); stoss(z, t + 0.22, 0.05, 'bandpass', 1100, 5, 2); ton(z, t + 0.22, 'square', 190, 140, 0.03, 0.2); },
     treffer(pan) { const t = ac.currentTime, z = weg(pan, 0.6, 0.2); stoss(z, t, 0.08, 'bandpass', 700, 1, 1.4); ton(z, t, 'sine', 880, 1320, 0.16, 0.35); ton(z, t + 0.07, 'sine', 1320, 1760, 0.2, 0.25); },

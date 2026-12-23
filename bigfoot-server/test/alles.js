@@ -1,0 +1,66 @@
+'use strict';
+/* Prüft die Spielregeln des Servers mit künstlichen Jägern: node test/alles.js */
+process.env.PORT = '0'; process.env.PRO_ADRESSE = '200'; process.env.NEU_PRO_MINUTE = '500';
+const assert = require('node:assert'), WebSocket = require('ws');
+const { server, lobbys, status } = require('../server'), { Spieler, G } = require('./spieler');
+const brief = (i = 0, stufen = []) => ({ name: [i, i], figur: i, stufen }), warte = ms => new Promise(r => setTimeout(r, ms));
+let u; const neuer = opt => new Spieler(u, opt), faelle = [];
+const fall = (name, f) => faelle.push([name, f]);
+async function gruppe(n, revier = 0, opt = {}) { const l = [neuer(opt)]; await l[0].rein('neu', revier, brief(0)); for (let i = 1; i < n; i++) { const s = neuer(opt); await s.rein('rein', l[0].code, brief(i)); l.push(s); } return l; }
+async function jagd(n, revier = 0, opt = {}) { const l = await gruppe(n, revier, opt); l[0].senden('los'); await Promise.all(l.map(s => s.bis(() => s.ich, 6000, 'erstes Bild'))); return Object.assign(l, { lobby: lobbys.get(l[0].code) }); }
+const zu = l => l.forEach(s => s.schluss());
+
+fall('Dateien: Spiel mit Kennzeichen, 304, nichts Fremdes', async () => {
+  const r = await fetch(u + '/'), t = await r.text(); assert(t.includes('data-server="an"') && t.includes('Bigfoot')); assert.equal((await fetch(u + '/spiel.js', { headers: { 'If-None-Match': (await fetch(u + '/spiel.js')).headers.get('etag') } })).status, 304);
+  for (const p of ['/../server.js', '/%2e%2e/server.js', '/..%2fserver.js', '/package.json', '/%', '/funk']) assert.equal((await fetch(u + p)).status, 404, p); assert.equal((await fetch(u + '/', { method: 'POST' })).status, 405);
+});
+fall('Fremde Seiten und kaputte Nachrichten werden abgewiesen', async () => {
+  for (const o of ['https://boese.example', undefined]) { const c = await new Promise(j => { const w = new WebSocket(u.replace('http', 'ws') + '/funk', o ? { origin: o } : {}); w.on('open', () => j('offen')); w.on('error', e => j(e.message)); }); assert(/403/.test(c), c); }
+  for (const m of ['kaputt', '{"a":1}', '[1]', 'null']) { const s = neuer(); await s.auf(); s.ws.send(m); await s.bis(() => s.zuCode, 2000, m); assert.equal(s.zuCode, 4001); }
+  const s = neuer(); await s.auf(); s.ws.send('["neu",0,"' + 'x'.repeat(4000) + '"]'); await s.bis(() => s.zuCode); assert.equal(s.zuCode, 1009);
+});
+fall('Lobby: Code in jeder Schreibweise, vier Plätze, Leiter, Revier, offene Liste', async () => {
+  const [a] = await gruppe(1); assert(/^[A-ZÄÖÜ]+-\d{3}$/.test(a.code)); const [w, z] = a.code.split('-'), rest = []; for (const c of [`${w.toLowerCase()} ${z}`, w + z, ` ${a.code} `]) { const s = neuer(); assert.equal((await s.rein('rein', c, brief(2)))[0], 'du', c); rest.push(s); }
+  const f = neuer(); assert.deepEqual(await f.rein('rein', a.code, brief(3)), ['fehler', 'voll']); assert.deepEqual((await (f.senden('rein', 'WALD-000', brief()), f.warteAuf('fehler'))), ['fehler', 'unbekannt']);
+  rest[0].senden('revier', 3); await warte(80); assert.equal(a.stand.revier, 0); a.senden('revier', 3); await a.bis(() => a.stand.revier === 3); a.senden('revier', 99); a.senden('revier', 'x'); await warte(60); assert.equal(a.stand.revier, 3);
+  rest[2].schluss(); a.senden('offen', true); rest[2] = null; await a.bis(() => a.stand.offen); rest[1].senden('raus'); await a.bis(() => a.stand.spieler.length === 3); f.senden('liste'); const l = await f.warteAuf('liste'); assert(l[1].some(q => q[0] === a.code && q[2] === 3));
+  a.senden('raus'); await rest[0].bis(() => rest[0].stand.leiter !== a.id && rest[0].stand.spieler.length === 2); a.schluss(); f.schluss(); rest[0].schluss(); rest[1].schluss();
+});
+fall('Unsinn im Steckbrief schadet nicht', async () => { const a = neuer(); await a.rein('neu', -5, { name: ['<b>', 1e9], figur: 'x', stufen: [99, -1, null, 'a', {}, [], 2.5] }); await a.bis(() => a.stand); assert.deepEqual(a.stand.spieler, [[a.id, 0, 0, 0, 0]]); const p = lobbys.get(a.code).spieler.get(a.id); for (const k in p.werte) assert(p.werte[k] === undefined || Number.isFinite(p.werte[k]), k); a.senden('ich', null); a.senden('ich', brief(7)); await a.bis(() => a.stand.spieler[0][3] === 7); a.schluss(); });
+fall('Alle sehen denselben Bigfoot, und jeder sieht die anderen laufen', async () => {
+  const l = await jagd(3), [a, b, c] = l; assert(a.anfang.seed === b.anfang.seed && a.anfang.revier === c.anfang.revier); a.steh(a.x - 1.5, a.z); await b.bis(() => Math.abs(b.andere.get(a.id)?.[1] - a.x) < 0.02); await c.bis(() => Math.abs(c.andere.get(a.id)?.[1] - a.x) < 0.02); assert.deepEqual(a.tier.length, 12); assert(Math.hypot(a.tier[0] - b.tier[0], a.tier[1] - b.tier[1]) < 1); assert(l.lobby.t.max > G.REVIERE[0].leben, 'zäher bei mehreren'); zu(l);
+});
+fall('Schummeln: Sprung quer durch den Wald, Schnellfeuer, Treffer ohne Schuss', async () => {
+  const l = await jagd(1), [a] = l, x = a.x; a.steh(-60, 0); await a.bis(() => a.zurueck); assert(Math.abs(a.x - x) < 0.1); const t = l.lobby.t, leben = t.leben; a.senden('t', 5); a.senden('t', null); for (let i = 0; i < 6; i++) a.senden('s', i + 1, 1, 0, 0); await warte(120); const p = l.lobby.spieler.get(a.id); assert.equal(p.pfeile, 7); a.senden('t', 1); await warte(60); assert.equal(t.leben, leben);
+  a.senden('x'); a.senden('k', 0, 0); a.senden('n', NaN, 1); a.senden('p', 'a', null); a.senden('h', 0); a.senden('f', 1); a.senden('w', 0); a.senden('constructor'); a.senden('toString', 1); await warte(80); assert.equal(a.zustand, 'jagd'); assert.equal(p.koeder, p.werte.koeder); zu(l);
+});
+fall('Köder, Netz und Zuruf kommen bei allen an', async () => { const l = await jagd(2), [a, b] = l; a.senden('k', a.x - 1.5, a.z); a.senden('n', a.x - 2, a.z + 1); a.senden('z', 2); a.senden('z', 3); await b.bis(() => b.hat('koeder') && b.hat('falle') && b.hat('zuruf')); await warte(80); assert.equal(b.ereignisse.filter(q => q[0] === 'zuruf').length, 1); assert(!a.hat('zuruf')); assert.equal(l.lobby.wesen.koeder.length, 1); zu(l); });
+/* Stellt das Wesen direkt vor den Jäger */
+const vor = (l, s, w = 7) => { const t = l.lobby.t, q = l.lobby.welt; for (let a = 0; a < 40; a++) { const r = a * 0.7, x = s.x + Math.sin(r) * w, z = s.z + Math.cos(r) * w; if (q.tief(x, z) <= 0 && q.freieSicht({ x: s.x, y: q.hoehe(s.x, s.z) + 1.68, z: s.z }, { x, y: q.hoehe(x, z) + 1.4, z })) { t.x = x; t.z = z; t.w = r + Math.PI; return; } } throw new Error('Kein Platz'); };
+fall('Treffer: der Server prüft die Flugbahn, der Letzte legt den Peilsender an, alle gewinnen', async () => {
+  const l = await jagd(2), [a, b] = l, t = l.lobby.t; const halten = setInterval(() => { for (const s of l) s.melde(0); if (t.zustand !== 'betaeubt') l.lobby.wesen.wechsel('taumeln', 5); }, 60); vor(l, a); await warte(200); const vorher = t.leben; a.schuss(Math.hypot(t.x - a.x, t.z - a.z), 0.6); await warte(500); assert.equal(t.leben, vorher, 'daneben');
+  await warte(2500); a.schuss(Math.hypot(t.x - a.x, t.z - a.z)); await b.bis(() => b.hat('getroffen'), 2000, 'Treffer'); assert(t.leben < vorher); assert.equal(b.ereignisse.find(q => q[0] === 'getroffen')[1], a.id); assert(b.hat('schuss')); l.lobby.wesen.getroffen(l.lobby.spieler.get(b.id), 1e4, false); await a.bis(() => a.hat('schlaeft')); clearInterval(halten);
+  const z = l.lobby.t; for (let i = 0; i < 40 && Math.hypot(z.x - a.x, z.z - a.z) > 2; i++) { const d = Math.hypot(z.x - a.x, z.z - a.z), s = Math.min(0.4, d); a.steh(a.x + (z.x - a.x) / d * s, a.z + (z.z - a.z) / d * s); await warte(50); } a.senden('x'); await Promise.all(l.map(s => s.bis(() => s.zustand === 'ende', 3000, 'Ende'))); assert(l.every(s => s.grund === 'sieg')); assert.equal(a.ergebnis.spieler.length, 2); await a.bis(() => a.stand.laeuft === false); a.senden('los'); await b.bis(() => b.zustand === 'jagd', 4000, 'zweite Runde'); zu(l);
+});
+fall('Umfallen und aufhelfen, alle am Boden heißt verloren', async () => {
+  const l = await jagd(2), [a, b] = l, w = l.lobby.wesen, pa = l.lobby.spieler.get(a.id), pb = l.lobby.spieler.get(b.id); const ab = p => { for (let i = 0; i < 9 && p.herzen > 0; i++) { p.schonung = 0; p.herzen = 1; w.packen(p); p.herzen = 0; l.lobby.ereignis('ko', p.id); } };
+  ab(pa); await b.bis(() => b.hat('liegt') && b.andere.get(a.id)?.[7] & 2); assert(!pa.da && pa.liegt); b.steh(pa.x + 1, pa.z + 0.5); const halt = setInterval(() => b.steh(b.x, b.z), 100); await warte(80); b.senden('h', a.id); await b.bis(() => b.hat('auf'), 5000, 'aufhelfen'); clearInterval(halt); assert.equal(pa.herzen, 2); assert(!pa.liegt); assert.equal(pb.geholfen, 1);
+  ab(pa); ab(pb); await a.bis(() => a.zustand === 'ende', 5000, 'verloren'); assert.equal(a.grund, 'ko'); zu(l);
+});
+fall('Von selbst aufwachen: im Lager, mit zwei Herzen', async () => { const l = await jagd(2), [a, b] = l, p = l.lobby.spieler.get(a.id); p.herzen = 0; l.lobby.ereignis('ko', p.id); p.liegtUhr = 0.3; await b.bis(() => b.hat('lager')); assert(!p.liegt && p.herzen === 2 && Math.hypot(p.x - G.LAGER.start[0], p.z - G.LAGER.start[1]) < 0.1); zu(l); });
+fall('Verbindung weg: zurück in dieselbe Jagd, und mittendrin dazustoßen', async () => {
+  const l = await jagd(2), [a, b] = l, p = l.lobby.spieler.get(a.id); a.steh(a.x - 2, a.z); await warte(80); p.pfeile = 3; const x = p.x; a.weg(); await b.bis(() => b.stand.spieler.find(q => q[0] === a.id)?.[4] === 1); assert(!p.da); assert.equal(b.stand.leiter, a.id, 'bleibt kurz Leiter');
+  const c = neuer(); assert.equal((await c.rein('wieder', a.code, a.marke))[0], 'du'); await c.bis(() => c.zustand === 'jagd'); assert.equal(c.id, a.id); assert.equal(c.anfang.du.pfeile, 3); assert(Math.abs(c.anfang.du.x - x) < 0.1); const f = neuer(); assert.deepEqual(await f.rein('wieder', a.code, 'falsch'), ['fehler', 'alt']);
+  const max = l.lobby.t.max, d = neuer(); await d.rein('rein', a.code, brief(4)); await d.bis(() => d.ich, 6000, 'dazugestoßen'); assert(l.lobby.t.max > max); await b.bis(() => b.hat('rein')); d.senden('raus'); await b.bis(() => b.hat('raus')); assert(Math.abs(l.lobby.t.max - max) < 0.01); zu([b, c, d, f]);
+});
+fall('Wer zu viel schickt, wird gebremst; der Server läuft weiter', async () => { const l = await jagd(1), [a] = l; for (let i = 0; i < 2000; i++) a.senden('z', 1); await a.bis(() => a.zuCode, 4000, 'getrennt'); assert.equal(a.zuCode, 4008); assert.equal((await fetch(u + '/status')).status, 200); });
+fall('Alle fünf Reviere: künstliche Jäger spielen 12 Sekunden ohne Fehler', async () => { await Promise.all([0, 1, 2, 3, 4].map(async r => { const l = await jagd(4, r, { jagt: true }); await warte(12000); for (const s of l) { assert(s.empfangen > 120, 'zu wenig Bilder ' + s.empfangen); assert((s.zurueck || 0) < 3, 'zurückgesetzt ' + s.zurueck); assert(s.tier.every(Number.isFinite)); } zu(l); })); });
+
+/* Muss zuletzt laufen: Danach ist diese Adresse eine Minute gesperrt */
+fall('Falsche Codes raten geht nicht lange', async () => { const s = neuer(); await s.auf(); let r; for (let i = 0; i < 20; i++) { s.senden('rein', 'WALD-' + (100 + i), brief()); r = await s.warteAuf('fehler', 'du'); if (r[1] === 'zuviel') break; await warte(20); } assert.equal(r[1], 'zuviel'); s.schluss(); });
+
+(async () => {
+  await new Promise(j => (server.listening ? j() : server.on('listening', j))); u = 'http://127.0.0.1:' + server.address().port; const fehler = console.error; let kaputt = 0; console.error = (...x) => { kaputt++; fehler(...x); };
+  const nur = process.argv[2]; for (const [n, f] of faelle) if (!nur || n.includes(nur)) { try { const t = Date.now(); await f(); console.log('ok  ', n, `(${Date.now() - t} ms)`); } catch (e) { kaputt++; console.log('NEIN', n, '\n    ', e.stack.split('\n').slice(0, 5).join('\n     ')); } }
+  console.log(JSON.stringify(status())); console.log(kaputt ? `${kaputt} Fehler` : 'Alles in Ordnung'); process.exit(kaputt ? 1 : 0);
+})();

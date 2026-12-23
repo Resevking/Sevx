@@ -1,0 +1,431 @@
+'use strict';
+/* Bigfoot-Jagd – Verhalten der Wesen und der Tiere im Wald. Kennt weder Bild noch Ton: Es läuft im Einzelspiel im Browser
+   und beim Zusammenspielen auf dem Server. Alles, was man sehen oder hören soll, geht als Ereignis hinaus:
+   aus(was, an, ...werte), an = Nummer eines Jägers oder null für alle.
+
+   Ein Jäger ist { id, x, z, hoch, blick, halb, v, laerm, schleicht, herzen, schonung, da }.
+   blick = Blickrichtung, halb = halber Bildwinkel, da = steht auf den Beinen und ist verbunden. */
+
+const AUGE_H = 2.3, VERBORGEN = ['verstecken', 'tauchen', 'lauern'], RUHIG = ['wandern', 'rast', 'koeder', 'lauschen'];
+
+/* Reihenfolge nicht ändern: Der Server schickt nur die Nummer */
+const ZUSTAENDE = ['wandern', 'rast', 'lauschen', 'koeder', 'flucht', 'drohen', 'angriff', 'packen', 'werfen', 'taumeln', 'falle', 'betaeubt', 'pirschen', 'verstecken', 'starren', 'tauchen', 'lauern', 'jagen', 'kreisen'];
+
+function neuesWesen(t, welt, jaeger, aus) {
+  const o = t.o, zufall = Math.random, streu = a => (zufall() - 0.5) * a;
+  const p1 = { x: 0, y: 0, z: 0 }, p2 = { x: 0, y: 0, z: 0 }, p3 = { x: 0, y: 0, z: 0 };
+  const j = { zeit: 0, koeder: [], fallen: [], sackgassen: [], steine: [], funde: [], nr: 1, eigen: 0, falschUhr: 0, treffer: 0, gefunden: 0, ruf: null, faktor: 1 };
+
+  /* ---------- Orte und Blicke ---------- */
+  const boden = (x, z) => Math.max(welt.hoehe(x, z), WASSER - 0.9);
+  const fuss = () => boden(t.x, t.z) - t.sink;
+  const koerper = h => { p2.x = t.x; p2.y = fuss() + h * o.groesse; p2.z = t.z; return p2; };
+  const augeVon = p => { p1.x = p.x; p1.y = boden(p.x, p.z) + p.hoch; p1.z = p.z; return p1; };
+  const dabei = () => jaeger.filter(p => p.da);
+  const weit = p => Math.hypot(p.x - t.x, p.z - t.z);
+  const naechster = () => { let b = null, w = 1e9; for (const p of jaeger) if (p.da && weit(p) < w) { w = weit(p); b = p; } return b; };
+  const zu = p => Math.atan2(p.x - t.x, p.z - t.z);
+  const winkelZu = (p, x, z) => Math.abs(winkelDiff(Math.atan2(-(x - p.x), -(z - p.z)), p.blick));
+  const siehtJaeger = p => welt.freieSicht(koerper(2.1), augeVon(p));
+  /* Hat dieser Jäger die Stelle (x, z) in Höhe h gerade im Bild, ohne dass etwas davor steht? */
+  const sieht = (p, x, z, h, rand = 0) => {
+    if (Math.hypot(x - p.x, z - p.z) >= 60 || winkelZu(p, x, z) >= p.halb + rand) return false;
+    p3.x = x; p3.y = Math.max(welt.hoehe(x, z), WASSER) + h; p3.z = z; return welt.freieSicht(augeVon(p), p3);
+  };
+  const seher = (x, z, h, rand) => jaeger.filter(p => p.da && sieht(p, x, z, h, rand));
+  const sichtbar = (x, z, h, rand) => jaeger.some(p => p.da && sieht(p, x, z, h, rand));
+  const hinten = (p, w, seite = 0) => ({ x: p.x + Math.sin(p.blick) * w + Math.cos(p.blick) * seite, z: p.z + Math.cos(p.blick) * w - Math.sin(p.blick) * seite });
+
+  /* ---------- Ereignisse ---------- */
+  const ton = (name, x, z, v = 1) => aus('ton', null, name, x, z, v);
+  const marke = (x, z, dauer) => aus('marke', null, x, z, dauer);
+  const hinweis = (p, text) => aus('hinweis', p.id, text);
+
+  function wechsel(z, dauer = 0) { t.zustand = z; t.zt = dauer; t.fest = 0; t.sinkSoll = 0; if (z !== 'koeder') t.frisst = false; }
+  function genug() { t.ziel = null; t.aufmerk = 0.2; wechsel('wandern'); }
+
+  /* Wen nimmt er sich vor? Nähe und Lärm zählen, dazu kommt etwas Zufall. treue = wie sehr er beim Alten bleibt */
+  function waehlen(treue = 0) {
+    let b = null, bw = -1e9;
+    for (const p of jaeger) if (p.da) { const q = -weit(p) / 20 + p.laerm / 24 + zufall() * 1.3 + (p === t.opfer ? treue : 0); if (q > bw) { bw = q; b = p; } }
+    t.opfer = b; t.opferUhr = 7 + zufall() * 6; return b;
+  }
+
+  /* ---------- Bewegung ---------- */
+  function neuesZiel() {
+    /* Er zieht in seinem Gebiet umher, bleibt aber in erreichbarer Entfernung */
+    const p = t.opfer; if (weit(p) > 100) { t.ziel = welt.freierPunkt(zufall, p.x, p.z, 45, 80); return; }
+    let q; for (let i = 0; i < 8; i++) { q = welt.freierPunkt(zufall, t.x, t.z, 18, 42); const e = Math.hypot(q.x - p.x, q.z - p.z); if (e > 32 && e < 95) break; }
+    t.ziel = q;
+  }
+  function laufen(zx, zz, tempo, wende, dt) {
+    let soll = Math.atan2(zx - t.x, zz - t.z);
+    /* Bäume voraus umgehen */
+    for (const a of [0, 0.5, -0.5, 1, -1]) {
+      const b = soll + a, x = t.x + Math.sin(b) * 1.9, z = t.z + Math.cos(b) * 1.9; p3.x = x; p3.z = z; welt.stossen(p3, 0.55);
+      if (Math.hypot(p3.x - x, p3.z - z) < 0.25) { soll = b; break; }
+    }
+    t.w += klemm(winkelDiff(soll, t.w), -wende * dt, wende * dt);
+    const nass = welt.tief(t.x, t.z) > 0.2 ? 0.7 : 1, ist = tempo * nass * klemm(1.15 - Math.abs(winkelDiff(soll, t.w)) * 0.5, 0.25, 1);
+    t.v = misch(t.v, ist, klemm(dt * 4, 0, 1));
+    const ax = t.x, az = t.z; p3.x = t.x + Math.sin(t.w) * t.v * dt; p3.z = t.z + Math.cos(t.w) * t.v * dt;
+    welt.stossen(p3, 0.5); t.x = p3.x; t.z = p3.z;
+    t.fest = Math.hypot(t.x - ax, t.z - az) < t.v * dt * 0.35 ? t.fest + dt : Math.max(0, t.fest - dt);
+    schreiten(dt);
+  }
+  function schreiten(dt) {
+    const vorher = Math.floor(t.phase / Math.PI);
+    t.phase += (t.v * dt * Math.PI) / (misch(0.95, 1.9, glatt(3, 7, t.v)) * o.groesse);
+    if (Math.floor(t.phase / Math.PI) !== vorher) { t.seite = -t.seite; aus('tritt', null, t.x, t.z, t.w, t.seite, t.v); if (t.v > 4 && zufall() < 0.12) ton('ast', t.x, t.z, 0.5); }
+  }
+  const drehen = (soll, dt, tempo) => { t.w += klemm(winkelDiff(soll, t.w), -dt * tempo, dt * tempo); };
+  const zuwenden = (dt, tempo) => drehen(zu(t.opfer), dt, tempo);
+  const stehen = (dt, k = 8) => { t.v = misch(t.v, 0, klemm(dt * k, 0, 1)); };
+  /* Bewegt sich, ohne das Gesicht vom Jäger abzuwenden */
+  function gleiten(x, z, tempo, dt) {
+    const dx = x - t.x, dz = z - t.z, l = Math.hypot(dx, dz), s = Math.min(l, tempo * dt);
+    if (l > 0.02) { p3.x = t.x + (dx / l) * s; p3.z = t.z + (dz / l) * s; welt.stossen(p3, 0.45); t.x = p3.x; t.z = p3.z; }
+    t.v = misch(t.v, l > 0.15 ? Math.min(tempo, 1.6) : 0, klemm(dt * 8, 0, 1)); if (t.sink < 0.4) schreiten(dt); return l;
+  }
+
+  /* ---------- Was alle können: fliehen, drohen, packen ---------- */
+  function fliehen(dauer = 9) {
+    if (t.zustand === 'betaeubt') return;
+    if (o.eigen === 'jaeger') return kreisenAn(2.2 + dauer * 0.35 + zufall() * 1.5, dauer > 7 ? 24 : 17);
+    if (o.eigen === 'taucher' && t.zustand !== 'flucht' && zufall() < 0.5 && tauchenAn()) return;
+    wechsel('flucht', dauer + zufall() * 2);
+    const alle = dabei(), a = zu(t.opfer) + Math.PI; let bester = null, wertB = -1e9;
+    for (let i = 0; i < 12; i++) {
+      const b = a + streu(2.4), l = 62 + zufall() * 26, x = t.x + Math.sin(b) * l, z = t.z + Math.cos(b) * l;
+      const q = Math.min(...alle.map(p => Math.hypot(x - p.x, z - p.z))) - Math.max(0, Math.hypot(x, z) - 90) * 6 - welt.tief(x, z) * 30 - (Math.hypot(x - 80, z) < 26 ? 40 : 0);
+      if (q > wertB) { wertB = q; bester = { x, z }; }
+    }
+    t.ziel = bester; t.aufmerk = 0.6; t.schub = 2.6;
+  }
+  function drohen() { wechsel('drohen', 1.15); t.wut = 0; ton('bruellen', t.x, t.z, 1.1); aus('beben', null, 0.35, t.x, t.z); marke(t.x, t.z, 3); }
+  function reagieren() {
+    const p = t.opfer, d = weit(p), r = zufall();
+    t.aufmerk = 1; if (o.eigen === 'jaeger' && d >= 42) return jagenAn();
+    if (o.wirft && d > 11 && d < 34 && r < 0.42 && siehtJaeger(p)) return wechsel('werfen', 1.0);
+    if (d < 42 && zufall() < o.mut + t.wut * 0.2) return drohen();
+    ton('ast', t.x, t.z, 0.9); if (d < 9 || zufall() < 0.4 || !EIGEN[o.eigen]()) fliehen();
+  }
+  /* Er hat einen: Für den ist einen Moment lang nur noch sein Gesicht da. Die anderen können ihn wegschießen. */
+  function packen(p = t.opfer) {
+    t.opfer = p; if (p.schonung > 0) return fliehen(8);
+    wechsel('packen', 1.15); const a = Math.atan2(t.x - p.x, t.z - p.z), r = 1.3 * o.groesse;
+    t.x = p.x + Math.sin(a) * r; t.z = p.z + Math.cos(a) * r; t.w = a + Math.PI; t.v = 0; aus('packen', null, p.id, a);
+  }
+  function autsch(p, x, z, text) {
+    if (p.schonung > 0 || !p.da) return;
+    p.herzen--; p.schonung = 2.2; p.verletzt = true; aus('autsch', p.id, x, z, text, p.herzen); if (p.herzen <= 0) aus('ko', p.id);
+  }
+
+  /* ---------- Sinne ---------- */
+  function wahrnehmen(dt) {
+    t.sichtUhr -= dt; const neu = t.sichtUhr < 0; if (neu) t.sichtUhr = 0.2; let reiz = 0, wer = null;
+    for (const p of jaeger) if (p.da) {
+      const d = weit(p);
+      if (neu) {
+        const w = Math.abs(winkelDiff(zu(p), t.w)), e = 30 * o.sinne * (p.schleicht ? 0.5 : 1) * (p.v < 0.3 ? 0.75 : 1);
+        p.gesehen = d < 4 ? 3 : d < e && w < 1.15 && siehtJaeger(p) ? 0.25 + 1.4 * (1 - d / e) : 0;
+      }
+      const r = (p.gesehen || 0) + (p.laerm > 1 ? klemm(1 - d / (p.laerm * o.sinne), 0, 1) * 1.7 : 0); if (r > reiz) { reiz = r; wer = p; }
+    }
+    if (t.frisst) reiz *= 0.4; if (wer && reiz > 0.1) t.opfer = wer;
+    t.aufmerk = klemm(t.aufmerk + (reiz > 0.02 ? reiz * 0.75 : -0.09) * dt, 0, 1.2);
+  }
+
+  /* ---------- Ein Zeitschritt ---------- */
+  function schritt(dt) {
+    j.zeit += dt; for (const p of jaeger) p.schonung = (p.schonung || 0) - dt;
+    steineFliegen(dt); if (!jaeger.some(p => p.da)) return;
+    if (!t.opfer?.da) { waehlen(); if (['angriff', 'packen', 'drohen', 'werfen'].includes(t.zustand)) fliehen(7); }
+    rufAntwort(dt); sackgassen(); tierSchritt(dt);
+  }
+  function tierSchritt(dt) {
+    const p0 = naechster(), dn = weit(p0), muede = 1 - 0.15 * (1 - t.leben / t.max), renn = 7.9 * o.tempo * muede;
+    t.zt -= dt; t.sink += klemm(t.sinkSoll - t.sink, -5 * dt, 2.4 * dt);
+    /* Unterwegs überlegt er sich immer wieder, wer sein nächstes Ziel ist */
+    t.opferUhr -= dt; if (t.opferUhr < 0 && ['wandern', 'rast', 'jagen', 'kreisen'].includes(t.zustand)) waehlen(0.5);
+    if (['angriff', 'jagen'].includes(t.zustand) && p0 !== t.opfer && dn + 4 < weit(t.opfer)) t.opfer = p0;
+    if (['wandern', 'lauschen', 'koeder'].includes(t.zustand)) {
+      wahrnehmen(dt); const d = weit(t.opfer);
+      if (t.aufmerk >= 1) return reagieren();
+      if (t.aufmerk > 0.5 && t.zustand === 'wandern') { wechsel('lauschen', 2.4); if (d < 45) ton('ast', t.x, t.z, 0.5); }
+      /* Ab und zu dreht er den Spieß um: meistens auf seine eigene Art, sonst schleicht er einem Jäger nach */
+      t.pirschUhr -= dt;
+      if (t.pirschUhr < 0 && (d < 90 || o.eigen === 'jaeger') && t.zustand === 'wandern' && !j.koeder.some(q => q.rest > 0)) {
+        t.pirschUhr = 36 + zufall() * 26; waehlen(); if ((o.eigen === 'jaeger' || !j.eigen || zufall() < 0.7) && EIGEN[o.eigen]()) { j.eigen++; return; }
+        t.starr = 0; t.atem = 1; t.gewarnt = false; wechsel('pirschen', 34); return;
+      }
+      const k = j.koeder.find(q => q.rest > 0 && Math.hypot(q.x - t.x, q.z - t.z) < 75);
+      if (k && t.zustand === 'wandern') { wechsel('koeder', 60); t.ziel = k; }
+      t.naechsterRuf -= dt;
+      if (t.naechsterRuf < 0) { t.naechsterRuf = 24 + zufall() * 18; ton(zufall() < 0.5 ? 'klopfen' : 'heulen', t.x, t.z, 0.8); marke(t.x + streu(14), t.z + streu(14), 6); }
+    }
+    for (const f of j.fallen) if (f.offen && t.zustand !== 'betaeubt' && t.zustand !== 'packen' && Math.hypot(f.x - t.x, f.z - t.z) < 1.5) {
+      f.offen = false; aus('fallZu', null, f.id); wechsel('falle', 9 - o.leben * 0.35); t.v = 0;
+      ton('netz', f.x, f.z, 1); ton('bruellen', t.x, t.z, 0.9); marke(t.x, t.z, 9); aus('melden', null, 'Er hängt im Netz! Schnell hin!'); return;
+    }
+    const p = t.opfer, d = weit(p);
+    switch (t.zustand) {
+      case 'wandern':
+        if (!t.ziel || t.fest > 0.8) neuesZiel();
+        laufen(t.ziel.x, t.ziel.z, (dn > 85 ? 3 : 1.45) * o.tempo, 2, dt);
+        if (Math.hypot(t.ziel.x - t.x, t.ziel.z - t.z) < 2) { wechsel('rast', 2 + zufall() * 3.5); t.ziel = null; }
+        break;
+      case 'rast': stehen(dt, 5); wahrnehmen(dt); if (t.aufmerk >= 1) return reagieren(); if (t.zt < 0) wechsel('wandern'); break;
+      case 'lauschen': stehen(dt, 6); zuwenden(dt, 0.8); if (t.zt < 0 && t.aufmerk < 0.5) wechsel('wandern'); break;
+      case 'koeder': {
+        const k = t.ziel, q = Math.hypot(k.x - t.x, k.z - t.z);
+        if (q > 1.3) { laufen(k.x, k.z, 2.3 * o.tempo, 2.5, dt); if (t.fest > 1.5) wechsel('wandern'); }
+        else { stehen(dt, 6); t.frisst = true; drehen(Math.atan2(k.x - t.x, k.z - t.z), dt, 2); k.rest -= dt; if (k.rest <= 0) { aus('koederLeer', null, k.id); t.ziel = null; wechsel('wandern'); } }
+        break;
+      }
+      case 'pirschen': pirschen(dt, p, d); break;
+      case 'verstecken': verstecken(dt, p, d); break;
+      case 'starren': starren(dt, p, d); break;
+      case 'tauchen': tauchen(dt, p, d); break;
+      case 'lauern': lauern(dt, p0, dn); break;
+      case 'jagen': jagen(dt, p, d); break;
+      case 'kreisen': kreisen(dt, p, d, renn); break;
+      case 'packen':
+        t.v = 0;
+        if (t.zt < 0) { autsch(p, t.x, t.z, o.eigen === 'jaeger' ? 'Er lässt dich los. Er ist noch nicht fertig.' : 'Weg ist er. Lauf!'); if (jaeger.some(q => q.da)) { if (!p.da) waehlen(); fliehen(8); } }
+        break;
+      case 'flucht':
+        t.schub = Math.max(0, (t.schub || 0) - dt);
+        if (o.eigen === 'faehrte' && j.zeit > j.falschUhr && t.zt < 6 && !sichtbar(t.x, t.z, 1)) { j.falschUhr = j.zeit + 16; aus('spuren', null, falscheFaehrte(t.x, t.z, t.w + (zufall() < 0.5 ? -0.9 : 0.9), 14, 3)); }
+        laufen(t.ziel.x + Math.sin(j.zeit * 1.9) * 6, t.ziel.z + Math.cos(j.zeit * 1.9) * 6, renn * (t.schub > 0 ? 1.42 : 1), 3.4, dt);
+        if (t.fest > 0.5 || (Math.hypot(t.ziel.x - t.x, t.ziel.z - t.z) < 3 && t.zt > 1)) { t.opfer = p0; fliehen(Math.max(1, t.zt)); }
+        else if (t.zt < 0 && dn > 42) { t.aufmerk = 0.3; t.ziel = null; wechsel('wandern'); }
+        break;
+      case 'drohen': stehen(dt); zuwenden(dt, 4); if (t.zt < 0) wechsel('angriff', 6.5); break;
+      case 'angriff': laufen(p.x, p.z, renn, 2.6, dt); if (d < 1.75 * o.groesse) packen(p); else if (t.zt < 0 || t.fest > 1.2) fliehen(6); break;
+      case 'werfen':
+        stehen(dt); zuwenden(dt, 4);
+        if (t.zt < 0.35 && !t.geworfen) { t.geworfen = true; steinWurf(p); }
+        if (t.zt < 0) { t.geworfen = false; if (zufall() < o.mut * 0.7) drohen(); else if (zufall() < 0.4 && d > 10 && d < 34) wechsel('werfen', 1.2); else fliehen(6); }
+        break;
+      case 'taumeln': stehen(dt, 5); t.w += Math.sin(j.zeit * 12) * dt * 1.5; if (t.zt < 0) fliehen(8); break;
+      case 'falle': t.v = 0; if (t.zt < 0) { aus('melden', null, 'Er hat sich losgerissen!'); if (dn < 40 && zufall() < o.mut) { t.opfer = p0; drohen(); } else fliehen(); } break;
+      case 'betaeubt':
+        if (t.ufer) { laufen(t.ufer.x, t.ufer.z, 2.6, 4, dt); if (Math.hypot(t.ufer.x - t.x, t.ufer.z - t.z) < 1 || t.zt < -9) { t.x = t.ufer.x; t.z = t.ufer.z; t.ufer = null; } break; }
+        stehen(dt, 3); t.schnarch = (t.schnarch || 0) - dt; if (t.schnarch < 0) { t.schnarch = 2.6; aus('schnarchen', null, t.x, t.z); } break;
+    }
+  }
+
+  /* ---------- Nachschleichen: Er geht nur, wenn du gehst, und erstarrt, wenn ihn jemand ansieht ---------- */
+  function pirschen(dt, p, d) {
+    const gesehen = jaeger.filter(q => q.da && weit(q) < 38 && winkelZu(q, t.x, t.z) < Math.min(q.halb, 0.6) && welt.freieSicht(augeVon(q), koerper(1.9)));
+    if (gesehen.length || t.starr > 0) {
+      if (!t.starr) for (const q of gesehen) { aus('schreck', q.id, klemm(1.25 - weit(q) / 34, 0.25, 1)); aus('beben', q.id, 0.3); }
+      t.starr += dt; stehen(dt, 12); zuwenden(dt, 5);
+      if (t.starr > 1 + o.mut * 0.5) { t.starr = 0; if (zufall() < o.mut + 0.15) drohen(); else { aus('husch', p.id, t.x, t.z, 1); fliehen(6); } }
+      return;
+    }
+    const s = winkelDiff(Math.atan2(-(t.x - p.x), -(t.z - p.z)), p.blick), vorn = Math.abs(s) < 1.3, seite = s > 0 ? -1 : 1, z = vorn && d < 45 ? hinten(p, 8, seite * 22) : hinten(p, 9);
+    const tempo = d > 24 ? 4.6 : d < 9 ? 0 : p.v > 0.6 ? Math.min(p.v * 1.08, 4.4) : vorn ? 2.4 : 0;
+    if (tempo) laufen(z.x, z.z, tempo, 3, dt); else { stehen(dt); zuwenden(dt, 3); }
+    t.atem -= dt; if (d < 17 && t.atem < 0) { t.atem = 3; aus('atmen', p.id, t.x, t.z, 0.75 * klemm(1.5 - d / 15, 0.2, 1)); if (!t.gewarnt) { t.gewarnt = true; aus('flackern', p.id, 0.8); } }
+    if (t.zt < 0) { if (d < 20 && zufall() < o.mut + 0.1) drohen(); else genug(); }
+  }
+
+  /* ---------- Jeder auf seine Art ---------- */
+  const EIGEN = { versteck: versteckenAn, nebel: starrenAn, taucher: tauchenAn, faehrte: lauernAn, jaeger: jagenAn };
+  /* Setzt ihn dorthin, wo gerade niemand hinsieht. Nur erlaubt, wenn ihn auch jetzt niemand sehen kann. */
+  function umsetzen(p, w, breite, frei, richtung, faecher, hoch = 1.8) {
+    if (sichtbar(t.x, t.z, hoch, 0.1)) return false;
+    for (let i = 0; i < 48; i++) {
+      const a = richtung + streu(i < 30 ? faecher : TAU), e = w + streu(breite), x = p.x + Math.sin(a) * e, z = p.z + Math.cos(a) * e, q = welt.stossen({ x, z }, 0.8);
+      if (Math.hypot(q.x - x, q.z - z) > 1.2 || Math.hypot(q.x, q.z) > 96 || Math.hypot(q.x - 80, q.z) < 11 || welt.tief(q.x, q.z) > 0) continue;
+      if (jaeger.some(k => k.da && k !== p && Math.hypot(k.x - q.x, k.z - q.z) < Math.min(6, w * 0.8)) || sichtbar(q.x, q.z, hoch, 0.15)) continue;
+      if (frei && i < 34) { p3.x = q.x; p3.y = welt.hoehe(q.x, q.z) + 1.9; p3.z = q.z; if (!welt.freieSicht(augeVon(p), p3)) continue; }
+      t.x = q.x; t.z = q.z; t.w = zu(p); t.v = 0; return true;
+    }
+    return false;
+  }
+
+  /* Der Lauerer: hinter einer Tanne stehen, hervorschauen, sich ertappt wieder verstecken */
+  const versteckOrt = (b, p, seite) => { const a = Math.atan2(b.x - p.x, b.z - p.z), h = 1.15 * b.s + 0.2, q = seite * (1.8 * b.s + 0.5); return { x: b.x + Math.sin(a) * h + Math.cos(a) * q, z: b.z + Math.cos(a) * h - Math.sin(a) * q }; };
+  const guckSeite = (b, p) => { const s = zufall() < 0.5 ? -1 : 1; for (const q of [s, -s]) { const v = versteckOrt(b, p, q); p3.x = v.x; p3.y = welt.hoehe(v.x, v.z) + 2.1; p3.z = v.z; if (welt.freieSicht(augeVon(p), p3)) return q; } return 0; };
+  function versteckenAn() {
+    const p = t.opfer, l = [];
+    for (const b of welt.tannen) { const e = Math.hypot(b.x - p.x, b.z - p.z); if (e > 11 && e < 27 && b.s < 1.32 && b !== t.baum && Math.hypot(b.x, b.z) < 98) l.push([b, Math.hypot(b.x - t.x, b.z - t.z) * 0.6 + Math.abs(e - 17) + winkelZu(p, b.x, b.z) * 3 + zufall() * 7]); }
+    const b = l.sort((q, r) => q[1] - r[1]).slice(0, 14).find(q => guckSeite(q[0], p))?.[0]; if (!b) return false;
+    const neu = t.zustand !== 'verstecken', rest = t.zt; wechsel('verstecken', neu ? 42 : rest); if (neu) t.mal = 0;
+    Object.assign(t, { baum: b, da: false, guckt: 0, guckUhr: 0, ertappt: 0, unterwegs: 0, aufmerk: 0.6 }); return true;
+  }
+  function verstecken(dt, p, d) {
+    const ort = versteckOrt(t.baum, p, t.guckt), weg = Math.hypot(ort.x - t.x, ort.z - t.z);
+    if (!t.da) { t.unterwegs += dt; laufen(ort.x, ort.z, d > 34 ? 6.4 : 4.8, 4, dt); if (weg < 2.4) { t.da = true; t.guckUhr = 0.8 + zufall(); } else if (t.fest > 1 || t.unterwegs > 17) return genug(); }
+    else {
+      gleiten(ort.x, ort.z, t.guckt ? 2.6 : 4.6, dt); zuwenden(dt, 5); if (!t.guckt || weg < 0.5 || (t.hin += dt) > 2.2) t.guckUhr -= dt;
+      if (t.guckt) {
+        if (weg < 0.8) { const s = seher(t.x, t.z, 2); if (s.length) { if (!t.erkannt) { t.erkannt = true; for (const q of s) { aus('schreck', q.id, klemm(0.95 - weit(q) / 40, 0.3, 0.8)); hinweis(q, 'Da! Hinter der Tanne!'); } } if (s.some(q => winkelZu(q, t.x, t.z) < 0.15)) t.ertappt += dt; } }
+        if (t.ertappt > 0.75 || t.guckUhr < 0) { if (t.ertappt > 0.75) aus('husch', p.id, t.x, t.z, 0.8); t.guckt = 0; t.guckUhr = 1.3 + zufall() * 2.2; t.mal++; }
+      } else if (t.guckUhr < 0 && weg < 0.8) {
+        if (t.mal > 6) return genug(); if ((t.ertappt > 0.75 && zufall() < 0.6) || t.mal === 3) { t.mal++; waehlen(1); if (versteckenAn()) return; }
+        t.guckt = guckSeite(t.baum, p); if (!t.guckt) { if (!versteckenAn()) genug(); return; } t.guckUhr = 1.4 + zufall() * 1.6; t.hin = 0; t.ertappt = 0; t.erkannt = false; ton('ast', t.x, t.z, 0.4);
+      }
+    }
+    const n = naechster(), dn = weit(n);
+    if (dn < 7.5) { t.opfer = n; t.baum = null; if (zufall() < 0.6) { aus('schreck', n.id, 1.1); drohen(); } else { aus('husch', n.id, t.x, t.z, 1); fliehen(6); } } else if (t.zt < 0) genug();
+  }
+
+  /* Der Nebelschrat: steht still, solange ihn auch nur einer ansieht. Schauen alle weg, steht er näher. */
+  function starrenAn() { const d = weit(t.opfer); if (d > 75) return false; wechsel('starren', 48); Object.assign(t, { weit: klemm(d, 18, 25), an: 0, unbemerkt: 0, frisch: true, sprung: 0, aufmerk: 0.6 }); return true; }
+  function starren(dt, p, d) {
+    const s = seher(t.x, t.z, 1.9 * o.groesse).filter(q => weit(q) < 46), da = s.length > 0; stehen(dt); zuwenden(dt, da ? 1.2 : 4); t.sprung -= dt;
+    if (da) {
+      if (t.frisch) { t.frisch = false; for (const q of s) { aus('schreck', q.id, klemm(1.3 - weit(q) / 24, 0.35, 1.2)); aus('beben', q.id, 0.25); hinweis(q, 'Schau nicht weg!'); } }
+      t.unbemerkt = 0; t.an += dt; const n = naechster(); if (weit(n) < 6) { t.opfer = n; return drohen(); }
+      if (t.an > 6 && d > 11) { t.an = 0; t.opfer = s[Math.floor(zufall() * s.length)]; return wechsel('werfen', 1); }
+    } else {
+      t.unbemerkt += dt; const nah = t.weit < 7.6 && d < 10;
+      if (nah) { if (t.atem > 0) { t.atem = 0; aus('atmen', p.id, t.x, t.z, 0.95); aus('flackern', p.id, 0.9); } if (t.unbemerkt > 3) { aus('schreck', p.id, 0.8); return drohen(); } }
+      else if (t.unbemerkt > (t.frisch ? 3.4 : 0.5) && t.sprung < 0) {
+        const neu = Math.max(6.6, Math.min(t.weit, d) * (t.frisch && t.weit > 17 ? 1 : 0.72));
+        if (umsetzen(p, neu, neu * 0.15, true, zufall() * TAU, TAU)) { t.weit = neu * 0.999; if (t.weit > 17) t.weit = 16.9; Object.assign(t, { frisch: true, unbemerkt: 0, atem: 1, an: 0, sprung: 1.5 }); aus('spuren', null, [[t.x, t.z, t.w, 1, 0], [t.x, t.z, t.w, -1, 0]]); ton('ast', t.x, t.z, 0.35); } else t.sprung = 0.4;
+      }
+    }
+    if (t.zt < 0) genug();
+  }
+
+  /* Der Moorschlinger: nur die Augen über Wasser, und er kommt dorthin, wo jemand am Ufer steht */
+  function tauchenAn() {
+    const p = t.opfer; let see = null, bester = 24; for (const s of welt.revier.wasser) { const e = Math.hypot(p.x - s[0], p.z - s[1]) - s[2]; if (e < bester && Math.hypot(t.x - s[0], t.z - s[1]) < 70) { bester = e; see = s; } } if (!see) return false;
+    wechsel('tauchen', 46); Object.assign(t, { see, nass: false, unten: 0, versatz: 0, ertappt: 0, erkannt: false, blubb: 1, aufmerk: 0.6 }); return true;
+  }
+  function tauchen(dt, p, d) {
+    const [sx, sz, sr] = t.see, g = o.groesse, vomSee = Math.hypot(p.x - sx, p.z - sz), a = Math.atan2(p.x - sx, p.z - sz) + t.versatz, r = klemm(vomSee - 3, 0, sr * 0.72), zx = sx + Math.sin(a) * r, zz = sz + Math.cos(a) * r;
+    if (!t.nass) { laufen(sx, sz, 5.4, 3.6, dt); if (welt.tief(t.x, t.z) > 0.9) { t.nass = true; ton('platsch', t.x, t.z, 1); aus('spritzt', null, t.x, t.z, 18); } else if (t.fest > 1.4 || t.zt < 22) genug(); return; }
+    t.unten -= dt; t.blubb -= dt; t.sinkSoll = boden(t.x, t.z) - WASSER - 0.16 + AUGE_H * g + (t.unten > 0 ? 0.7 : 0);
+    const s = t.unten < -0.4 ? seher(t.x, t.z, 0.2) : [], direkt = s.some(q => winkelZu(q, t.x, t.z) < 0.14); gleiten(zx, zz, t.unten > 0 ? 4.4 : direkt ? 0 : 1.5, dt); zuwenden(dt, 4);
+    if (t.blubb < 0) { t.blubb = 2 + zufall() * 2; ton('blubbern', t.x, t.z, 0.6); }
+    if (s.length && !t.erkannt) { t.erkannt = true; for (const q of s) { aus('schreck', q.id, klemm(1 - weit(q) / 36, 0.3, 0.8)); hinweis(q, 'Augen im Wasser! Weg vom Ufer!'); } }
+    if (direkt) { t.ertappt += dt; if (t.ertappt > 1.2) { t.ertappt = 0; t.unten = 1.6 + zufall() * 1.4; t.versatz = klemm(t.versatz + (zufall() < 0.5 ? -1 : 1) * (0.5 + zufall() * 0.6), -1.2, 1.2); ton('blubbern', t.x, t.z, 0.9); } } else t.versatz *= 1 - dt * 0.12;
+    const n = naechster(), dn = weit(n);
+    if (t.unten <= 0 && t.sink > 0.8 && (dn < 8.5 || (dn < 12 && welt.tief(n.x, n.z) > 0.1))) { t.opfer = n; ton('platsch', t.x, t.z, 1.4); aus('spritzt', null, t.x, t.z, 30); aus('schreck', n.id, 1.1); drohen(); t.zt = 0.7; }
+    else if (vomSee - sr > 32 || t.zt < 0) { if (t.zt > 0 && waehlen() !== p && tauchenAn()) return; genug(); }
+  }
+
+  /* Der Bleiche: Spuren, die ins Nichts führen, und eingegraben im Schnee warten */
+  function falscheFaehrte(x, z, w, n, alter) {
+    const l = []; let s = 1; const kurve = streu(0.07);
+    for (let i = 0; i < n; i++) { w += kurve + Math.sin(i * 0.4) * 0.05; const q = welt.stossen({ x: x + Math.sin(w) * 0.95, z: z + Math.cos(w) * 0.95 }, 0.6); x = q.x; z = q.z; s = -s; l.push([x, z, w, s, alter + (n - i) * 0.9]); }
+    j.sackgassen.push({ x, z, da: true }); return l;
+  }
+  function lauernAn() {
+    const p = t.opfer, tief = (AUGE_H - 0.3) * o.groesse; if (weit(p) > 90 || !umsetzen(p, 21, 12, false, Math.atan2(-Math.sin(p.blick), -Math.cos(p.blick)), 2.2, 0.9)) return false;
+    wechsel('lauern', 44); t.sink = t.sinkSoll = tief; t.ertappt = 0; t.aufmerk = 0.6; return true;
+  }
+  function lauern(dt, p, d) {
+    t.opfer = p; t.sinkSoll = (AUGE_H - 0.3) * o.groesse; stehen(dt); zuwenden(dt, 1.5); if (jaeger.some(q => q.da && weit(q) < 12 && winkelZu(q, t.x, t.z) < 0.1 && sieht(q, t.x, t.z, 0.4))) t.ertappt += dt;
+    if (d < 6.8 || t.ertappt > 1.3) { ton('schnee', t.x, t.z, 1.5); aus('schreck', p.id, 1.2); aus('schneit', null, t.x, t.z); hinweis(p, 'Er war im Schnee!'); drohen(); t.zt = 0.75; }
+    else if (d > 44 || t.zt < 0) { if (t.zt < 0 || !lauernAn()) genug(); }
+  }
+  function sackgassen() {
+    for (const s of j.sackgassen) if (s.da) for (const p of jaeger) if (p.da && Math.hypot(s.x - p.x, s.z - p.z) < 3.4) { s.da = false; aus('sackgasse', p.id); if (['wandern', 'rast', 'lauschen'].includes(t.zustand)) { t.opfer = p; lauernAn(); } break; }
+  }
+
+  /* Der Alpha: kommt von allein, kreist einen ein und flieht nie */
+  function jagenAn() { wechsel('jagen', 1e9); t.aufmerk = 1; t.naechsterRuf = Math.min(t.naechsterRuf, 1.5); return true; }
+  function jagen(dt, p, d) {
+    if (t.fest > 0.7) { t.fest = 0; t.bogen = j.zeit + 1.6; t.dir = -(t.dir || 1); } const b = j.zeit < t.bogen ? t.dir * 14 : Math.sin(j.zeit * 0.7) * 4, a = zu(p);
+    laufen(p.x + Math.cos(a) * b, p.z - Math.sin(a) * b, (d > 46 ? 4.6 : 2.7) * o.tempo, 2.6, dt);
+    t.naechsterRuf -= dt; if (t.naechsterRuf < 0) { t.naechsterRuf = 11 + zufall() * 6; ton(d > 45 ? 'heulen' : 'bruellen', t.x, t.z, 0.9); marke(t.x, t.z, 6); hinweis(p, 'Er hat dich gerochen. Er kommt!'); }
+    const k = j.koeder.find(q => q.rest > 0 && Math.hypot(q.x - t.x, q.z - t.z) < 40); if (k && d > 16) { wechsel('koeder', 60); t.ziel = k; t.aufmerk = 0.2; return; }
+    if (d < 25 && (d < 15 || siehtJaeger(p))) kreisenAn(2.4 + zufall() * 2, 17);
+  }
+  function kreisenAn(dauer, w) { wechsel('kreisen', dauer); Object.assign(t, { dir: zufall() < 0.5 ? -1 : 1, kreis: w, aufmerk: 1 }); aus('lampeAus', t.opfer.id, 2.6); }
+  function kreisen(dt, p, d, renn) {
+    const a = zu(p) + Math.PI + t.dir * 0.6; laufen(p.x + Math.sin(a) * t.kreis, p.z + Math.cos(a) * t.kreis, renn * 0.74, 5, dt); if (t.fest > 0.5) { t.fest = 0; t.dir = -t.dir; }
+    if (d > 50) jagenAn(); else if (t.zt < 0) { if (d > 32) jagenAn(); else if (d > 12 && zufall() < 0.22 && siehtJaeger(p)) wechsel('werfen', 1); else { waehlen(0.4); if (weit(t.opfer) > 34) jagenAn(); else drohen(); } }
+  }
+
+  /* ---------- Steine ---------- */
+  function steinWurf(p) {
+    const h = welt.hoehe(t.x, t.z) + 2.6 * o.groesse, d = weit(p), f = klemm(d / 17, 0.55, 1.7), zy = augeVon(p).y - 0.4;
+    const s = { id: j.nr++, x: t.x, y: h, z: t.z, vx: (p.x - t.x) / f, vy: (zy - h) / f + 4.9 * f, vz: (p.z - t.z) / f, t: 4 };
+    j.steine.push(s); aus('stein', null, s.id, s.x, s.y, s.z, s.vx, s.vy, s.vz); ton('wurf', t.x, t.z, 1);
+  }
+  function steineFliegen(dt) {
+    if (!j.steine.length) return;
+    j.steine = j.steine.filter(s => {
+      s.vy -= 9.8 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.t -= dt;
+      for (const p of jaeger) if (p.da && Math.hypot(s.x - p.x, s.z - p.z) < 0.85 && Math.abs(s.y - augeVon(p).y + 0.5) < 1.1) { aus('steinWeg', null, s.id, 0); autsch(p, s.x - s.vx, s.z - s.vz, 'Ein Stein! Weich zur Seite aus.'); return false; }
+      if (s.y < welt.hoehe(s.x, s.z)) { aus('steinWeg', null, s.id, 1); return false; }
+      if (s.t < 0) { aus('steinWeg', null, s.id, 0); return false; } return true;
+    });
+  }
+
+  /* ---------- Was die Jäger tun ---------- */
+  /* Im Wasser schläft er nicht ein, sondern torkelt erst ans nächste Ufer */
+  function ufer() {
+    t.ufer = null; if (welt.tief(t.x, t.z) < 0.05) return;
+    for (let r = 1.5; r < 45; r += 1.5) for (let i = 0; i < 20; i++) { const x = t.x + Math.cos(i * 0.314) * r, z = t.z + Math.sin(i * 0.314) * r; if (welt.hoehe(x, z) > WASSER + 0.25 && Math.hypot(x, z) < 100) { t.ufer = welt.stossen({ x, z }, 1); return; } }
+  }
+  function getroffen(p, kraft, ueberrascht) {
+    if (t.zustand === 'betaeubt') return false; const vor = t.zustand, opfer = t.opfer;
+    t.leben -= kraft * (ueberrascht ? 2 : 1); j.treffer++; p.treffer = (p.treffer || 0) + 1; ton('treffer', t.x, t.z, 1);
+    if (t.leben <= 0) { t.leben = 0; wechsel('betaeubt'); ufer(); aus('schlaeft', null, p.id); marke(t.x, t.z, 1e9); return true; }
+    aus('getroffen', null, p.id, ueberrascht ? 1 : 0, j.treffer);
+    if (vor === 'falle') return true;
+    if (vor === 'packen') { aus('befreit', null, opfer.id, p.id); opfer.schonung = Math.max(opfer.schonung, 1.5); }
+    if (['angriff', 'drohen', 'packen'].includes(vor)) { wechsel('taumeln', 1.1); return true; }
+    t.wut++; if (zufall() < 0.6) t.opfer = p; ton('bruellen', t.x, t.z, 0.8);
+    if (weit(t.opfer) < 45 && zufall() < o.mut + 0.12 * t.wut) drohen(); else fliehen(); return true;
+  }
+  /* Ein Pfeil schlägt daneben ein. Ist es nah genug, bekommt er das mit. */
+  function einschlag(p, x, z) { if (Math.hypot(x - t.x, z - t.z) < 16 && t.opfer && [...RUHIG, 'pirschen', 'starren', 'jagen', ...VERBORGEN].includes(t.zustand)) { t.opfer = p; reagieren(); } }
+  function koederLegen(x, z) { const k = { id: j.nr++, x, z, rest: 10 }; j.koeder.push(k); aus('koeder', null, k.id, x, z); return k; }
+  function netzLegen(x, z) { const f = { id: j.nr++, x, z, offen: true }; j.fallen.push(f); aus('falle', null, f.id, x, z); return f; }
+  function rufen(p) { j.ruf = { t: 1.9, p }; }
+  function rufAntwort(dt) {
+    const r = j.ruf; if (!r || (r.t -= dt) > 0) return; j.ruf = null; if (t.zustand === 'betaeubt') return; const p = r.p;
+    ton('heulen', t.x, t.z, 1); marke(t.x, t.z, 7); aus('melden', null, 'Er antwortet. Und er kommt näher …');
+    if (['wandern', 'rast'].includes(t.zustand) && p.da) { t.opfer = p; wechsel('wandern'); t.ziel = welt.freierPunkt(zufall, p.x, p.z, 8, 16); t.aufmerk = Math.min(0.45, t.aufmerk + 0.2); if (zufall() < 0.6) t.pirschUhr = Math.min(t.pirschUhr, 4); }
+  }
+  function finden(p, id) { const f = j.funde.find(q => q.id === id && q.da); if (!f) return false; f.da = false; j.gefunden++; aus('gefunden', null, f.id, p.id, j.gefunden); marke(t.x, t.z, 8); return true; }
+
+  /* ---------- Anfang: Er war schon hier. Fährte, Fundstücke und Sackgassen ---------- */
+  function anfang(neuling) {
+    Object.assign(t, { zustand: 'wandern', zt: 0, v: 0, fest: 0, aufmerk: 0, sichtUhr: 0, ziel: null, ufer: null, max: o.leben * j.faktor, leben: o.leben * j.faktor, wut: 0, naechsterRuf: 16, seite: 1, phase: 0, starr: 0, sink: 0, sinkSoll: 0, baum: null, see: null, nass: false,
+      frisst: false, geworfen: false, guckt: 0, erkannt: false, frisch: false, schub: 0, bogen: 0, dir: 1, opfer: null, opferUhr: 0, pirschUhr: o.eigen === 'jaeger' ? 4 : neuling ? 55 : 28 });
+    const ziel = welt.freierPunkt(zufall, -30, 0, 5, 48), p = { x: 65, z: streu(4) }, punkte = []; let w = Math.atan2(ziel.x - p.x, ziel.z - p.z), seite = 1;
+    for (let i = 0; i < 190; i++) {
+      const soll = Math.atan2(ziel.x - p.x, ziel.z - p.z) + Math.sin(i * 0.22) * 0.55; w += klemm(winkelDiff(soll, w), -0.35, 0.35); p.x += Math.sin(w) * 0.95; p.z += Math.cos(w) * 0.95; welt.stossen(p, 0.6);
+      punkte.push([p.x, p.z, w]); if (Math.hypot(ziel.x - p.x, ziel.z - p.z) < 2) break;
+    }
+    const n = punkte.length, spuren = punkte.map(([x, z, q], i) => { seite = -seite; return [x, z, q, seite, (n - i) * 1.1]; }); t.x = p.x; t.z = p.z; t.w = w;
+    if (o.eigen === 'faehrte') for (const a of [0.24, 0.52]) { const i = Math.floor(n * a), [x, z, q] = punkte[i]; spuren.push(...falscheFaehrte(x, z, q + (zufall() < 0.5 ? -1 : 1) * (0.8 + zufall() * 0.4), 24 + Math.floor(zufall() * 8), (n - i) * 1.1)); }
+    const arten = ['haar', 'fisch', 'nest', 'haar', 'fisch'], fund = (art, q) => j.funde.push({ id: j.nr++, art, x: q.x, z: q.z, w: zufall() * TAU, da: true });
+    [0.3, 0.68].forEach((a, i) => { const [x, z] = punkte[Math.floor(n * a)]; fund(arten[i], welt.stossen({ x: x + 1.2, z: z + 0.8 }, 0.4)); });
+    for (let i = 2; i < 5; i++) fund(arten[i], welt.freierPunkt(zufall, 0, 0, 10, 82));
+    aus('spuren', null, spuren); aus('funde', null, j.funde.map(f => [f.id, f.art, f.x, f.z, f.w])); waehlen();
+  }
+  /* Kommt jemand dazu oder geht jemand, wird er im gleichen Verhältnis zäher oder schwächer */
+  function menge(n) { const k = zaeher(n) / j.faktor; j.faktor = zaeher(n); if (t.max) { t.max *= k; t.leben *= k; } }
+
+  return Object.assign(j, { t, schritt, anfang, menge, getroffen, einschlag, koederLegen, netzLegen, rufen, finden, wechsel, drohen, fliehen, packen, reagieren, waehlen, autsch, sichtbar, sieht, winkelZu, falscheFaehrte, EIGEN });
+}
+
+/* ---------- Hirsche und Hasen ---------- */
+const TIERARTEN = { hirsch: { radius: 0.6, hoehe: 1.9 }, hase: { radius: 0.3, hoehe: 0.5 } };
+function neueTiere(welt, jaeger) {
+  const zufall = Math.random, liste = [], p = { x: 0, z: 0 };
+  for (const [art, n] of [['hirsch', 3], ['hase', 4]]) for (let i = 0; i < n; i++) liste.push({ art, ...TIERARTEN[art], ...welt.freierPunkt(zufall, 0, 0, 5, 80), w: zufall() * TAU, v: 0, zt: zufall() * 4, geht: false, flieht: false, schlaf: 0 });
+  function schritt(dt) {
+    for (const t of liste) {
+      if (t.schlaf > 0) { t.schlaf -= dt; t.v = 0; continue; } t.zt -= dt;
+      if (!t.flieht) for (const q of jaeger) if (q.da && Math.hypot(q.x - t.x, q.z - t.z) < Math.max(7, q.laerm * 0.7)) { t.flieht = true; t.zt = 3 + zufall() * 2; t.w = Math.atan2(t.x - q.x, t.z - q.z) + zufall() - 0.5; break; }
+      if (t.zt < 0) { t.flieht = false; t.geht = !t.geht; t.zt = 2 + zufall() * 5; if (t.geht) t.w += (zufall() - 0.5) * 2.5; }
+      t.v = misch(t.v, t.flieht ? (t.art === 'hase' ? 6.5 : 8) : t.geht ? 1.1 : 0, klemm(dt * 4, 0, 1));
+      p.x = t.x + Math.sin(t.w) * t.v * dt; p.z = t.z + Math.cos(t.w) * t.v * dt;
+      if (welt.hoehe(p.x, p.z) < WASSER + 0.2 || Math.hypot(p.x, p.z) > 96) t.w += Math.PI * 0.8; else { welt.stossen(p, t.radius * 0.8); t.x = p.x; t.z = p.z; }
+    }
+  }
+  return { liste, schritt };
+}
