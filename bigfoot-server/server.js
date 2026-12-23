@@ -3,7 +3,7 @@
    Start: node server.js     Einstellungen über Umgebungsvariablen: PORT, HOST, MAX_LOBBYS, MAX_LEUTE */
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path'), { createHash, randomInt } = require('node:crypto');
 const { WebSocketServer } = require('ws');
-const G = require('./spielteile'), { Lobby, SCHRITT, RAUS_NACH } = require('./lobby');
+const G = require('./spielteile'), { Lobby, SCHRITT, RAUS_NACH, eintrag } = require('./lobby');
 
 const PORT = +(process.env.PORT || 8080), HOST = process.env.HOST || '127.0.0.1', MAX_LOBBYS = +(process.env.MAX_LOBBYS || 250), MAX_LEUTE = +(process.env.MAX_LEUTE || 900), PRO_ADRESSE = +(process.env.PRO_ADRESSE || 24), NEU_PRO_MINUTE = +(process.env.NEU_PRO_MINUTE || 12);
 const LEER_NACH = 90000;
@@ -74,7 +74,7 @@ function verteilen(ws, n) {
   if (n[0] === 'liste') return sag(ws, 'liste', offene());
   if (n[0] === 'neu') {
     if (lobbys.size >= MAX_LOBBYS) return sag(ws, 'fehler', 'server'); if (zuviel(ws.ip, 'neu', NEU_PRO_MINUTE)) return sag(ws, 'fehler', 'zuviel');
-    const code = neuerCode(); if (!code) return sag(ws, 'fehler', 'server'); const l = new Lobby(code, G.REVIERE[n[1]] ? n[1] : 0); lobbys.set(code, l); return setzen(ws, l, l.rein(ws, n[2]));
+    const code = neuerCode(); if (!code) return sag(ws, 'fehler', 'server'); const l = new Lobby(code, eintrag(G.REVIERE, n[1]) ? n[1] : 0); lobbys.set(code, l); return setzen(ws, l, l.rein(ws, n[2]));
   }
   if (n[0] === 'rein') {
     if (gesperrt(ws.ip, 'code', 15)) return sag(ws, 'fehler', 'zuviel'); const l = lobbys.get(codeLesen(n[1])); if (!l) { zuviel(ws.ip, 'code', 15); return sag(ws, 'fehler', 'unbekannt'); }

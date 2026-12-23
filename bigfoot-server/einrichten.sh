@@ -133,7 +133,15 @@ systemctl reload-or-restart caddy
 
 # ---------- Firewall: nur Anmeldung und Webseite sind offen ----------
 sag "Die Firewall einschalten"
-SSHPORTS="$( { sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }'; ss -Hltnp 2>/dev/null | grep '"sshd"' | awk '{ n = split($4, a, ":"); print a[n] }'; echo "${SSH_CONNECTION:-}" | awk '{ print $4 }'; echo 22; } | grep -E '^[0-9]+$' | sort -un)"
+# Auf welchen Ports kann man sich anmelden? Die müssen offen bleiben, sonst sperrt man sich aus.
+anmeldeports() {
+  { sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }'; } || true
+  { systemctl show ssh.socket -p Listen --value 2>/dev/null | grep -oE ':[0-9]+ ' | tr -d ': '; } || true
+  { ss -Hltnp 2>/dev/null | grep '"sshd"' | awk '{ n = split($4, a, ":"); print a[n] }'; } || true
+  printf '%s\n' "${SSH_CONNECTION:-}" | awk '{ print $4 }'
+  echo 22
+}
+SSHPORTS="$(anmeldeports | grep -E '^[0-9]+$' | sort -un)"
 for p in $SSHPORTS 80 443; do ufw allow "$p/tcp" > /dev/null; done
 ufw allow 443/udp > /dev/null
 ufw --force enable > /dev/null

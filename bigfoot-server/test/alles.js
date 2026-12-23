@@ -27,6 +27,10 @@ fall('Lobby: Code in jeder Schreibweise, vier Plätze, Leiter, Revier, offene Li
   a.senden('raus'); await rest[0].bis(() => rest[0].stand.leiter !== a.id && rest[0].stand.spieler.length === 2); a.schluss(); f.schluss(); rest[0].schluss(); rest[1].schluss();
 });
 fall('Unsinn im Steckbrief schadet nicht', async () => { const a = neuer(); await a.rein('neu', -5, { name: ['<b>', 1e9], figur: 'x', stufen: [99, -1, null, 'a', {}, [], 2.5] }); await a.bis(() => a.stand); assert.deepEqual(a.stand.spieler, [[a.id, 0, 0, 0, 0]]); const p = lobbys.get(a.code).spieler.get(a.id); for (const k in p.werte) assert(p.werte[k] === undefined || Number.isFinite(p.werte[k]), k); a.senden('ich', null); a.senden('ich', brief(7)); await a.bis(() => a.stand.spieler[0][3] === 7); a.schluss(); });
+fall('Eigenschaften statt Nummern bringen nichts durcheinander, zwei Fenster streiten nicht', async () => {
+  const a = neuer(); await a.rein('neu', 'length', { name: ['length', 'map'], figur: 'constructor', stufen: 'ab' }); await a.bis(() => a.stand); assert.deepEqual([a.stand.revier, ...a.stand.spieler[0]], [0, a.id, 0, 0, 0, 0]); a.senden('revier', 'map'); a.senden('los'); await a.bis(() => a.ich); for (const m of [['z', 'map'], ['w', 'length'], ['constructor', 1], ['hasOwnProperty', 'x'], ['f', {}], ['h', 'x']]) a.senden(...m); await warte(80); assert.equal(a.zustand, 'jagd'); assert(!a.hat('zuruf'));
+  const b = neuer(); await b.rein('wieder', a.code, a.marke); await a.bis(() => a.zuCode); assert.equal(a.zuCode, 4000); b.schluss();
+});
 fall('Alle sehen denselben Bigfoot, und jeder sieht die anderen laufen', async () => {
   const l = await jagd(3), [a, b, c] = l; assert(a.anfang.seed === b.anfang.seed && a.anfang.revier === c.anfang.revier); a.steh(a.x - 1.5, a.z); await b.bis(() => Math.abs(b.andere.get(a.id)?.[1] - a.x) < 0.02); await c.bis(() => Math.abs(c.andere.get(a.id)?.[1] - a.x) < 0.02); assert.deepEqual(a.tier.length, 12); assert(Math.hypot(a.tier[0] - b.tier[0], a.tier[1] - b.tier[1]) < 1); assert(l.lobby.t.max > G.REVIERE[0].leben, 'zäher bei mehreren'); zu(l);
 });

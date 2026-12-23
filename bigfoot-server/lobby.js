@@ -6,6 +6,8 @@ const G = require('./spielteile');
 
 const SCHRITT = 1 / 30, SENDE_JEDEN = 2, TIERE_JEDEN = 3; // rechnen 30-mal, senden 15-mal pro Sekunde
 const LIEGT = 45, HILFE = 3, WEG_NACH = 3000, RAUS_NACH = 60000, LADE_WARTEN = 15, SPUREN_MAX = 340;
+/* Gibt es Eintrag i in der Liste? Nur echte Nummern zählen, keine Eigenschaften wie „length“ */
+const eintrag = (l, i) => (Number.isInteger(i) && i >= 0 && i < l.length ? l[i] : undefined);
 const zahl = x => typeof x === 'number' && Number.isFinite(x);
 const rund = x => (typeof x !== 'number' ? x : Number.isInteger(x) ? x : Math.round(x * (Math.abs(x) < 7 ? 1000 : 100)) / (Math.abs(x) < 7 ? 1000 : 100));
 const tiefRund = x => (Array.isArray(x) ? x.map(tiefRund) : rund(x));
@@ -38,7 +40,7 @@ class Lobby {
   }
   leiterSuchen() { const p = [...this.spieler.values()].find(q => q.ws) || [...this.spieler.values()][0]; this.leiter = p ? p.id : 0; }
   pruefeBrief(b) {
-    const s = {}, n = Array.isArray(b?.name) ? b.name : []; s.name = [G.NAME_A[n[0]] ? n[0] : 0, G.NAME_B[n[1]] ? n[1] : 0]; s.figur = Number.isInteger(b?.figur) && G.FIGUREN[b.figur] ? b.figur : 0;
+    const s = {}, n = Array.isArray(b?.name) ? b.name : []; s.name = [eintrag(G.NAME_A, n[0]) ? n[0] : 0, eintrag(G.NAME_B, n[1]) ? n[1] : 0]; s.figur = eintrag(G.FIGUREN, b?.figur) ? b.figur : 0;
     s.stufen = {}; G.AUSRUESTUNG.forEach((a, i) => { const q = b?.stufen?.[i]; s.stufen[a.id] = Number.isInteger(q) ? G.klemm(q, 0, 3) : 0; }); s.werte = G.werteVon(s.stufen, s.figur); return s;
   }
 
@@ -111,13 +113,13 @@ class Lobby {
     if (art === 'ich') { const b = this.pruefeBrief(n[1]); if (this.zustand === 'lager') { Object.assign(p, b); this.rundruf(); } else p.spaeter = b; return; }
     if (art === 'raus') { const ws = p.ws; this.raus(p); if (ws) ws.spieler = null; return; }
     if (p.id === this.leiter && this.zustand === 'lager') {
-      if (art === 'revier' && Number.isInteger(n[1]) && G.REVIERE[n[1]]) { this.revier = n[1]; return this.rundruf(); }
+      if (art === 'revier' && eintrag(G.REVIERE, n[1])) { this.revier = n[1]; return this.rundruf(); }
       if (art === 'offen') { this.offen = n[1] === true; return this.rundruf(); } if (art === 'los') return this.start();
     }
     if (this.zustand !== 'jagd') return; if (art === 'los') { if (!p.bereit) this.schickeWelt(p); return; }
     if (art === 'bereit') { p.bereit = true; p.aus = []; p.letztes = Date.now(); if (!this.laeuft && this.jaeger.some(q => q.ws && !q.bereit)) p.aus.push(['warte']); return; }
     if (!p.bereit) return; if (art === 'p') return this.bewegt(p, n); if (art === 'z') return this.zuruf(p, n[1]);
-    if (!p.da || !this.laeuft) return; const f = this.befehle[art]; if (f) f.call(this, p, n);
+    if (!p.da || !this.laeuft) return; if (Object.hasOwn(this.befehle, art)) this.befehle[art].call(this, p, n);
   }
   bewegt(p, [, x, z, blick, nick, hoch, v, laerm, marken, halb]) {
     if (![x, z, blick, nick, hoch, v, laerm, marken, halb].every(zahl)) return; const jetzt = Date.now(), dt = Math.min(2, (jetzt - p.letztes) / 1000); p.letztes = jetzt;
@@ -126,7 +128,7 @@ class Lobby {
     p.spiel = Math.min(6, (p.spiel ?? 3) + dt * 9.5 * p.werte.tempo); const d = Math.hypot(x - p.x, z - p.z); if (d > p.spiel || Math.hypot(x, z) > G.RAND + 2) { if (jetzt - (p.gerufen || 0) > 250) { p.gerufen = jetzt; p.aus.push(['zurueck', rund(p.x), rund(p.z)]); } return; }
     p.spiel -= d; p.x = x; p.z = z; p.hoch = G.klemm(hoch, 0.9, 1.75); p.v = G.klemm(v, 0, 12); p.laerm = G.klemm(laerm, 0, 60); p.schleicht = !!(marken & 1); p.dunkel = !!(marken & 16);
   }
-  zuruf(p, i) { const jetzt = Date.now(); if (!G.ZURUFE[i] || jetzt - p.letzterZuruf < 1200) return; p.letzterZuruf = jetzt; this.allen(['zuruf', p.id, i], p.id); }
+  zuruf(p, i) { const jetzt = Date.now(); if (!eintrag(G.ZURUFE, i) || jetzt - p.letzterZuruf < 1200) return; p.letzterZuruf = jetzt; this.allen(['zuruf', p.id, i], p.id); }
   vorne(p, x, z) { return zahl(x) && zahl(z) && Math.hypot(x - p.x, z - p.z) < 4.5 && this.welt.tief(x, z) <= 0.05; }
 }
 
@@ -147,7 +149,7 @@ Lobby.prototype.befehle = {
     }
   },
   e(p, [, x, z]) { if (zahl(x) && zahl(z) && Date.now() - p.letzterSchuss < 2500 && Math.hypot(x - p.x, z - p.z) < 130) { p.letzterSchuss -= 2500; this.wesen.einschlag(p, x, z); p.letzterSchuss += 2500; } },
-  w(p, [, i]) { const q = this.tiere.liste[i]; if (!q || q.schlaf > 0 || Date.now() - p.letzterSchuss > 2500) return; q.schlaf = 25; p.strafe += 50; },
+  w(p, [, i]) { const q = eintrag(this.tiere.liste, i); if (!q || q.schlaf > 0 || Date.now() - p.letzterSchuss > 2500) return; q.schlaf = 25; p.strafe += 50; },
   k(p, [, x, z]) { if (p.koeder > 0 && this.vorne(p, x, z)) { p.koeder--; this.wesen.koederLegen(x, z); } },
   n(p, [, x, z]) { if (p.netz > 0 && this.vorne(p, x, z)) { p.netz--; this.wesen.netzLegen(x, z); } },
   r(p) { const jetzt = Date.now(); if (jetzt - p.letzterRuf < 20000) return; p.letzterRuf = jetzt; this.wesen.rufen(p); },
@@ -157,4 +159,4 @@ Lobby.prototype.befehle = {
   x(p) { const t = this.t; if (t.zustand === 'betaeubt' && !t.ufer && Math.hypot(t.x - p.x, t.z - p.z) < 3.1 * t.o.groesse + 1.5) this.ende('sieg'); },
 };
 
-module.exports = { Lobby, SCHRITT, RAUS_NACH };
+module.exports = { Lobby, SCHRITT, RAUS_NACH, eintrag };

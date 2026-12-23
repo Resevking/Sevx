@@ -57,7 +57,7 @@ function senden(...n) { if (funk.ws?.readyState === 1) funk.ws.send(JSON.stringi
 function verbinden(...zuerst) {
   funk.gewollt = true; if (funk.ws?.readyState === 1) { senden(...zuerst); return; } if (funk.ws?.readyState === 0) { funk.warte.push(zuerst); return; }
   if (funk.ws) { funk.ws.onclose = null; funk.ws.close(); } let ws; try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/funk'); } catch { return abgerissen(); }
-  funk.ws = ws; funk.warte = [zuerst]; ws.onopen = () => { funk.versuche = 0; for (const n of funk.warte) senden(...n); funk.warte = []; }; ws.onclose = abgerissen;
+  funk.ws = ws; funk.warte = [zuerst]; ws.onopen = () => { funk.versuche = 0; for (const n of funk.warte) senden(...n); funk.warte = []; }; ws.onclose = e => (e.code === 4000 ? abschied('Du spielst schon in einem anderen Fenster weiter.') : abgerissen());
   ws.onmessage = e => { let n; try { n = JSON.parse(e.data); } catch { return; } NACHRICHT[n[0]]?.(...n.slice(1)); };
 }
 function abgerissen() {
