@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Bigfoot-Jagd</title>
-<meta name="claude:search" content="Bigfoot-Jagd ist ein 3D-Handyspiel in Ich-Perspektive auf Deutsch: Man verfolgt Bigfoot und seine Verwandten durch fünf Wald-Reviere, liest Fußabdrücke, schleicht, legt Köder und Netze aus, benutzt eine Wärmebildkamera und betäubt das Wesen mit Pfeilen. Low-Poly-Wald bei Abendrot, Nebel, Mondnacht und Schnee, Bedienung mit Daumen-Joystick oder Tastatur. Hunting game, cryptid, Sasquatch, Yeti, browser game.">
+<meta name="claude:search" content="Bigfoot-Jagd ist ein 3D-Handyspiel in Ich-Perspektive auf Deutsch: Man verfolgt Bigfoot und seine Verwandten durch fünf Wald-Reviere, liest Fußabdrücke, schleicht, legt Köder und Netze aus, benutzt eine Wärmebildkamera und betäubt das Wesen mit Pfeilen. Gruselige Low-Poly-Wälder, in denen es während der Jagd Nacht wird, mit Taschenlampe, leuchtenden Augen und Schreckmomenten, Bedienung mit Daumen-Joystick oder Tastatur. Horror hunting game, cryptid, Sasquatch, Yeti, browser game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14302a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -85,6 +85,12 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 #treffer{position:absolute;inset:0;background:radial-gradient(circle,rgba(120,10,6,.1) 30%,rgba(120,10,6,.85));opacity:0;transition:opacity .8s}
 #treffer.an{opacity:1;transition:none}
 #blitz{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:20;transition:opacity .7s}#blitz.an{opacity:1;transition:none}
+#duester,#korn,#schwarz{position:fixed;inset:0;pointer-events:none}
+#duester{z-index:3;opacity:.55;background:radial-gradient(ellipse at 50% 48%,transparent 34%,rgba(2,4,6,.62) 74%,rgba(1,2,3,.95));transition:opacity .4s}
+#korn{z-index:3;inset:-64px;opacity:.1;background-image:var(--korn);animation:korn .5s steps(1) infinite}
+@keyframes korn{0%{transform:translate(0,0)}25%{transform:translate(-38px,22px)}50%{transform:translate(29px,-41px)}75%{transform:translate(-17px,-26px)}}
+#schwarz{z-index:9;background:#020303;opacity:0;transition:opacity .5s}#schwarz.an{opacity:1;transition:opacity .15s}
+#hud.pack>:not(#treffer){visibility:hidden}
 #stick{position:absolute;width:124px;height:124px;margin:-62px;border-radius:50%;background:rgba(14,30,26,.38);box-shadow:inset 0 0 0 2px rgba(248,232,189,.5)}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(248,232,189,.82)}
 #stick.renn i{background:var(--orange)}
@@ -150,7 +156,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
   .schluss{grid-template-columns:150px 1fr}
 }
 @media(min-width:900px) and (min-height:561px){#menu .revier{width:460px;margin:0 0 28px 28px;border-radius:12px;padding-bottom:18px}.kopf{padding-inline:28px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -228,6 +234,9 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
   <button class="rund" id="schuss" aria-label="Betäubungspfeil schießen"><svg class="i"><use href="#i-schuss"/></svg><span class="zahl" id="pfeile"></span></button>
 </div>
 
+<div id="duester"></div>
+<div id="korn"></div>
+<div id="schwarz"></div>
 <div id="blatt" hidden><div role="dialog" aria-modal="true"></div></div>
 <div id="blitz"></div>
 <div id="blende"><svg><use href="#i-fuss"/></svg><p id="ladetext">Der Wald wird geladen …</p></div>

@@ -2,7 +2,7 @@
 /* Bigfoot-Jagd – alle Geräusche werden live erzeugt (Web Audio), es gibt keine Tondateien. */
 
 const Ton = (() => {
-  let ac = null, haupt, echo, wind, windG, laut = 0.8, rausch, naechstesTier = 0;
+  let ac = null, haupt, echo, wind, windG, droehnG, schrillG, laut = 0.8, rausch, naechstesTier = 0;
 
   function start() {
     if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
@@ -20,6 +20,13 @@ const Ton = (() => {
     wind = ac.createBufferSource(); wind.buffer = rausch; wind.loop = true;
     const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 330; f.Q.value = 0.6;
     windG = ac.createGain(); windG.gain.value = 0.05; wind.connect(f); f.connect(windG); windG.connect(haupt); wind.start();
+    /* Dauerton, der mit der Angst anschwillt: unten ein Dröhnen, oben ein schiefer Akkord */
+    droehnG = ac.createGain(); droehnG.gain.value = 0; droehnG.connect(haupt); schrillG = ac.createGain(); schrillG.gain.value = 0; schrillG.connect(echo); schrillG.connect(haupt);
+    const tp = ac.createBiquadFilter(); tp.type = 'lowpass'; tp.frequency.value = 170; tp.connect(droehnG);
+    for (const [form, f, z] of [['sawtooth', 41.2, tp], ['sawtooth', 43.9, tp], ['triangle', 82, tp], ['sine', 587, schrillG], ['sine', 622, schrillG], ['sine', 663, schrillG], ['triangle', 1245, schrillG]]) {
+      const o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); o.type = form; o.frequency.value = f; g.gain.value = f > 1000 ? 0.12 : 0.5;
+      l.frequency.value = f > 500 ? 4 + (f % 3) : 0.13; lg.gain.value = f > 500 ? 0.3 : 0.2; l.connect(lg); lg.connect(g.gain); o.connect(g); g.connect(z); o.start(); l.start();
+    }
   }
 
   const an = () => ac && ac.state === 'running' && laut > 0;
@@ -87,11 +94,22 @@ const Ton = (() => {
     sieg() { const t = ac.currentTime, z = weg(0, 0.28, 0.5); [[0, 392], [0.16, 523], [0.32, 659], [0.52, 784], [0.52, 523], [0.52, 659]].forEach(([d, f]) => ton(z, t + d, 'triangle', f, f, 0.7, 0.6, 0.02)); },
     verloren() { const t = ac.currentTime, z = weg(0, 0.28, 0.5); [[0, 392], [0.25, 349], [0.5, 311], [0.8, 262]].forEach(([d, f]) => ton(z, t + d, 'triangle', f, f * 0.98, 0.6, 0.6, 0.03)); },
     piep(h) { ton(weg(0, 0.12), ac.currentTime, 'sine', h ? 1500 : 900, h ? 1900 : 700, 0.08, 1); },
-    /* Wind, Grillen, Eulen */
-    umwelt(zeit, art) {
+    angst(a) { const t = ac.currentTime; droehnG.gain.setTargetAtTime(0.03 + 0.24 * a * a, t, 0.4); schrillG.gain.setTargetAtTime(0.045 * glatt(0.5, 1, a), t, 0.35); },
+    /* Schreckmoment: schiefer Streicherschlag */
+    schreck(v = 1) {
+      const t = ac.currentTime, z = weg(0, 0.4 * v, 0.7), g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(5200, t); f.frequency.exponentialRampToValueAtTime(500, t + 1.3); huelle(g, t, 0.008, 0.16, 1.2, 0.55); f.connect(g); g.connect(z);
+      for (const q of [233, 247, 349, 370, 523, 554, 932, 988]) { const o = ac.createOscillator(), og = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(q * 0.94, t); o.frequency.exponentialRampToValueAtTime(q * 1.03, t + 0.07); o.frequency.linearRampToValueAtTime(q * 0.985, t + 1.3); og.gain.value = 0.17; o.connect(og); og.connect(f); o.start(t); o.stop(t + 1.5); }
+      ton(z, t, 'sine', 95, 32, 0.7, 1); stoss(z, t, 0.12, 'highpass', 2500, 0.7, 0.8);
+    },
+    atmen(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.12); for (const [d, l, a, b, q] of [[0, 0.7, 420, 760, 0.7], [0.95, 1.1, 620, 260, 1.2]]) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = rausch; f.type = 'bandpass'; f.Q.value = 1.7; f.frequency.setValueAtTime(a, t + d); f.frequency.linearRampToValueAtTime(b, t + d + l); huelle(g, t + d, l * 0.45, 0, l * 0.55, q); s.connect(f); f.connect(g); g.connect(z); s.start(t + d, Math.random()); s.stop(t + d + l + 0.1); } const r = ton(z, t + 0.95, 'sawtooth', 58, 41, 0.9, 0.16, 0.25); r.detune.value = 20; },
+    schrei(pan, v) { const t = ac.currentTime, z = weg(pan, v, 1.4); for (const [q, k] of [[1, 0.5], [1.51, 0.22], [2.04, 0.16]]) { const o = ac.createOscillator(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(420 * q, t); o.frequency.exponentialRampToValueAtTime(980 * q, t + 0.35); o.frequency.setValueAtTime(980 * q, t + 0.8); o.frequency.exponentialRampToValueAtTime(330 * q, t + 1.7); l.frequency.value = 13; lg.gain.value = 45 * q; l.connect(lg); lg.connect(o.frequency); const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1150; f.Q.value = 0.8; huelle(g, t, 0.12, 0.6, 1, k); o.connect(f); f.connect(g); g.connect(z); o.start(t); l.start(t); o.stop(t + 2); l.stop(t + 2); } },
+    husch(pan) { const f = stoss(weg(pan, 0.6, 0.4), ac.currentTime, 0.7, 'bandpass', 300, 1.2, 1.3); f.frequency.linearRampToValueAtTime(1300, ac.currentTime + 0.3); f.frequency.linearRampToValueAtTime(260, ac.currentTime + 0.7); },
+    lampe() { const z = weg(0.1, 0.12); for (const d of [0, 0.09, 0.3]) stoss(z, ac.currentTime + d, 0.03, 'bandpass', 3400, 6, 1.5); },
+    /* Wind, Grillen, Eulen. Ist er in der Nähe, verstummt alles. */
+    umwelt(zeit, art, angst = 0) {
       windG.gain.setTargetAtTime(0.035 + 0.03 * Math.sin(zeit * 0.23) * Math.sin(zeit * 0.11 + 1) + (art === 'frostkamm' ? 0.06 : 0), ac.currentTime, 0.5);
       if (zeit < naechstesTier) return;
-      naechstesTier = zeit + 2.5 + Math.random() * 6;
+      naechstesTier = zeit + 2.5 + Math.random() * 6; if (angst > 0.36) return;
       const t = ac.currentTime, pan = Math.random() * 2 - 1;
       if (art === 'frostkamm' || art === 'blutmond') { if (Math.random() < 0.3) S.ast(pan, 0.05); return; }
       if (art === 'nebelsee') { const z = weg(pan, 0.05, 0.6); for (let i = 0; i < 4; i++) ton(z, t + i * 0.13, 'sine', 2300 + Math.random() * 900, 2900, 0.09, 0.7, 0.01); return; }

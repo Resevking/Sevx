@@ -114,13 +114,13 @@ function baueAbdruecke() {
   const g = new T.PlaneGeometry(0.62, 0.98).rotateX(-Math.PI / 2).rotateY(Math.PI), geburt = new T.InstancedBufferAttribute(new Float32Array(ABDR).fill(-9999), 1);
   g.setAttribute('geburt', geburt);
   const r = welt.revier, dunkel = F(r.boden[2]).multiplyScalar(r.id === 'frostkamm' ? 0.62 : 0.3), hell = r.id === 'frostkamm' ? F('#ffffff') : F(r.licht[0]).lerp(F(r.boden[1]), 0.35);
-  const u = { b: { value: fussBild }, zeit: { value: 0 }, dunkel: { value: dunkel }, hell: { value: hell }, warm: { value: 0 }, sicht: { value: new T.Vector2(...r.sicht) } };
+  const u = { b: { value: fussBild }, zeit: { value: 0 }, dunkel: { value: dunkel }, hell: { value: hell }, warm: { value: 0 }, sicht: { value: new T.Vector2(...r.sicht) }, ...welt.licht };
   const m = new T.InstancedMesh(g, new T.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
-    vertexShader: 'attribute float geburt; varying vec2 q; varying float al; varying float l; uniform float zeit; void main(){ q = uv; al = zeit - geburt; vec4 p = viewMatrix * instanceMatrix * vec4(position,1.); l = -p.z; gl_Position = projectionMatrix * p; }',
-    fragmentShader: `uniform sampler2D b; uniform vec3 dunkel, hell; uniform vec2 sicht; uniform float warm; varying vec2 q; varying float al; varying float l;
+    vertexShader: 'attribute float geburt; varying vec2 q; varying float al; varying float l; varying float he; uniform float zeit, li, umg; uniform vec3 lp, ld; void main(){ q = uv; al = zeit - geburt; vec4 wp = instanceMatrix * vec4(position,1.); vec3 zl = wp.xyz - lp; he = umg + li * .62 * smoothstep(.877, .985, dot(normalize(zl), ld)) * max(0., 1. - length(zl) / 46.); vec4 p = viewMatrix * wp; l = -p.z; gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform sampler2D b; uniform vec3 dunkel, hell; uniform vec2 sicht; uniform float warm; varying vec2 q; varying float al; varying float l; varying float he;
       void main(){ vec4 t = texture2D(b, q); float f = max(.42, 1. - al / 190.) * (1. - smoothstep(330., 420., al)) * (1. - smoothstep(sicht.x + 8., min(sicht.y, 46.), l));
-        vec3 c = mix(hell, dunkel, t.r); float a = max(t.r * .92, t.g * .55) * f;
+        vec3 c = mix(hell, dunkel, t.r) * min(he, 1.15); float a = max(t.r * .92, t.g * .55) * f;
         if (warm > .5) { c = mix(vec3(.4,.1,.7), vec3(1.,.6,.2), clamp(1. - al / 70., 0., 1.)); a = t.r * clamp(1.1 - al / 110., .12, 1.); }
         gl_FragColor = vec4(c, a); }`,
   }), ABDR);
@@ -141,6 +141,13 @@ function abdruck(x, z, w, seite, alter = 0) {
 function schattenAn(o, r) { const m = new T.Mesh(scheibe, schattenStoff); m.scale.setScalar(r); m.renderOrder = 1; welt.szene.add(m); o.schatten = m; }
 function schattenSetzen(o) { o.schatten.position.set(o.x, welt.hoehe(o.x, o.z) + 0.05, o.z); o.schatten.quaternion.setFromUnitVectors(HOCH, welt.neigung(o.x, o.z, v3)); }
 
+/* Zwei Augen, die im Dunkeln leuchten */
+function augenPaar(farbe) {
+  const g = new T.Group(), m = new T.SpriteMaterial({ map: punktBild, color: farbe, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false });
+  for (const x of [-0.075, 0.075]) { const s = new T.Sprite(m); s.position.x = x; g.add(s); } g.userData.m = m; return g;
+}
+function augenSetzen(g, d, deck, gr = 1) { g.userData.m.opacity = deck; const s = (0.12 + d * 0.0085) / gr; for (const a of g.children) a.scale.setScalar(s); g.children[0].position.x = -(g.children[1].position.x = 0.075 + d * 0.0014); g.visible = deck > 0.01; }
+
 /* ---------- Welt und Wesen aufbauen ---------- */
 function weltLaden(i, seed = (Math.random() * 1e9) | 0) {
   welt?.entsorge();
@@ -148,7 +155,7 @@ function weltLaden(i, seed = (Math.random() * 1e9) | 0) {
   welt = baueWelt(r, seed, S.set.fein); welt.nr = i;
   const k = baueBestie(r);
   tier = { o: r, k, x: 64, z: 0, w: 0, v: 0, zustand: 'menu', zt: 0, leben: r.leben, aufmerk: 0, sichtUhr: 0, sieht: false, fest: 0, ziel: null, naechsterRuf: 14, wut: 0, seite: 1 };
-  welt.szene.add(k.wurzel); schattenAn(tier, 1.15 * r.groesse);
+  welt.szene.add(k.wurzel); schattenAn(tier, 1.15 * r.groesse); tier.glanz = augenPaar(r.auge); tier.glanz.position.set(0, 0.05, 0.31); k.kopf.add(tier.glanz); tier.pirschUhr = 45;
   welt.abdruecke = baueAbdruecke();
   thermo = false; hitze(false);
   if (!offen(i)) { const s = new T.MeshBasicMaterial({ color: F(r.himmel[0]).multiplyScalar(0.35) }); for (const t of k.teile) t.material = s; }
@@ -167,15 +174,19 @@ function tierZeigen(dt) {
   tier.blick = misch(tier.blick || 0, blick, klemm(dt * 5, 0, 1));
   const s = k.stand, zu = (n, z, t) => { s[n] += klemm(z - s[n], -dt / t, dt / t); };
   zu('sitz', tier.zustand === 'betaeubt' && !tier.ufer ? 1 : 0, 0.9); zu('bruell', tier.zustand === 'drohen' || (tier.zustand === 'menu' && tier.bruellt > zeit) ? 1 : 0, 0.22);
-  zu('wurf', tier.zustand === 'werfen' && tier.zt > 0.35 ? 1 : 0, 0.18); zu('fress', tier.zustand === 'koeder' && tier.frisst ? 1 : 0, 0.4);
+  zu('pack', tier.zustand === 'packen' ? 1 : 0, 0.1); zu('wurf', tier.zustand === 'werfen' && tier.zt > 0.35 ? 1 : 0, 0.18); zu('fress', tier.zustand === 'koeder' && tier.frisst ? 1 : 0, 0.4);
   bewegeBestie(k, zeit, dt, tier.v, tier.blick, nick);
   k.wurzel.position.set(tier.x, Math.max(welt.hoehe(tier.x, tier.z), WASSER - 0.9), tier.z); k.wurzel.rotation.y = tier.w;
   if (tier.zustand === 'falle') k.wurzel.rotation.y += Math.sin(zeit * 21) * 0.13;
+  const gx = kamera.position.x - tier.x, gz = kamera.position.z - tier.z, zu2 = Math.cos(winkelDiff(Math.atan2(gx, gz), tier.w + tier.blick)), zwinker = Math.sin(zeit * 0.9) > 0.985 ? 0.05 : 1;
+  augenSetzen(tier.glanz, Math.hypot(gx, gz), thermo || s.sitz > 0.4 ? 0 : glatt(0.25, 0.7, zu2) * glatt(0.3, 0.75, welt.istDunkel()) * zwinker * (tier.zustand === 'packen' ? 0.45 : 0.95), tier.o.groesse);
   schattenSetzen(tier);
   if (tier.netz) { tier.netz.position.copy(k.wurzel.position); tier.netz.rotation.y = tier.w + Math.sin(zeit * 21) * 0.1; }
 }
 
 /* ---------- Wesen: Verhalten ---------- */
+/* Punkt am Körper in Höhe h (bei normaler Größe) */
+const koerper = (h, v = v2) => v.set(tier.x, Math.max(welt.hoehe(tier.x, tier.z), WASSER - 0.9) + h * tier.o.groesse, tier.z);
 function wechsel(z, dauer = 0) { tier.zustand = z; tier.zt = dauer; tier.fest = 0; if (z !== 'koeder') tier.frisst = false; }
 const zumSpieler = () => Math.hypot(sp.x - tier.x, sp.z - tier.z);
 const vonOrt = (x, z) => { const d = Math.hypot(x - sp.x, z - sp.z), a = winkelDiff(Math.atan2(-(x - sp.x), -(z - sp.z)), sp.blick); return { d, pan: -Math.sin(a) * klemm(d / 6, 0, 1) * 0.9, vol: klemm(1.15 / (1 + d / 26), 0, 1) }; };
@@ -205,7 +216,7 @@ function drohen() { wechsel('drohen', 1.15); tier.wut = 0; ortTon('bruellen', ti
 function reagieren() {
   const d = zumSpieler(), r = Math.random();
   tier.aufmerk = 1;
-  if (tier.o.wirft && d > 11 && d < 34 && r < 0.42 && welt.verdeckt(tier.x, tier.z, sp.x, sp.z) === 0) return wechsel('werfen', 1.0);
+  if (tier.o.wirft && d > 11 && d < 34 && r < 0.42 && siehtMich()) return wechsel('werfen', 1.0);
   if (d < 42 && Math.random() < tier.o.mut + tier.wut * 0.2) return drohen();
   ortTon('ast', tier.x, tier.z, 0.9); fliehen();
 }
@@ -234,13 +245,14 @@ function schreiten(dt) {
     if (tier.v > 4 && Math.random() < 0.12 && d < 60) ortTon('ast', tier.x, tier.z, 0.5);
   }
 }
+const siehtMich = () => welt.freieSicht(koerper(2.1), auge);
 function wahrnehmen(dt) {
   const d = zumSpieler(), o = tier.o;
   tier.sichtUhr -= dt;
   if (tier.sichtUhr < 0) {
     tier.sichtUhr = 0.2;
     const w = Math.abs(winkelDiff(Math.atan2(sp.x - tier.x, sp.z - tier.z), tier.w)), weit = 30 * o.sinne * (sp.schleicht ? 0.5 : 1) * (sp.v < 0.3 ? 0.75 : 1);
-    tier.sieht = d < weit && w < 1.15 && welt.verdeckt(tier.x, tier.z, sp.x, sp.z) < 1 ? 0.25 + 1.4 * (1 - d / weit) : 0;
+    tier.sieht = d < weit && w < 1.15 && siehtMich() ? 0.25 + 1.4 * (1 - d / weit) : 0;
     if (d < 4) tier.sieht = 3;
   }
   const hoert = sp.laerm > 1 ? klemm(1 - d / (sp.laerm * o.sinne), 0, 1) * 1.7 : 0, reiz = (tier.sieht + hoert) * (tier.frisst ? 0.4 : 1);
@@ -253,13 +265,15 @@ function tierSchritt(dt) {
     wahrnehmen(dt);
     if (t.aufmerk >= 1) return reagieren();
     if (t.aufmerk > 0.5 && t.zustand === 'wandern') { wechsel('lauschen', 2.4); if (d < 45) ortTon('ast', t.x, t.z, 0.5); }
+    /* Ab und zu dreht er den Spieß um und schleicht dir nach */
+    t.pirschUhr -= dt; if (t.pirschUhr < 0 && d < 90 && t.zustand === 'wandern' && !jagd.koeder.some(q => q.rest > 0)) { t.pirschUhr = 48 + Math.random() * 35; t.starr = 0; t.atem = 1; t.gewarnt = false; wechsel('pirschen', 34); return; }
     /* Köder und Fallen */
     const k = jagd.koeder.find(q => q.rest > 0 && Math.hypot(q.x - t.x, q.z - t.z) < 75);
     if (k && t.zustand === 'wandern') { wechsel('koeder', 60); t.ziel = k; }
     t.naechsterRuf -= dt;
     if (t.naechsterRuf < 0) { t.naechsterRuf = 24 + Math.random() * 18; ortTon(Math.random() < 0.5 ? 'klopfen' : 'heulen', t.x, t.z, 0.8, tiefe()); marke('laut', t.x + (Math.random() - 0.5) * 14, t.z + (Math.random() - 0.5) * 14, 6); }
   }
-  for (const f of jagd.fallen) if (f.offen && t.zustand !== 'betaeubt' && Math.hypot(f.x - t.x, f.z - t.z) < 1.5) {
+  for (const f of jagd.fallen) if (f.offen && t.zustand !== 'betaeubt' && t.zustand !== 'packen' && Math.hypot(f.x - t.x, f.z - t.z) < 1.5) {
     f.offen = false; f.m.visible = false; wechsel('falle', 9 - o.leben * 0.35); t.v = 0; t.netz = baueNetzUeber(); t.netz.scale.setScalar(o.groesse); welt.szene.add(t.netz);
     ortTon('netz', f.x, f.z, 1); ortTon('bruellen', t.x, t.z, 0.9, tiefe()); marke('laut', t.x, t.z, 9); melden('Er hängt im Netz! Schnell hin!'); return;
   }
@@ -277,6 +291,8 @@ function tierSchritt(dt) {
       else { t.v = misch(t.v, 0, klemm(dt * 6, 0, 1)); t.frisst = true; t.w += klemm(winkelDiff(Math.atan2(k.x - t.x, k.z - t.z), t.w), -dt * 2, dt * 2); k.rest -= dt; if (k.rest <= 0) { k.m.visible = false; t.ziel = null; wechsel('wandern'); } }
       break;
     }
+    case 'pirschen': pirschen(dt, d); break;
+    case 'packen': t.v = 0; ruettel = Math.max(ruettel, 0.72); if (t.zt < 0) { autsch(t.x, t.z, 'Weg ist er. Lauf!'); if (zustand === 'jagd') fliehen(8); } break;
     case 'flucht':
       t.schub = Math.max(0, (t.schub || 0) - dt);
       laufen(t.ziel.x + Math.sin(zeit * 1.9) * 6, t.ziel.z + Math.cos(zeit * 1.9) * 6, renn * (t.schub > 0 ? 1.42 : 1), 3.4, dt);
@@ -286,7 +302,7 @@ function tierSchritt(dt) {
     case 'drohen': t.v = misch(t.v, 0, klemm(dt * 8, 0, 1)); t.w += klemm(winkelDiff(Math.atan2(sp.x - t.x, sp.z - t.z), t.w), -dt * 4, dt * 4); if (t.zt < 0) wechsel('angriff', 6.5); break;
     case 'angriff':
       laufen(sp.x, sp.z, renn, 2.6, dt);
-      if (d < 1.75 * o.groesse) { autsch(t.x, t.z, 'Er hat dich umgerannt!'); fliehen(8); } else if (t.zt < 0 || t.fest > 1.2) fliehen(6);
+      if (d < 1.75 * o.groesse) packen(); else if (t.zt < 0 || t.fest > 1.2) fliehen(6);
       break;
     case 'werfen':
       t.v = misch(t.v, 0, klemm(dt * 8, 0, 1)); t.w += klemm(winkelDiff(Math.atan2(sp.x - t.x, sp.z - t.z), t.w), -dt * 4, dt * 4);
@@ -299,6 +315,60 @@ function tierSchritt(dt) {
       if (t.ufer) { laufen(t.ufer.x, t.ufer.z, 2.6, 4, dt); if (Math.hypot(t.ufer.x - t.x, t.ufer.z - t.z) < 1 || t.zt < -9) { t.x = t.ufer.x; t.z = t.ufer.z; t.ufer = null; } break; }
       t.v = misch(t.v, 0, klemm(dt * 3, 0, 1)); t.schnarch = (t.schnarch || 0) - dt; if (t.schnarch < 0) { t.schnarch = 2.6; Ton.schnarchen(vonOrt(t.x, t.z).vol * 0.5); } break;
   }
+}
+/* Er folgt dir von hinten, geht nur, wenn du gehst, und erstarrt, wenn du ihn ansiehst */
+function pirschen(dt, d) {
+  const t = tier, w = Math.abs(winkelDiff(Math.atan2(-(t.x - sp.x), -(t.z - sp.z)), sp.blick)), gesehen = w < (W < H ? 0.36 : 0.6) && d < 38 && welt.freieSicht(auge, koerper(1.9));
+  if (gesehen || t.starr > 0) {
+    if (!t.starr) { Ton.schreck(klemm(1.25 - d / 34, 0.25, 1)); ruettel = Math.max(ruettel, 0.3); }
+    t.starr += dt; t.v = misch(t.v, 0, klemm(dt * 12, 0, 1)); t.w += klemm(winkelDiff(Math.atan2(sp.x - t.x, sp.z - t.z), t.w), -dt * 5, dt * 5);
+    if (t.starr > 1 + t.o.mut * 0.5) { t.starr = 0; if (Math.random() < t.o.mut + 0.15) drohen(); else { Ton.husch(vonOrt(t.x, t.z).pan); fliehen(6); } }
+    return;
+  }
+  const vorn = w < 1.3, seite = winkelDiff(Math.atan2(-(t.x - sp.x), -(t.z - sp.z)), sp.blick) > 0 ? -1 : 1, z = vorn && d < 45 ? hinten(8, seite * 22) : hinten(9), tempo = d > 24 ? 4.6 : d < 9 ? 0 : sp.v > 0.6 ? Math.min(sp.v * 1.08, 4.4) : vorn ? 2.4 : 0;
+  if (tempo) laufen(z.x, z.z, tempo, 3, dt); else { t.v = misch(t.v, 0, klemm(dt * 8, 0, 1)); t.w += klemm(winkelDiff(Math.atan2(sp.x - t.x, sp.z - t.z), t.w), -dt * 3, dt * 3); }
+  t.atem -= dt; if (d < 17 && t.atem < 0) { t.atem = 3; const o = vonOrt(t.x, t.z); Ton.atmen(o.pan, 0.75 * klemm(1.5 - d / 15, 0.2, 1)); if (!t.gewarnt) { t.gewarnt = true; flackern(0.8); } }
+  if (t.zt < 0) { if (d < 20 && Math.random() < t.o.mut + 0.1) drohen(); else { t.ziel = null; wechsel('wandern'); } }
+}
+/* Er hat dich: einen Moment lang ist nur noch sein Gesicht da */
+function packen() {
+  if (sp.schonung > 0) return fliehen(8);
+  if (zoom) zielen(false); if (thermo) waermebild(false); loslassen(); wechsel('packen', 1.15);
+  const a = Math.atan2(tier.x - sp.x, tier.z - sp.z), r = 1.3 * tier.o.groesse; tier.x = sp.x + Math.sin(a) * r; tier.z = sp.z + Math.cos(a) * r; tier.w = a + Math.PI; tier.v = 0; tier.vonQ = kamera.quaternion.clone();
+  sp.blick = Math.atan2(-Math.sin(a), -Math.cos(a)); sp.nick = 0.12; sp.vx = sp.vz = 0; Ton.schreck(1.3); Ton.bruellen(0, 1.5, tiefe()); ruettel = 1; $('#hud').classList.add('pack'); try { navigator.vibrate?.([60, 40, 300]); } catch { /* nicht erlaubt */ }
+}
+
+/* ---------- Grusel: Nacht, Angst, flackernde Lampe und Dinge im Augenwinkel ---------- */
+let angst = 0, flackerBis = 0, dunkelBis = 0;
+const hinten = (weit, seite = 0) => ({ x: sp.x + Math.sin(sp.blick) * weit + Math.cos(sp.blick) * seite, z: sp.z + Math.cos(sp.blick) * weit - Math.sin(sp.blick) * seite });
+function flackern(s) { if (welt.istDunkel() < 0.55 || thermo) return; flackerBis = zeit + s; Ton.lampe(); }
+function lampeRegeln() { welt.flacker = zeit < dunkelBis ? 0 : zeit < flackerBis && !ruhig ? (Math.sin(zeit * 16) + Math.sin(zeit * 9.3) > -0.1 ? 1 : 0.18) : 1 - 0.05 * Math.sin(zeit * 3.1) * Math.sin(zeit * 1.3); }
+function gruseln(dt) {
+  const z = tier.zustand, d = zumSpieler(), r = welt.revier, j = jagd; j.grusel -= dt;
+  const soll = z === 'betaeubt' ? 0 : z === 'drohen' || z === 'angriff' || z === 'packen' ? 1 : z === 'pirschen' ? 0.45 + 0.4 * glatt(30, 10, d) : 0.12 + 0.6 * glatt(45, 13, d);
+  angst = misch(angst, soll, klemm(dt * (soll > angst ? 1.6 : 0.6), 0, 1)); welt.dunkelheit(misch(r.dunkel[0], r.dunkel[1], glatt(0, 90, j.dauer)));
+  j.angstUhr = (j.angstUhr || 0) - dt; if (j.angstUhr < 0) { j.angstUhr = 0.2; Ton.angst(angst); $('#duester').style.opacity = (0.42 + 0.58 * angst).toFixed(2); }
+  if (j.dauer > 32 && j.tag < 1) { j.tag = 1; melden('Es wird dunkel …'); } if (j.dauer > 85 && j.tag < 2) { j.tag = 2; melden('Jetzt ist es Nacht. Er sieht dich besser als du ihn.', 3.2); }
+  lampeRegeln(); if (z !== 'betaeubt' && z !== 'packen' && d < 20 && Math.random() < dt * 0.09) flackern(0.5);
+  if (j.grusel < 0) { j.grusel = 20 + Math.random() * 22; if (z === 'wandern' || z === 'rast') spuk(); }
+  const p = j.phantom; if (p) { p.t -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.m.position.set(p.x, welt.hoehe(p.x, p.z) + Math.abs(Math.sin(p.t * 11)) * 0.12, p.z); p.m.visible = !thermo; if (p.t < 0) { welt.szene.remove(p.m); p.stoff.dispose(); j.phantom = null; } }
+  const a = j.augen; if (a) {
+    a.t -= dt; const w = Math.abs(winkelDiff(Math.atan2(-(a.x - sp.x), -(a.z - sp.z)), sp.blick)), e = Math.hypot(a.x - sp.x, a.z - sp.z); if (w < 0.13) a.an += dt; const weg = a.an > 0.45 || a.t < 0 || e < 12; a.deck = klemm(a.deck + (weg ? -dt * 5 : dt * 0.9), 0, 0.95);
+    augenSetzen(a.g, e, thermo ? 0 : a.deck * (Math.sin(zeit * 1.7) > 0.96 ? 0.05 : 1)); if (weg && a.deck <= 0) { welt.szene.remove(a.g); a.g.userData.m.dispose(); j.augen = null; if (a.an > 0.45) Ton.husch(0); }
+  }
+  if (j.schritte > 0) { j.schrittUhr -= dt; if (j.schrittUhr < 0) { j.schrittUhr = 0.52; j.schritte--; const q = hinten(4 + j.schritte); ortTon('stampf', q.x, q.z, 0.75); if (!j.schritte) ortTon('ast', q.x, q.z, 0.8); } }
+}
+function spuk(art = -1) {
+  const j = jagd, dunkel = welt.istDunkel() > 0.6; if (art < 0) do { art = Math.floor(Math.random() * 6); } while (art === j.letzterSpuk || (!dunkel && (art === 1 || art === 4))); j.letzterSpuk = art;
+  if (art === 0) { /* Eine schwarze Gestalt rennt vor dir quer durch den Wald */
+    const s = Math.random() < 0.5 ? -1 : 1, q = hinten(-19 - Math.random() * 5, -s * 9), st = tier.k.stand, ph = st.phase; st.phase = 1.2; bewegeBestie(tier.k, zeit, 0, 8, 0, 0); st.phase = ph;
+    const m = tier.k.wurzel.clone(true), dunkelStoff = new T.MeshBasicMaterial({ color: '#030507', fog: false }); m.traverse(o => { if (o.isMesh) o.material = dunkelStoff; else if (o.isSprite) o.visible = false; });
+    const vx = Math.cos(sp.blick) * s * 10.5, vz = -Math.sin(sp.blick) * s * 10.5; m.rotation.y = Math.atan2(vx, vz); welt.szene.add(m); j.phantom = { m, stoff: dunkelStoff, x: q.x, z: q.z, vx, vz, t: 1.75 }; Ton.husch(-s * 0.7); Ton.schreck(0.35);
+  } else if (art === 1) { /* Ein Augenpaar zwischen den Bäumen; siehst du hin, ist es weg */
+    for (let i = 0; i < 14; i++) { const q = hinten(-20 - Math.random() * 10, (Math.random() < 0.5 ? -1 : 1) * (W < H ? 5 + Math.random() * 4 : 9 + Math.random() * 8)), p = new T.Vector3(q.x, welt.hoehe(q.x, q.z) + 1.9, q.z); if (!welt.freieSicht(auge, p)) continue; const g = augenPaar(tier.o.auge); g.position.copy(p); welt.szene.add(g); g.rotation.y = sp.blick; j.augen = { g, x: q.x, z: q.z, t: 9, an: 0, deck: 0 }; break; }
+  } else if (art === 2) { j.schritte = 6; j.schrittUhr = 0; } else if (art === 3) { Ton.schrei(Math.random() * 1.6 - 0.8, 0.3); flackern(0.7); }
+  else if (art === 4) { flackern(0.7); dunkelBis = zeit + 2.3; j.schritte = 3; j.schrittUhr = 0.8; Ton.atmen(Math.random() < 0.5 ? -0.8 : 0.8, 0.7); setTimeout(() => zustand === 'jagd' && Ton.lampe(), 2300); }
+  else { const q = hinten(-8, Math.random() * 6 - 3); kraehenLos(q.x, q.z); }
 }
 /* Im Wasser schläft er nicht ein, sondern torkelt erst ans nächste Ufer */
 function ufer() {
@@ -339,21 +409,25 @@ function steinWurf() {
   jagd.steine.push({ m, v: new T.Vector3((sp.x - tier.x) / t, (zy - h) / t + 4.9 * t, (sp.z - tier.z) / t), t: 4 }); ortTon('wurf', tier.x, tier.z, 1);
 }
 /* Zielhilfe: passt die Richtung an, wenn das Fadenkreuz schon fast stimmt */
-const zielPunkt = (o, v) => o === tier ? v.set(tier.x, welt.hoehe(tier.x, tier.z) + (tier.zustand === 'betaeubt' ? 0.7 : 1.45) * tier.o.groesse, tier.z) : v.set(o.x, welt.hoehe(o.x, o.z) + o.hoehe * 0.55, o.z);
 function aufZiel() {
   if (tier.zustand === 'betaeubt') return false;
-  zielPunkt(tier, v2).sub(auge); const d = v2.length(); if (d > 75) return false;
-  kamera.getWorldDirection(v1); const w = v1.angleTo(v2), grenze = (S.set.hilfe ? (zoom ? 0.03 : 0.055) : 0) + 0.5 * tier.o.groesse / d;
-  return w < grenze ? { d, w } : false;
+  /* Rot wird das Fadenkreuz nur, wenn ein Körperteil wirklich frei zu sehen ist: Rumpf, Kopf oder Beine */
+  const g = tier.o.groesse; kamera.getWorldDirection(v1); let bester = null;
+  for (const h of [1.45, 2.1, 0.75]) {
+    koerper(h).sub(auge); const d = v2.length(); if (d > 75) return false;
+    const w = v1.angleTo(v2), grenze = (S.set.hilfe ? (zoom ? 0.03 : 0.055) : 0) + 0.42 * g / d;
+    if (w < grenze && (!bester || w < bester.w) && welt.freieSicht(auge, koerper(h))) bester = { d, w, h };
+  }
+  return bester || false;
 }
 function schiessen() {
-  if (zustand !== 'jagd') return;
+  if (zustand !== 'jagd' || tier.zustand === 'packen') return;
   Ton.start();
   if (sp.lade < 1) return;
   if (jagd.pfeile <= 0) { Ton.leer(); melden('Keine Pfeile mehr! Nachschub liegt in der Kiste an der Hütte.'); marke('huette', ...LAGER.kiste, 8); return; }
   jagd.pfeile--; sp.lade = 0; jagd.schuesse++; Ton.schuss(); setTimeout(() => zustand === 'jagd' && jagd.pfeile > 0 && Ton.laden(), wert('lader') * 550);
   const r = kamera.getWorldDirection(new T.Vector3()), hit = aufZiel(), v = 95;
-  if (hit && S.set.hilfe) { zielPunkt(tier, v2); const t = hit.d / v, fahr = tier.zustand === 'taumeln' ? 0 : tier.v; v2.x += Math.sin(tier.w) * fahr * t; v2.z += Math.cos(tier.w) * fahr * t; r.copy(v2.sub(auge).normalize()); }
+  if (hit && S.set.hilfe) { koerper(hit.h); const t = hit.d / v, fahr = tier.zustand === 'taumeln' ? 0 : tier.v; v2.x += Math.sin(tier.w) * fahr * t; v2.z += Math.cos(tier.w) * fahr * t; r.copy(v2.sub(auge).normalize()); }
   const m = bauePfeil(); m.position.copy(auge).addScaledVector(r, 0.6); m.position.y -= 0.08; m.lookAt(v3.copy(m.position).add(r)); welt.szene.add(m);
   jagd.fliegend.push({ m, r: r.multiplyScalar(v), weg: 0, frei: tier.aufmerk < 0.5 && ['wandern', 'rast', 'koeder', 'lauschen'].includes(tier.zustand) });
   gewehr.userData.stoss = 1; ruettel = Math.max(ruettel, 0.12); sp.laerm = 26; if (jagd.tipp === 4) jagd.tippFertig = true; anzeigePfeile();
@@ -370,7 +444,7 @@ function pfeileFliegen(dt) {
       const boden = q.y < welt.hoehe(q.x, q.z);
       if (boden || welt.trifftBaum(q.x, q.y, q.z)) {
         funken(q, boden ? welt.revier.boden[2] : '#c9a06a', 6); ortTon('holz', q.x, q.z, boden ? 0.2 : 0.5); setTimeout(() => welt?.szene.remove(p.m), 15000);
-        if (Math.hypot(q.x - tier.x, q.z - tier.z) < 16 && ['wandern', 'rast', 'lauschen', 'koeder'].includes(tier.zustand)) reagieren(); return false;
+        if (Math.hypot(q.x - tier.x, q.z - tier.z) < 16 && ['wandern', 'rast', 'lauschen', 'koeder', 'pirschen'].includes(tier.zustand)) reagieren(); return false;
       }
     }
     if (p.weg > 110) { welt.szene.remove(p.m); return false; } return true;
@@ -387,6 +461,7 @@ function funken(p, farbe, n) { for (let i = 0; i < n; i++) { const m = new T.Spr
 
 const eingabe = { x: 0, y: 0, tasten: {} };
 function spielerSchritt(dt) {
+  if (tier.zustand === 'packen') { sp.v = 0; sp.rennt = false; return; }
   const T_ = eingabe.tasten; let ix = eingabe.x + ((T_.d || T_.arrowright ? 1 : 0) - (T_.a || T_.arrowleft ? 1 : 0)), iy = eingabe.y + ((T_.w || T_.arrowup ? 1 : 0) - (T_.s || T_.arrowdown ? 1 : 0));
   const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
   const willRennen = (T_.shift || stick.rennt) && iy > 0.25, rennt = willRennen && sp.puste > 0.02 && !sp.erschoepft && !zoom;
@@ -413,6 +488,11 @@ function kameraSetzen(dt) {
   auge.set(sp.x, Math.max(welt.hoehe(sp.x, sp.z), WASSER - 0.9) + sp.hoch + Math.sin(p * 2) * 0.035 * a, sp.z);
   ruettel = Math.max(0, ruettel - dt * 1.6); const q = ruettel * ruettel * wipp;
   const fovZ = (W < H ? 76 : 62), fov = zoom ? 17 : fovZ + (sp.rennt ? 6 : 0); kamera.fov = misch(kamera.fov, fov, klemm(dt * 10, 0, 1)); kamera.updateProjectionMatrix();
+  if (tier.zustand === 'packen') {
+    const t = glatt(0, 0.17, 1.15 - tier.zt); tier.k.kopf.getWorldPosition(v3); kamera.fov = 62; kamera.updateProjectionMatrix();
+    v1.set(v3.x + Math.sin(tier.w) * 0.98 * tier.o.groesse, v3.y - 0.1, v3.z + Math.cos(tier.w) * 0.98 * tier.o.groesse); kamera.position.lerpVectors(auge, v1, t); kamera.up.copy(HOCH); kamera.lookAt(v3.x, v3.y - 0.02, v3.z);
+    drehQ.copy(kamera.quaternion); kamera.quaternion.copy(tier.vonQ).slerp(drehQ, t); const r = 0.05 * wipp; kamera.position.x += (Math.random() - 0.5) * r; kamera.position.y += (Math.random() - 0.5) * r; kamera.rotation.z += (Math.random() - 0.5) * r * 1.6; return;
+  }
   if (fahrt > 0) {
     fahrt = Math.max(0, fahrt - dt / 1.3); const t = glatt(0, 1, 1 - fahrt); kamera.position.lerpVectors(jagd.vonPos, auge, t);
     kamera.quaternion.copy(jagd.vonQ).slerp(drehQ.setFromEuler(new T.Euler(sp.nick, sp.blick, 0, 'YXZ')), t); return;
@@ -420,7 +500,7 @@ function kameraSetzen(dt) {
   kamera.position.copy(auge); kamera.rotation.set(sp.nick + (Math.random() - 0.5) * q * 0.12, sp.blick + (Math.random() - 0.5) * q * 0.12, Math.sin(p) * 0.006 * a + (Math.random() - 0.5) * q * 0.08);
 }
 function waffeSetzen(dt) {
-  const u = gewehr.userData, hoch = W < H, a = klemm(sp.v / 6, 0, 1) * (ruhig ? 0 : 1), p = (sp.weg / 1.25) * Math.PI; u.stoss = Math.max(0, (u.stoss || 0) - dt * 5);
+  const u = gewehr.userData, hoch = W < H, a = klemm(sp.v / 6, 0, 1) * (ruhig ? 0 : 1), p = (sp.weg / 1.25) * Math.PI; u.stoss = Math.max(0, (u.stoss || 0) - dt * 5); const hl = misch(1, 0.42, welt.istDunkel()); waffenSonne.intensity = welt.revier.licht[1] * 0.8 * hl; waffenHimmel.intensity = welt.revier.licht[4] * hl;
   const lad = sp.lade < 1 ? Math.sin(klemm(sp.lade * 1.1, 0, 1) * Math.PI) : 0; u.renn = misch(u.renn || 0, sp.rennt ? 1 : 0, klemm(dt * 7, 0, 1)); u.ab = misch(u.ab ?? 1, fahrt > 0.25 || zustand !== 'jagd' ? 1 : 0, klemm(dt * 5, 0, 1));
   gewehr.position.set((hoch ? 0.13 : 0.24) + Math.sin(p) * 0.008 * a - u.renn * 0.06, (hoch ? -0.3 : -0.235) - Math.abs(Math.cos(p)) * 0.011 * a - lad * 0.07 - u.ab * 0.5 - (sp.schleicht ? 0.012 : 0), (hoch ? -0.66 : -0.5) + u.stoss * 0.07);
   gewehr.rotation.set((hoch ? 0.1 : 0.04) + u.stoss * 0.1 - lad * 0.32 - u.renn * 0.25, 0.055 + u.renn * 0.6, lad * 0.3 + u.renn * 0.15); u.pfeil.visible = sp.lade > 0.55 && jagd?.pfeile > 0;
@@ -450,9 +530,10 @@ function tiereSchritt(dt) {
     t.beine.forEach((b, i) => { b.rotation.x = Math.sin(t.phase + (i % 3 ? Math.PI : 0)) * 0.6 * klemm(t.v / 3, 0, 1); }); schattenSetzen(t);
   }
 }
+function kraehenLos(x, z) { const k = jagd.kraehen; if (k.aktiv) return; k.aktiv = 7; k.uhr = 45 + Math.random() * 30; const h = welt.hoehe(x, z); k.voegel.forEach(v => { v.visible = true; v.position.set(x + (Math.random() - 0.5) * 5, h + 3 + Math.random() * 5, z + (Math.random() - 0.5) * 5); const a = Math.random() * TAU; v.userData.v = new T.Vector3(Math.sin(a) * 5, 2.6 + Math.random() * 1.6, Math.cos(a) * 5); v.rotation.y = a; }); ortTon('kraehen', x, z, 0.4); }
 function kraehenSchritt(dt) {
   const k = jagd.kraehen;
-  if (!k.aktiv) { k.uhr -= dt; if (k.uhr < 0 && (tier.zustand === 'wandern' || tier.zustand === 'flucht') && zumSpieler() > 18) { k.aktiv = 7; k.uhr = 45 + Math.random() * 30; const h = welt.hoehe(tier.x, tier.z); k.voegel.forEach(v => { v.visible = true; v.position.set(tier.x + (Math.random() - 0.5) * 5, h + 7 + Math.random() * 3, tier.z + (Math.random() - 0.5) * 5); const a = Math.random() * TAU; v.userData.v = new T.Vector3(Math.sin(a) * 5, 2.6 + Math.random() * 1.6, Math.cos(a) * 5); v.rotation.y = a; }); ortTon('kraehen', tier.x, tier.z, 0.35); } return; }
+  if (!k.aktiv) { k.uhr -= dt; if (k.uhr < 0 && (tier.zustand === 'wandern' || tier.zustand === 'flucht') && zumSpieler() > 18) kraehenLos(tier.x, tier.z); return; }
   k.aktiv = Math.max(0, k.aktiv - dt); for (const v of k.voegel) { v.position.addScaledVector(v.userData.v, dt); const s = Math.sin(zeit * 17 + v.id) * 0.8; v.userData.fluegel[0].rotation.z = -s; v.userData.fluegel[1].rotation.z = s; if (!k.aktiv) v.visible = false; }
 }
 const FUNDE = { haar: ['Haarbüschel gefunden', 'Fell am Ast'], nest: ['Schlafnest gefunden', 'Schlafplatz'], fisch: ['Fischreste gefunden', 'Mahlzeit'] };
@@ -473,9 +554,10 @@ function jagdStart(alt) {
   Ton.start(); zustand = 'jagd'; $('#menu').hidden = true; $('#hud').hidden = false; $('#blatt').hidden = true;
   kamera.clearViewOffset(); kamera.updateMatrixWorld();
   jagd = { pfeile: 8, schuesse: 0, treffer: 0, dauer: 0, zeit: 720, strafe: 0, gefunden: 0, verletzt: false, fliegend: [], steine: [], funken: [], marken: [], koeder: [], fallen: [], funde: [], tiere: [], kraehen: { uhr: 12, aktiv: 0, voegel: [] }, netzN: wert('netz'), koederN: wert('koeder'),
-    tipp: S.tipps ? 9 : 0, tippUhr: 0, vonPos: kamera.position.clone(), vonQ: kamera.quaternion.clone(), warn: 0, herzUhr: 0 };
+    tipp: S.tipps ? 9 : 0, tippUhr: 0, grusel: S.tipps ? 22 : 40, tag: 0, schritte: 0, schrittUhr: 0, phantom: null, augen: null, vonPos: kamera.position.clone(), vonQ: kamera.quaternion.clone(), warn: 0, herzUhr: 0 };
   Object.assign(sp, { x: LAGER.start[0], z: LAGER.start[1], blick: Math.PI / 2, nick: 0, herzen: wert('weste'), schleicht: false, puste: 1, laerm: 0, weg: 0, schonung: 0, stossX: 0, stossZ: 0, vx: 0, vz: 0, lade: 1, akku: 1, ruf: 1, erschoepft: false, gesamt: 0 });
   zoom = false; thermo = false; hitze(false); schleichen(false); fahrt = 1; ruettel = 0;
+  angst = 0.1; flackerBis = dunkelBis = 0; $('#hud').classList.remove('pack'); tier.pirschUhr = S.tipps ? 38 : 65; tier.starr = 0;
   tier.zustand = 'wandern'; tier.aufmerk = 0; tier.ziel = tier.ufer = null; tier.leben = tier.o.leben; tier.wut = 0; tier.netz = null; tier.naechsterRuf = 16; tier.v = 0; tier.k.stand.bruell = tier.k.stand.sitz = 0;
   faehrteLegen(); tiereSetzen(); for (let i = 0; i < 6; i++) { const v = baueKraehe(); v.visible = false; welt.szene.add(v); jagd.kraehen.voegel.push(v); }
   if (alt) {
@@ -490,7 +572,7 @@ function schnappschuss() {
   const w = tier.w + 0.35, g = tier.o.groesse, h = welt.hoehe(tier.x, tier.z), kp = kamera.position.clone(), kq = kamera.quaternion.clone(), f = kamera.fov;
   kamera.position.set(tier.x + Math.sin(w) * 3.3 * g, 0, tier.z + Math.cos(w) * 3.3 * g); kamera.position.y = Math.max(h, welt.hoehe(kamera.position.x, kamera.position.z)) + 1.35 * g;
   kamera.lookAt(tier.x, h + 0.78 * g, tier.z); kamera.fov = W < H ? 46 / Math.max(0.5, W / H) * 0.9 : 46; kamera.updateProjectionMatrix(); kamera.updateMatrixWorld();
-  hitze(false); welt.schritt(zeit, kamera, H * dichte); maler.clear(); maler.render(welt.szene, kamera);
+  hitze(false); welt.flacker = 1; tier.glanz.visible = false; welt.schritt(zeit, kamera, H * dichte); maler.clear(); maler.render(welt.szene, kamera);
   const s = Math.min(leinwand.width, leinwand.height), c = document.createElement('canvas'); c.width = c.height = 300; c.getContext('2d').drawImage(leinwand, (leinwand.width - s) / 2, (leinwand.height - s) / 2, s, s, 0, 0, 300, 300);
   jagd.fotoPos = kamera.position.clone(); kamera.position.copy(kp); kamera.quaternion.copy(kq); kamera.fov = f; kamera.updateProjectionMatrix();
   try { return c.toDataURL('image/jpeg', 0.8); } catch { return ''; }
@@ -498,7 +580,7 @@ function schnappschuss() {
 function jagdEnde(grund) {
   if (zustand !== 'jagd') return;
   const r = tier.o, nr = welt.nr, sieg = grund === 'sieg', q = S.reviere[r.id] ||= { fang: 0, zeit: 0, sterne: 0, foto: '' }, zeilen = []; let foto = '', sterne = 0, geld = 0;
-  if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); document.exitPointerLock?.();
+  if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); $('#hud').classList.remove('pack'); flackerBis = dunkelBis = 0; welt.flacker = 1; angst = 0; Ton.angst(0); $('#duester').style.opacity = 0.5; document.exitPointerLock?.();
   const plus = (t, n) => { if (n) { zeilen.push([t, (n < 0 ? '−' : '') + dollar(Math.abs(n))]); geld += n; } };
   if (sieg) {
     foto = schnappschuss(); const b = $('#blitz'); b.classList.add('an'); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('an'))); Ton.foto();
@@ -508,14 +590,15 @@ function jagdEnde(grund) {
   plus(`Spuren (${jagd.gefunden})`, jagd.gefunden * 40); plus('Falsches Tier', -Math.min(jagd.strafe, geld + S.geld));
   S.geld = Math.max(0, S.geld + geld); sichern();
   zustand = 'ende'; $('#hud').hidden = true; if (sieg) Ton.sieg(); else Ton.verloren();
-  const neuFrei = sieg && q.fang === 1 && REVIERE[nr + 1], titel = sieg ? `${r.wesen} hat jetzt einen Peilsender` : grund === 'zeit' ? 'Die Spur ist kalt' : 'Umgehauen!';
-  const text = sieg ? (neuFrei ? `Er schläft sich aus und darf weiterlaufen. Neues Revier offen: ${neuFrei.name}.` : 'Er schläft sich aus und darf weiterlaufen.') : grund === 'zeit' ? 'Zwölf Minuten sind um und er ist weg. Folge den Abdrücken und lausche auf sein Klopfen.' : 'Die Ranger haben dich zur Hütte gebracht. Wenn er brüllt, greift er gleich an: Triff ihn oder weich aus.';
+  const neuFrei = sieg && q.fang === 1 && REVIERE[nr + 1], titel = sieg ? `${r.wesen} hat jetzt einen Peilsender` : grund === 'zeit' ? 'Die Spur ist kalt' : 'Er hat dich erwischt';
+  const text = sieg ? (neuFrei ? `Er schläft sich aus und darf weiterlaufen. Neues Revier offen: ${neuFrei.name}.` : 'Er schläft sich aus und darf weiterlaufen.') : grund === 'zeit' ? 'Zwölf Minuten sind um und er ist weg. Folge den Abdrücken und lausche auf sein Klopfen.' : 'Du wachst in der Hütte auf. Draußen kratzt etwas an der Tür. Wenn er brüllt, greift er gleich an: Triff ihn oder weich zur Seite aus.';
+  if (grund === 'ko') { $('#schwarz').classList.add('an'); Ton.atmen(0, 0.9); }
   setTimeout(() => {
-    if (zustand !== 'ende') return;
+    $('#schwarz').classList.remove('an'); if (zustand !== 'ende') return;
     blatt(titel, `${foto ? `<div class="schluss"><div class="foto"><span><img alt="Foto von ${r.wesen}" src="${foto}"></span><b>${r.wesen}</b>${r.name}, nach ${uhrzeit(jagd.fangZeit)}${sternReihe(sterne)}</div>` : '<div class="schluss" style="grid-template-columns:1fr">'}
       <dl>${zeilen.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}<dt class="summe">Verdient</dt><dd class="summe">${geld < 0 ? '−' : ''}${dollar(Math.abs(geld))}</dd></dl></div>
       <p style="margin-bottom:18px;color:var(--matt)">${text}</p><div class="knoepfe"><button class="haupt" data-tu="${neuFrei ? 'weiter' : 'nochmal'}">${neuFrei ? 'Weiter nach ' + neuFrei.name : 'Nochmal jagen'}</button><button class="zweit" data-tu="laden">Ausrüstung kaufen</button><button class="zweit" data-tu="menu">Zum Lager</button></div>`, false);
-  }, sieg ? 1500 : 900);
+  }, sieg ? 1500 : grund === 'ko' ? 2600 : 900);
 }
 
 /* ---------- Werkzeuge ---------- */
@@ -530,8 +613,8 @@ function ausrollen(was) {
 }
 function rufen() {
   if (sp.ruf < 1) return; sp.ruf = 0; Ton.ruf(); const j = jagd;
-  setTimeout(() => { if (zustand !== 'jagd' || jagd !== j || tier.zustand === 'betaeubt') return; ortTon('heulen', tier.x, tier.z, 1, tiefe()); marke('laut', tier.x, tier.z, 7); melden('Er antwortet! Schau auf den Kompass.');
-    if (['wandern', 'rast'].includes(tier.zustand)) { wechsel('wandern'); tier.ziel = welt.freierPunkt(Math.random, sp.x, sp.z, 8, 16); tier.aufmerk = Math.min(0.45, tier.aufmerk + 0.2); } }, 1900);
+  setTimeout(() => { if (zustand !== 'jagd' || jagd !== j || tier.zustand === 'betaeubt') return; ortTon('heulen', tier.x, tier.z, 1, tiefe()); marke('laut', tier.x, tier.z, 7); melden('Er antwortet. Und er kommt näher …');
+    if (['wandern', 'rast'].includes(tier.zustand)) { wechsel('wandern'); tier.ziel = welt.freierPunkt(Math.random, sp.x, sp.z, 8, 16); tier.aufmerk = Math.min(0.45, tier.aufmerk + 0.2); if (Math.random() < 0.6) tier.pirschUhr = Math.min(tier.pirschUhr, 4); } }, 1900);
 }
 function aktionSuchen() {
   aktion = null; const nah = (x, z, r) => Math.hypot(x - sp.x, z - sp.z) < r;
@@ -561,7 +644,7 @@ let lageUhr = 0;
 function anzeigen(dt) {
   $('#schuss').style.setProperty('--lad', sp.lade.toFixed(3)); $('#puste b').style.width = sp.puste * 100 + '%'; $('#puste').style.opacity = sp.puste < 0.99 ? 1 : 0; $('#wWaerme b').style.width = sp.akku * 100 + '%'; $('#wRuf b').style.width = sp.ruf * 100 + '%';
   $('#uhr').textContent = uhrzeit(jagd.zeit); const l = sp.laerm / 6.2; laermBalken.forEach((b, i) => b.classList.toggle('an', l > i + 0.25));
-  const a = aufZiel(), drauf = !!a && (zoom || a.d < 60) && welt.verdeckt(sp.x, sp.z, tier.x, tier.z) < 1; $('#kreuz').classList.toggle('drauf', drauf); $('#rohr').classList.toggle('drauf', drauf); sp.drauf = drauf;
+  const a = aufZiel(), drauf = !!a && (zoom || a.d < 60); $('#kreuz').classList.toggle('drauf', drauf); $('#rohr').classList.toggle('drauf', drauf); sp.drauf = drauf;
   if (zoom) $('#weite').textContent = a ? Math.round(a.d) + ' m' : '';
   kompassMalen(); lageUhr -= dt; if (lageUhr < 0) { lageUhr = 0.25; lagebericht(); aktionSuchen(); }
   if (jagd.tipp < TIPPS.length && fahrt <= 0) { const h = $('#hilfe'); jagd.tippUhr += dt; if (h.hidden) { h.textContent = TIPPS[jagd.tipp][0]; h.hidden = false; } if (jagd.tippFertig || TIPPS[jagd.tipp][1]() || jagd.tippUhr > 16) { jagd.tippFertig = false; jagd.tipp++; jagd.tippUhr = 0; h.hidden = true; if (jagd.tipp >= TIPPS.length) { S.tipps = 1; sichern(); } } }
@@ -570,6 +653,8 @@ function lagebericht() {
   const e = $('#lage'), d = zumSpieler(), z = tier.zustand; let t, alarm = false;
   if (z === 'betaeubt') t = `Peilsender anlegen, noch ${Math.round(d)}\u00a0m`;
   else if (z === 'drohen' || z === 'angriff') { t = 'Er greift an! Triff ihn!'; alarm = true; }
+  else if (z === 'pirschen' && tier.starr > 0) { t = 'DA STEHT ER!'; alarm = true; }
+  else if (z === 'pirschen' && d < 17) t = 'Irgendwas ist hinter dir …';
   else if (z === 'werfen') { t = 'Achtung, er wirft Steine!'; alarm = true; }
   else if (z === 'falle') { t = 'Er hängt im Netz. Jetzt schießen!'; alarm = true; }
   else if (z === 'flucht' && d < 60) t = 'Er flieht! Hinterher!';
@@ -601,7 +686,7 @@ const stick = { id: null, x: 0, y: 0, rennt: false }, blicke = new Map();
 function stickRuhe() { const b = 88 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 0); stick.x = 92; stick.y = H - b; const e = $('#stick'); e.style.left = stick.x + 'px'; e.style.top = stick.y + 'px'; e.style.opacity = grob ? 0.55 : 0; e.firstElementChild.style.transform = ''; }
 function loslassen() { stick.id = null; stick.rennt = false; eingabe.x = eingabe.y = 0; eingabe.tasten = {}; blicke.clear(); stickRuhe(); }
 function drehen(dx, dy) {
-  if (fahrt > 0.3) return; let k = 0.0046 * S.set.empf * (zoom ? 0.26 : 1); if (sp.drauf && S.set.hilfe) k *= 0.6;
+  if (fahrt > 0.3 || tier.zustand === 'packen') return; let k = 0.0046 * S.set.empf * (zoom ? 0.26 : 1); if (sp.drauf && S.set.hilfe) k *= 0.6;
   sp.blick -= dx * k; sp.nick = klemm(sp.nick - dy * k * 0.9, -1.3, 1.3); jagd.geschaut = (jagd.geschaut || 0) + Math.abs(dx * k);
 }
 leinwand.addEventListener('pointerdown', e => {
@@ -634,7 +719,7 @@ const stufenReihe = (n, von) => Array.from({ length: von }, (_, i) => `<i class=
 const sternReihe = n => `<div class="sterne" role="img" aria-label="${n} von 3 Sternen">${[1, 2, 3].map(i => `<svg class="${i <= n ? 'an' : ''}"><use href="#i-stern"/></svg>`).join('')}</div>`;
 function menuFuellen() {
   const r = REVIERE[wahl], auf = offen(wahl); $('#geld').textContent = dollar(S.geld); $('#rName').textContent = r.name; $('#rZeit').textContent = `${r.zeit}, ${auf ? r.wesen : 'noch gesperrt'}`;
-  $('#rText').textContent = auf ? r.text : `Irgendwas Großes streift hier herum. Fang zuerst ${REVIERE[wahl - 1].wen} (${REVIERE[wahl - 1].name}).`;
+  $('#rText').textContent = auf ? r.text : `Von hier ist noch niemand zurückgekommen. Fang zuerst ${REVIERE[wahl - 1].wen} (${REVIERE[wahl - 1].name}).`;
   $('#rLeben').innerHTML = stufenReihe(wahl + 1, 5); $('#rMut').innerHTML = stufenReihe(Math.round(r.mut * 6), 5); $('#rLohn').textContent = dollar(r.lohn);
   $('#zurueck').disabled = wahl === 0; $('#vor').disabled = wahl === REVIERE.length - 1; const l = $('#los'); l.disabled = !auf; l.textContent = auf ? (gefangen(wahl) ? 'Nochmal jagen' : 'Jagd starten') : 'Gesperrt';
 }
@@ -647,6 +732,7 @@ function menuKamera(dt) {
   /* Das Wesen dreht seine Runde auf der Lichtung und bleibt ab und zu stehen */
   const q = zeit % 17, geht = tier.bruellt > zeit ? 0 : q < 12 ? 1.35 : 0; tier.v = misch(tier.v, geht, klemm(dt * 3, 0, 1)); tier.runde = (tier.runde ?? 0.25) + (tier.v * dt) / 2.7;
   tier.x = 64.6 + Math.sin(tier.runde) * 1.9; tier.z = Math.cos(tier.runde) * 3.2; const soll = geht || dt === 0 ? Math.atan2(Math.cos(tier.runde) * 1.9, -Math.sin(tier.runde) * 3.2) : Math.atan2(kamera.position.x - tier.x, kamera.position.z - tier.z);
+  welt.dunkelheit(0.7); lampeRegeln(); if (Math.random() < dt * 0.07) flackerBis = zeit + 0.7;
   tier.w += klemm(winkelDiff(soll, tier.w), -dt * 1.8 - (dt ? 0 : 9), dt * 1.8 + (dt ? 0 : 9)); tier.aufmerk = geht ? (q > 8 ? 1 : 0) : 1; schreiten(dt);
   const h = welt.hoehe(64.6, 0), g = tier.o.groesse, weit = (W < H ? 9.6 : 8) * (0.45 + 0.55 * g); ruettel = Math.max(0, ruettel - dt); const r = ruhig ? 0 : ruettel ** 2 * 0.05;
   kamera.position.set(64.6 + weit, h + 1.15 + Math.sin(zeit * 0.4) * 0.05, 1.3 + Math.sin(zeit * 0.13) * 0.5); auge.copy(kamera.position); tier.sz = misch(tier.sz ?? tier.z, tier.z, klemm(dt * 2, 0, 1));
@@ -668,7 +754,7 @@ const schalter = (id, t, v) => `<div class="reihe"><span id="${id}L">${t}</span>
 const einstellungen = () => `${regler('eEmpf', 'Umschau-Tempo', 0.4, 2.4, 0.1, S.set.empf)}${regler('eTon', 'Lautstärke', 0, 1, 0.05, S.set.ton)}${schalter('eHilfe', 'Zielhilfe', S.set.hilfe)}${schalter('eFein', 'Schöne Grafik', S.set.fein)}${grob ? '' : '<p class="tasten">Tastatur: W A S D laufen, Umschalt rennen, C schleichen, Maus oder Leertaste schießen, rechte Maustaste oder Q zielen, 1 Wärmebild, 2 Lockruf, 3 Köder, 4 Netz, E Aktion, P Pause.</p>'}`;
 let loeschen = false;
 function einstellungenZeigen() { loeschen = false; blatt('Einstellungen', `${einstellungen()}<button class="zweit" data-tu="loeschen" style="margin-top:14px">Spielstand löschen</button>`); }
-function pausieren() { if (zustand !== 'jagd') return; zustand = 'pause'; loslassen(); document.exitPointerLock?.(); blatt('Pause', `<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); }
+function pausieren() { if (zustand !== 'jagd') return; zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); }
 $('#blatt').addEventListener('click', e => {
   const k = e.target.closest('[data-kauf]'); if (k) { const a = AUSRUESTUNG.find(q => q.id === k.dataset.kauf), s = stufe(a.id), p = a.preis[s]; if (p !== undefined && S.geld >= p) { S.geld -= p; S.stufen[a.id] = s + 1; Ton.start(); Ton.kauf(); sichern(); ladenZeigen(); $('#geld').textContent = dollar(S.geld); } return; }
   const w = e.target.closest('.schalter'); if (w) { const an = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', an); S.set[w.id === 'eHilfe' ? 'hilfe' : 'fein'] = an; if (w.id === 'eFein') { dichte = dichteMax(); groesse(); } sichern(); return; }
@@ -686,14 +772,14 @@ $('#bAusr').onclick = () => { Ton.start(); Ton.klick(); ladenZeigen(); }; $('#bA
 let letzte = 0;
 function schritt(dt) {
   zeit += dt; welt.abdruecke.u.zeit.value = zeit;
-  if (zustand === 'menu') { menuKamera(dt); tierZeigen(dt); Ton.umwelt(zeit, welt.revier.id); }
+  if (zustand === 'menu') { menuKamera(dt); tierZeigen(dt); Ton.umwelt(zeit, welt.revier.id); Ton.angst(0.3); }
   else if (zustand === 'jagd') {
     jagd.dauer += dt; if (tier.zustand !== 'betaeubt') jagd.zeit -= dt; if (jagd.zeit <= 0) return jagdEnde('zeit');
     if (jagd.zeit < 60 && !jagd.warn) { jagd.warn = 1; melden('Nur noch eine Minute!'); }
     spielerSchritt(dt); kameraSetzen(dt); if (fahrt < 0.5) tierSchritt(dt); if (zustand !== 'jagd') return; pfeileFliegen(dt); if (zustand !== 'jagd') return; tiereSchritt(dt); kraehenSchritt(dt); tierZeigen(dt);
     for (const f of jagd.funde) if (f.da) f.g.scale.setScalar(1.1 + Math.sin(zeit * 3) * 0.25);
     const d = zumSpieler(); jagd.herzUhr -= dt; if (d < 30 && tier.zustand !== 'betaeubt' && jagd.herzUhr < 0) { jagd.herzUhr = misch(0.55, 1.3, d / 30); Ton.herz(misch(0.5, 0.05, d / 30)); }
-    Ton.umwelt(zeit, welt.revier.id); anzeigen(dt);
+    gruseln(dt); Ton.umwelt(zeit, welt.revier.id, angst); anzeigen(dt);
   } else if (zustand === 'ende') {
     tierZeigen(dt); if (tier.zustand === 'betaeubt') { const a = tier.w + 0.35 + Math.sin(zeit * 0.12) * 0.5, g = tier.o.groesse, h = welt.hoehe(tier.x, tier.z), r = 3.6 * g; kamera.position.set(tier.x + Math.sin(a) * r, 0, tier.z + Math.cos(a) * r); kamera.position.y = Math.max(h, welt.hoehe(kamera.position.x, kamera.position.z)) + 1.4 * g; kamera.lookAt(tier.x, h + (W < H ? -0.5 : 0.7) * g, tier.z); if (kamera.fov !== 55) { kamera.fov = 55; kamera.updateProjectionMatrix(); } }
     else { kamera.rotation.z = misch(kamera.rotation.z, 0.5, klemm(dt * 2, 0, 1)); kamera.position.y = misch(kamera.position.y, welt.hoehe(sp.x, sp.z) + 0.4, klemm(dt * 2.5, 0, 1)); }
@@ -701,7 +787,7 @@ function schritt(dt) {
 }
 function malen(dt) {
   kamera.updateMatrixWorld(); welt.schritt(zeit, kamera, H * dichte * (62 / Math.max(kamera.fov, 30))); maler.clear(); maler.render(welt.szene, kamera);
-  if (zustand === 'jagd' || zustand === 'pause') { waffeSetzen(dt); if (!zoom) { maler.clearDepth(); maler.render(waffenSzene, waffenKamera); } }
+  if (zustand === 'jagd' || zustand === 'pause') { waffeSetzen(dt); if (!zoom && tier.zustand !== 'packen') { maler.clearDepth(); maler.render(waffenSzene, waffenKamera); } }
 }
 function lauf(t) {
   requestAnimationFrame(lauf); const roh = t - letzte; letzte = t; if (!welt || !W) return; const dt = klemm(roh / 1000, 0, 0.05);
@@ -710,6 +796,11 @@ function lauf(t) {
   if (roh < 250) bildMass = misch(bildMass, roh, 0.04); if (t - seitWechsel > 2500) { if (bildMass > 27 && dichte > 0.75) { dichte = Math.max(0.75, dichte * 0.82); seitWechsel = t; bildMass = 18; groesse(); } }
 }
 
+/* Filmkorn */
+(() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), b = x.createImageData(128, 128), r = wuerfel(9); for (let i = 0; i < b.data.length; i += 4) { b.data[i] = b.data[i + 1] = b.data[i + 2] = r() < 0.5 ? 0 : 255; b.data[i + 3] = r() * 150; }
+  x.putImageData(b, 0, 0); document.documentElement.style.setProperty('--korn', `url(${c.toDataURL()})`);
+})();
 /* Holzmaserung für das Titelbrett */
 (() => {
   const c = document.createElement('canvas'); c.width = 520; c.height = 120; const x = c.getContext('2d'), r = wuerfel(4); x.fillStyle = '#5f3921'; x.fillRect(0, 0, 520, 120);
@@ -731,5 +822,5 @@ const beginn = d => { let ab = false; const f = () => { if (!ab) { ab = true; lo
 if (window.claude?.hot?.ready) claude.hot.ready(beginn); else beginn(window.claude?.hot?.data ?? {});
 
 /* Für Tests in der Konsole */
-window.bigfoot = { jagdStart, jagdEnde, insMenu, aktionSuchen, get aktion() { return aktion; }, get drauf() { return sp.drauf; }, get welt() { return welt; }, get tier() { return tier; }, get jagd() { return jagd; }, get zustand() { return zustand; }, get S() { return S; }, sp, kamera, maler, schritt, malen, schiessen, drohen, fliehen, wechsel, waermebild, zielen, weltLaden, tierGetroffen, eingabe };
+window.bigfoot = { spuk, packen, aufZiel, get angst() { return angst; }, get auge() { return auge; }, get W() { return W; }, jagdStart, jagdEnde, insMenu, aktionSuchen, get aktion() { return aktion; }, get drauf() { return sp.drauf; }, get welt() { return welt; }, get tier() { return tier; }, get jagd() { return jagd; }, get zustand() { return zustand; }, get S() { return S; }, sp, kamera, maler, schritt, malen, schiessen, drohen, fliehen, wechsel, waermebild, zielen, weltLaden, tierGetroffen, eingabe };
 }

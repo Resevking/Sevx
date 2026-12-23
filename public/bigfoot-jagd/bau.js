@@ -263,6 +263,35 @@ function baueSchild(text) {
   return g;
 }
 
+/* Zerrissenes, verlassenes Zelt */
+function baueZelt() {
+  const n = new Netz(), a = F('#b8562a'), b = F('#7c3518'), st = F('#c9c2b2');
+  const L = [-1.5, -0.5, 0.4, 1.5], H = [1.35, 1.2, 0.95, 0.5];
+  for (let i = 0; i < 3; i++) {
+    n.dreieck([L[i], 0, 1.05], [L[i + 1], 0, 1.05], [L[i], H[i], 0], a, b, a);
+    if (i !== 1) n.dreieck([L[i + 1], 0, 1.05], [L[i + 1], H[i + 1], 0], [L[i], H[i], 0], b, a, a);
+    n.dreieck([L[i], 0, -1.05], [L[i], H[i], 0], [L[i + 1], 0, -1.05], b, a, b);
+    n.dreieck([L[i + 1], 0, -1.05], [L[i], H[i], 0], [L[i + 1], H[i + 1], 0], b, a, b);
+  }
+  for (const [x, z, h, r] of [[0.1, 0.9, 0.5, 0.5], [0.35, 1.3, 0.3, -0.7]]) n.dreieck([x, 0.03, z], [x + 0.3, 0.05, z + 0.5], [x + r * 0.5, h, z + 0.1], a, b, a);
+  n.form(walze(0.025, 0.025, 1.6, 5), st, matrix(-1.5, 0.7, 0, 0, 0, 0.1)); n.form(walze(0.025, 0.025, 1.3, 5), st, matrix(1.3, 0.25, 0.2, 0, 0.4, 1.2));
+  n.form(knolle(1), F('#34506b'), matrix(-2.2, 0.2, 0.8, 0, 0.5, 0, 0.28, 0.24, 0.42)); n.form(kasten(0.9, 0.05, 1.7), F('#4d5f3a'), matrix(-0.6, 0.04, 0.2, 0, 0.3, 0));
+  return new T.Mesh(n.bau(), stoff({ side: T.DoubleSide }));
+}
+
+/* Schiefes Warnschild, hastig bemalt */
+function baueWarnung(text, z) {
+  const n = new Netz(), g = new T.Group();
+  n.form(walze(0.05, 0.08, 1.7, 5), F('#4a3424'), matrix(0, 0.75, 0, 0, 0, 0.07)); g.add(new T.Mesh(n.bau(), stoff()));
+  const c = document.createElement('canvas'); c.width = 384; c.height = 160; const x = c.getContext('2d');
+  x.fillStyle = '#6d5038'; x.fillRect(0, 0, 384, 160); x.strokeStyle = 'rgba(20,10,4,.35)'; x.lineWidth = 3;
+  for (let i = 0; i < 9; i++) { x.beginPath(); x.moveTo(0, i * 19 + z() * 9); x.lineTo(384, i * 19 + z() * 14); x.stroke(); }
+  x.fillStyle = x.strokeStyle = '#d9cdb0'; x.textAlign = 'center'; x.textBaseline = 'middle'; const w = 340 / text.length, f = Math.min(80, w * 1.55);
+  [...text].forEach((b, i) => { x.save(); x.translate(22 + w * (i + 0.5), 78 + (z() - 0.5) * 18); x.rotate((z() - 0.5) * 0.28); x.font = `800 ${f * (0.9 + z() * 0.2)}px "National Park", "Trebuchet MS", sans-serif`; x.fillText(b, 0, 0); if (z() < 0.4) { x.lineWidth = 4; x.beginPath(); x.moveTo(0, f * 0.2); x.lineTo((z() - 0.5) * 4, f * 0.45 + z() * 26); x.stroke(); } x.restore(); });
+  const b = new T.Mesh(kasten(1.35, 0.56, 0.06), new T.MeshLambertMaterial({ map: new T.CanvasTexture(c) })); b.position.set(-0.08, 1.38, 0.07); b.rotation.z = (z() - 0.5) * 0.3; g.add(b);
+  return g;
+}
+
 /* ---------- Stoffe ---------- */
 
 const stoff = (o = {}) => new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...o });
@@ -349,16 +378,17 @@ function baueBestie(o) {
   n.form(knolle(1), (x, y) => (y < -0.3 ? hautD : haut), matrix(0, -0.09, 0.22, 0, 0, 0, 0.14, 0.085, 0.1));
   n.form(knolle(0), hautD, matrix(0, -0.015, 0.285, 0, 0, 0, 0.062, 0.042, 0.045));
   n.form(kasten(0.36, 0.075, 0.12), d, matrix(0, 0.115, 0.235, 0.25, 0, 0));
-  n.form(kasten(0.15, 0.06, 0.1), h, matrix(-0.1, 0.14, 0.27, 0.2, 0, -0.18));
-  n.form(kasten(0.15, 0.06, 0.1), h, matrix(0.1, 0.14, 0.27, 0.2, 0, 0.18));
+  const braue = F(o.fell[0]).multiplyScalar(0.4);
+  n.form(kasten(0.17, 0.06, 0.1), braue, matrix(-0.095, 0.128, 0.275, 0.2, 0, -0.42));
+  n.form(kasten(0.17, 0.06, 0.1), braue, matrix(0.095, 0.128, 0.275, 0.2, 0, 0.42));
   n.form(kasten(0.17, 0.03, 0.05), F('#3a0f12'), matrix(0, -0.165, 0.25));
-  for (const x of [-0.055, 0.055]) n.form(new T.ConeGeometry(0.018, 0.05, 4), F('#f5ecd2'), matrix(x, -0.165, 0.292, Math.PI, 0, 0));
+  for (const [x, l] of [[-0.075, 0.05], [-0.05, 0.095], [-0.018, 0.045], [0.018, 0.045], [0.05, 0.095], [0.075, 0.05]]) n.form(new T.ConeGeometry(0.014, l, 4), F('#e9dcb8'), matrix(x, -0.15 - l / 2, 0.298 - Math.abs(x) * 0.35, Math.PI, 0, 0));
   k.kopf = teil(n, k.rumpf, 0, 1.12, 0.36);
 
   n = new Netz();
   n.form(knolle(1), hautD, matrix(0, -0.02, 0.1, 0, 0, 0, 0.125, 0.045, 0.1));
-  n.form(kasten(0.14, 0.03, 0.08), F('#5b161b'), matrix(0, 0.015, 0.12));
-  for (const x of [-0.05, 0, 0.05]) n.form(new T.ConeGeometry(0.014, 0.036, 4), F('#f5ecd2'), matrix(x, 0.04, 0.165));
+  n.form(kasten(0.17, 0.03, 0.12), F('#4a0d12'), matrix(0, 0.012, 0.1));
+  for (const [x, l] of [[-0.062, 0.075], [-0.03, 0.04], [0, 0.04], [0.03, 0.04], [0.062, 0.075]]) n.form(new T.ConeGeometry(0.013, l, 4), F('#e9dcb8'), matrix(x, 0.02 + l / 2, 0.175 - Math.abs(x) * 0.35));
   zottel(n, z, { y0: 0, r0: 0.12, y1: -0.2, r1: 0.12, k: 6, sz: 0.7, cz0: 0.08, cz1: 0.12, dunkel: d, hell: h });
   k.kiefer = teil(n, k.kopf, 0, -0.17, 0.12);
 
@@ -366,7 +396,7 @@ function baueBestie(o) {
   k.augen = [];
   for (const x of [-0.075, 0.075]) {
     const a = new T.Mesh(new T.SphereGeometry(0.027, 8, 6), auge); a.position.set(x, 0.05, 0.268); k.kopf.add(a); k.augen.push(a);
-    const p = new T.Mesh(new T.SphereGeometry(0.013, 6, 5), new T.MeshBasicMaterial({ color: '#150a05' })); p.position.set(x, 0.05, 0.288); k.kopf.add(p);
+    const p = new T.Mesh(new T.SphereGeometry(0.013, 6, 5), new T.MeshBasicMaterial({ color: '#150a05' })); p.position.set(x, 0.05, 0.287); p.scale.set(0.42, 1.25, 1); k.kopf.add(p);
   }
 
   for (const s of [-1, 1]) {
@@ -377,7 +407,7 @@ function baueBestie(o) {
     k['elle' + q] = teil(n, k['arm' + q], 0, -0.58, 0);
     n = new Netz();
     n.form(kasten(0.1, 0.18, 0.16), hautD, matrix(0, -0.08, 0));
-    for (let i = 0; i < 4; i++) n.form(kasten(0.05, 0.17, 0.036), haut, matrix(-s * 0.015, -0.23, -0.06 + i * 0.041, 0, 0, s * 0.14));
+    for (let i = 0; i < 4; i++) n.form(kasten(0.05, 0.17, 0.036), haut, matrix(-s * 0.015, -0.23, -0.06 + i * 0.041, 0, 0, s * 0.14)), n.form(new T.ConeGeometry(0.017, 0.1, 4), F('#17100d'), matrix(-s * 0.032, -0.355, -0.06 + i * 0.041, Math.PI, 0, s * 0.14));
     n.form(kasten(0.045, 0.12, 0.04), haut, matrix(-s * 0.03, -0.1, 0.1, -0.7, 0, 0));
     k['hand' + q] = teil(n, k['elle' + q], 0, -0.52, 0);
 
@@ -392,14 +422,14 @@ function baueBestie(o) {
     k['fuss' + q] = teil(n, k['wade' + q], 0, -0.5, 0);
   }
   k.teile = teile;
-  k.stand = { phase: 0, laerm: 0, bruell: 0, sitz: 0, wurf: 0, lausch: 0, fress: 0 };
+  k.stand = { phase: 0, laerm: 0, bruell: 0, sitz: 0, wurf: 0, pack: 0, fress: 0 };
   return k;
 }
 
 /* Setzt die Haltung. v = Tempo, blick = Kopfdrehung zum Spieler (rad), z = Zustände 0..1 */
 function bewegeBestie(k, zeit, dt, v, blick, nick) {
   const s = k.stand, gehen = glatt(0, 0.6, v), rennen = glatt(3.6, 7, v);
-  const p = s.phase, sitz = s.sitz, br = s.bruell, wu = s.wurf, fr = s.fress;
+  const p = s.phase, sitz = s.sitz, br = s.bruell, wu = s.wurf, fr = s.fress, pk = s.pack;
   const amp = gehen * misch(0.52, 0.92, rennen), atem = Math.sin(zeit * 1.7) * 0.025;
   for (const [q, w] of [['L', p], ['R', p + Math.PI]]) {
     const vor = Math.sin(w), heb = Math.max(0, Math.cos(w));
@@ -412,6 +442,7 @@ function bewegeBestie(k, zeit, dt, v, blick, nick) {
     ax = misch(ax, -2.5 + Math.sin(zeit * 19) * 0.05, br); az = misch(az, -seite * 0.62, br); el = misch(el, -0.55, br);
     ax = misch(ax, -2.9, wurfArm); el = misch(el, -0.7, wurfArm);
     ax = misch(ax, -1.05 + Math.sin(zeit * 6 + (q === 'L' ? 0 : 2)) * 0.22, fr); el = misch(el, -1.5, fr);
+    ax = misch(ax, -1.5 + Math.sin(zeit * 31) * 0.06, pk); az = misch(az, -seite * 0.5, pk); el = misch(el, -0.35, pk);
     ax = misch(ax, 0.1, sitz); az = misch(az, -seite * 0.2, sitz); el = misch(el, -0.25, sitz);
     k['arm' + q].rotation.set(ax, 0, az);
     k['elle' + q].rotation.x = el;
@@ -422,8 +453,9 @@ function bewegeBestie(k, zeit, dt, v, blick, nick) {
   k.huefte.rotation.set(0, Math.sin(p) * 0.14 * gehen, Math.cos(p) * 0.05 * gehen);
   k.rumpf.rotation.set(misch(0.2 + rennen * 0.36 + atem + fr * 0.35 - br * 0.42 - wu * 0.25, 0.34 + atem, sitz), -Math.sin(p) * 0.24 * gehen + wu * 0.35, 0);
   const b = klemm(blick, -1.35, 1.35);
-  k.kopf.rotation.set(misch(-0.16 - rennen * 0.28 + nick - br * 0.35 + fr * 0.3, 0.55 + atem, sitz), misch(b, 0.2, sitz), misch(b * -0.12, 0.22, sitz));
-  k.kiefer.rotation.x = br * (0.62 + Math.sin(zeit * 23) * 0.06) + fr * (0.2 + Math.sin(zeit * 11) * 0.18) + sitz * 0.12;
+  k.rumpf.rotation.x = misch(k.rumpf.rotation.x, 0.42, pk);
+  k.kopf.rotation.set(pk > 0.02 ? misch(-0.16, -0.36 + Math.sin(zeit * 37) * 0.05, pk) : misch(-0.16 - rennen * 0.28 + nick - br * 0.35 + fr * 0.3, 0.55 + atem, sitz), misch(b, 0.2, sitz), misch(b * -0.12, 0.22, sitz));
+  k.kiefer.rotation.x = br * (0.62 + Math.sin(zeit * 23) * 0.06) + fr * (0.2 + Math.sin(zeit * 11) * 0.18) + sitz * 0.12 + pk * (0.85 + Math.sin(zeit * 29) * 0.09);
   for (const a of k.augen) a.scale.y = sitz > 0.6 ? 0.12 : (Math.sin(zeit * 0.9) > 0.985 ? 0.1 : 1);
 }
 

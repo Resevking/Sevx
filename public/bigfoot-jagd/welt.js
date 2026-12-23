@@ -3,74 +3,79 @@
 
 const REVIERE = [
   {
-    id: 'tannental', name: 'Tannental', zeit: 'Abendrot', wesen: 'Old Barney', wen: 'Old Barney', art: 'Bigfoot',
-    text: 'Scheu, zottelig und immer hungrig. Läuft lieber weg, als sich zu wehren.',
+    id: 'tannental', name: 'Tannental', zeit: 'Letztes Licht', wesen: 'Der Lauerer', wen: 'den Lauerer', art: 'Bigfoot',
+    text: 'Drei Wanderer sind hier verschwunden. Ihr Zelt steht noch da.',
     leben: 4, tempo: 0.92, mut: 0.2, sinne: 0.8, wirft: false, groesse: 1, lohn: 300,
     fell: ['#3b2213', '#a56a3a'], haut: '#6a4c3a', auge: '#ffd36b',
     himmel: ['#35406e', '#c7667a', '#ffb877'], nebel: '#dd9680', sicht: [16, 118],
-    sonne: { a: 0.3, h: 0.2, farbe: '#ffe3a8', r: 0.9985, hof: '#ff9a5a' }, wolke: '#ff9f86', sterne: 0,
-    licht: ['#ffb271', 1.35, '#a596c4', '#7a5540', 1.0], lampe: 0,
+    sonne: { a: 0.3, h: 0.2, farbe: '#ffe3a8', r: 0.9985, hof: '#ff9a5a' }, wolke: '#ff9f86', sterne: 0.8,
+    licht: ['#ffb271', 1.35, '#a596c4', '#7a5540', 1.0],
     boden: ['#6d7c36', '#a8883f', '#6e4c2d', '#80695f'], gras: ['#4d5a26', '#c4a84e'],
     tanne: { stamm: '#4a2d1e', innen: '#15332f', rand: '#2f5c44', licht: '#7a9450', unten: '#0f2422' },
     laub: { stamm: '#dcd0c0', fleck: '#3a302c', innen: '#96381a', licht: '#f3a63c' }, tot: { stamm: '#6a5344', fleck: '#4a382d' },
     stein: { stein: '#8d7a74', unten: '#4f403e', oben: '#7f8347' }, busch: { innen: '#5b3a1c', licht: '#c97d33' },
     mix: [0.62, 0.34, 0.04], anzahl: 560, wasser: [], luft: ['blatt', '#f09a35', 1],
+    nacht: '#161d36', dunkel: [0.42, 0.95],
   },
   {
-    id: 'nebelsee', name: 'Nebelsee', zeit: 'Früher Morgen', wesen: 'Der Nebelschrat', wen: 'den Nebelschrat', art: 'Waldmensch',
-    text: 'Steht reglos im Dunst und wirft mit Steinen. Du hörst ihn, bevor du ihn siehst.',
+    id: 'nebelsee', name: 'Nebelsee', zeit: 'Vor Sonnenaufgang', wesen: 'Der Nebelschrat', wen: 'den Nebelschrat', art: 'Waldmensch',
+    text: 'Er steht reglos im Dunst und schaut dir zu. Wenn du ihn atmen hörst, ist er zu nah.',
     leben: 5, tempo: 1, mut: 0.35, sinne: 0.9, wirft: true, groesse: 1.04, lohn: 450,
     fell: ['#30393a', '#8d9a92'], haut: '#59605c', auge: '#e8f6b0', moos: '#6f8f45',
     himmel: ['#7ba4a8', '#c2d2c4', '#f6e9c6'], nebel: '#cbd5c7', sicht: [5, 66],
-    sonne: { a: -0.35, h: 0.26, farbe: '#fffbe6', r: 0.998, hof: '#a08c58' }, wolke: '#ffffff', sterne: 0,
-    licht: ['#fff0cc', 0.95, '#dfeae4', '#66745a', 0.95], lampe: 0,
+    sonne: { a: -0.35, h: 0.26, farbe: '#fffbe6', r: 0.998, hof: '#a08c58' }, wolke: '#ffffff', sterne: 0.15,
+    licht: ['#fff0cc', 0.95, '#dfeae4', '#66745a', 0.95],
     boden: ['#5d8049', '#8b9b5b', '#6b6146', '#7c857d'], gras: ['#41603a', '#b9c67c'],
     tanne: { stamm: '#4b3a30', innen: '#1c4040', rand: '#3f7262', licht: '#8fb184', unten: '#16302f' },
     laub: { stamm: '#ece7da', fleck: '#3b3b38', innen: '#6f8433', licht: '#dcd36c' }, tot: { stamm: '#7c786c', fleck: '#5a564c' },
     stein: { stein: '#8f9a94', unten: '#525d59', oben: '#7f9a5b' }, busch: { innen: '#355a3b', licht: '#83a75c' },
     mix: [0.55, 0.38, 0.07], anzahl: 520, wasser: [[-14, 14, 27], [30, -48, 11]], luft: ['pollen', '#fffbe0', 0.7],
+    nacht: '#1b2830', dunkel: [0.42, 0.9],
   },
   {
-    id: 'schwarzmoor', name: 'Schwarzmoor', zeit: 'Mondnacht', wesen: 'Der Moorstinker', wen: 'den Moorstinker', art: 'Skunk Ape',
-    text: 'Riecht schlimmer als deine Sporttasche. Schnell, launisch und nachts hellwach.',
+    id: 'schwarzmoor', name: 'Schwarzmoor', zeit: 'Mondnacht', wesen: 'Der Moorschlinger', wen: 'den Moorschlinger', art: 'Skunk Ape',
+    text: 'Zuerst verstummen die Grillen. Dann gehen zwischen den Bäumen zwei Augen auf.',
     leben: 7, tempo: 1.06, mut: 0.5, sinne: 1, wirft: true, groesse: 1.02, lohn: 650,
     fell: ['#2a1a10', '#b0552a'], haut: '#4d3b31', auge: '#b8ff5a', moos: '#5c7a2c',
     himmel: ['#0c1a2b', '#1d4250', '#5a9187'], nebel: '#2c5653', sicht: [6, 78],
     sonne: { a: 0.28, h: 0.36, farbe: '#eef6e2', r: 0.9968, hof: '#6fb8ac', mond: 1 }, wolke: '#3d6e72', sterne: 1,
-    licht: ['#b4e0e4', 0.95, '#5b97a0', '#26382c', 1.0], lampe: 1,
+    licht: ['#b4e0e4', 0.95, '#5b97a0', '#26382c', 1.0],
     boden: ['#33523a', '#55663a', '#26332a', '#46524c'], gras: ['#1f3a2c', '#8a9a4e'],
     tanne: { stamm: '#2b241f', innen: '#0f2a2c', rand: '#22504a', licht: '#4d7d62', unten: '#0a1c1e' },
     laub: { stamm: '#6d7a70', fleck: '#2a302c', innen: '#1f3f2d', licht: '#64864a' }, tot: { stamm: '#59645c', fleck: '#333b36' },
     stein: { stein: '#56645f', unten: '#28322f', oben: '#4d6b3a' }, busch: { innen: '#1b3a2b', licht: '#557a40' },
     mix: [0.34, 0.2, 0.46], anzahl: 500, wasser: [[-8, -18, 13], [22, 26, 11], [-44, 20, 14], [-36, -46, 10], [28, -34, 8]], luft: ['gluehwurm', '#dcff7a', 1],
+    nacht: '#22363f', dunkel: [0.45, 0.95],
   },
   {
-    id: 'frostkamm', name: 'Frostkamm', zeit: 'Blaue Stunde', wesen: 'Yeti Grummel', wen: 'Yeti Grummel', art: 'Yeti',
-    text: 'Weiß auf Weiß. Verlass dich auf die Wärmebildkamera, nicht auf deine Augen.',
+    id: 'frostkamm', name: 'Frostkamm', zeit: 'Polarnacht', wesen: 'Der Bleiche', wen: 'den Bleichen', art: 'Yeti',
+    text: 'Weiß auf Weiß. Wenn du seine Umrisse erkennst, hat er dich schon lange im Blick.',
     leben: 9, tempo: 1.08, mut: 0.6, sinne: 1, wirft: true, groesse: 1.14, lohn: 900,
     fell: ['#93a4c4', '#fbfdff'], haut: '#5a6d8f', auge: '#7fe3ff',
     himmel: ['#2c4a8c', '#908fca', '#ffc9c0'], nebel: '#c6c0de', sicht: [10, 98],
-    sonne: { a: -0.3, h: 0.16, farbe: '#fff0e4', r: 0.9986, hof: '#ffb0a8' }, wolke: '#ffd4d4', sterne: 0.35,
-    licht: ['#ffd2c4', 0.75, '#c2cdf4', '#9196bb', 0.86], lampe: 0,
+    sonne: { a: -0.3, h: 0.16, farbe: '#fff0e4', r: 0.9986, hof: '#ffb0a8' }, wolke: '#ffd4d4', sterne: 1,
+    licht: ['#ffd2c4', 0.75, '#c2cdf4', '#9196bb', 0.86],
     boden: ['#eef2fb', '#d3dcf0', '#b4bfdc', '#767c9b'], gras: ['#9aa5c4', '#e2d9c6'],
     tanne: { stamm: '#3d3138', innen: '#234359', rand: '#dfe7f6', licht: '#ffffff', unten: '#1a3044' },
     laub: { stamm: '#d8d6de', fleck: '#40404c', innen: '#b9c4e0', licht: '#ffffff' }, tot: { stamm: '#6b6472', fleck: '#e4e9f6' },
     stein: { stein: '#7c82a0', unten: '#4a506e', oben: '#f6f8ff' }, busch: { innen: '#8d9cc2', licht: '#ffffff' },
     mix: [0.84, 0.05, 0.11], anzahl: 540, wasser: [], luft: ['schnee', '#ffffff', 1.6],
+    nacht: '#1b2850', dunkel: [0.42, 0.92],
   },
   {
     id: 'blutmond', name: 'Blutmondschlucht', zeit: 'Roter Mond', wesen: 'Der Alpha', wen: 'den Alpha', art: 'Ur-Bigfoot',
-    text: 'Drei Meter groß und der Boss vom ganzen Wald. Hier bist eher du die Beute.',
+    text: 'Drei Meter groß. Er flieht nicht, er wartet. Hier bist du die Beute.',
     leben: 11, tempo: 1.12, mut: 0.78, sinne: 1.1, wirft: true, groesse: 1.32, lohn: 1500,
     fell: ['#1a1014', '#85504a'], haut: '#3a2a2b', auge: '#ff4a2a',
     himmel: ['#190c1f', '#641d2e', '#dc5a34'], nebel: '#6b262a', sicht: [8, 88],
     sonne: { a: 0.26, h: 0.34, farbe: '#ff8a62', r: 0.9952, hof: '#ff4a2a', mond: 1 }, wolke: '#7a2530', sterne: 0.7,
-    licht: ['#ff9468', 1.05, '#a04c5c', '#3a1c20', 1.0], lampe: 1,
+    licht: ['#ff9468', 1.05, '#a04c5c', '#3a1c20', 1.0],
     boden: ['#4a3432', '#6a4236', '#2f2224', '#3d2c30'], gras: ['#2d1d20', '#a4503a'],
     tanne: { stamm: '#1d1416', innen: '#1b1218', rand: '#41232b', licht: '#7d352f', unten: '#120b10' },
     laub: { stamm: '#4a3a3a', fleck: '#1d1416', innen: '#5a1a20', licht: '#c8452f' }, tot: { stamm: '#3d2c2c', fleck: '#1d1416' },
     stein: { stein: '#57403f', unten: '#241a1d', oben: '#6d3a34' }, busch: { innen: '#331a20', licht: '#8a3830' },
     mix: [0.5, 0.16, 0.34], anzahl: 520, wasser: [], luft: ['asche', '#ff9a4a', 1],
+    nacht: '#3a1a22', dunkel: [0.4, 0.85],
   },
 ];
 
@@ -117,10 +122,10 @@ function baueWelt(revier, seed, fein) {
   };
   const liste = Object.fromEntries(Object.keys(typen).map(k => [k, []]));
   const schluessel = (x, z) => ((x / 4) | 0) * 1000 + ((z / 4) | 0);
-  const hindernis = (x, z, r, hoch) => {
+  const hindernis = (x, z, r, hoch, typ = '', s = 1, ry = 0) => {
     const k = schluessel(x + 500, z + 500);
     if (!w.hindernisse.has(k)) w.hindernisse.set(k, []);
-    w.hindernisse.get(k).push({ x, z, r, hoch });
+    w.hindernisse.get(k).push({ x, z, r, hoch, typ, s, ry, y: hoehe(x, z) });
   };
   const nahe = (x, z, fn) => {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
@@ -135,8 +140,9 @@ function baueWelt(revier, seed, fein) {
   const frei = (x, z, extra = 0) =>
     Math.hypot(x - 82, z + 1) > 14 + extra && Math.hypot(x - 62, z) > 10.5 + extra && wegAbstand(x, z) > 2 && hoehe(x, z) > WASSER + 0.35;
   const drauf = (typ, x, z, s, r, hoch) => {
-    liste[typ].push({ x, z, s, ry: zu() * TAU, t: 0.84 + zu() * 0.28 });
-    if (r) hindernis(x, z, r * s, hoch);
+    const ry = zu() * TAU; liste[typ].push({ x, z, s, ry, t: 0.84 + zu() * 0.28 });
+    /* Büsche und liegende Stämme halten niemanden auf (r = -1), verdecken aber die Sicht */
+    hindernis(x, z, r ? r * s : -1, hoch, typ, s, ry);
   };
   let n = 0;
   for (let v = 0; v < 9000 && n < revier.anzahl; v++) {
@@ -155,7 +161,7 @@ function baueWelt(revier, seed, fein) {
       if (frei(x, z, -3) && !nahe(x, z, o => Math.hypot(o.x - x, o.z - z) < 1.4)) drauf(typ, x, z, s0 + zu() * s1, r, 0);
     }
   }
-  for (const [x, z, r] of [[LAGER.huette[0], LAGER.huette[1], 3.4], [...LAGER.feuer, 0.9], [...LAGER.kiste, 0.7], [...LAGER.schild, 0.5]]) hindernis(x, z, r, 1);
+  for (const [x, z, r, h] of [[LAGER.huette[0], LAGER.huette[1], 3.4, 4.4], [...LAGER.feuer, 0.9, 0.5], [...LAGER.kiste, 0.7, 0.8], [...LAGER.schild, 0.5, 2]]) hindernis(x, z, r, h);
 
   /* Schiebt einen Kreis aus Bäumen, Wasser und Rand heraus */
   w.stossen = (p, r) => {
@@ -168,19 +174,28 @@ function baueWelt(revier, seed, fein) {
     if (d > RAND) { p.x *= RAND / d; p.z *= RAND / d; }
     return p;
   };
-  /* Wie viele Stämme stehen zwischen zwei Punkten? */
-  w.verdeckt = (ax, az, bx, bz) => {
-    const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1; let t = 0;
-    const gesehen = new Set();
-    for (let s = 1.5; s < l - 1; s += 3) nahe(ax + (dx / l) * s, az + (dz / l) * s, o => {
-      if (!o.hoch || gesehen.has(o)) return false;
-      const q = (o.x - ax) * dx / l + (o.z - az) * dz / l;
-      if (q > 0.8 && q < l - 0.8 && Math.abs((o.x - ax) * dz / l - (o.z - az) * dx / l) < o.r + 0.12) { gesehen.add(o); t++; }
-      return false;
-    });
-    return t;
+  /* Was steckt an diesem Punkt? 0 = Luft, 1 = Zweige (verdecken nur), 2 = Holz oder Stein (hält Pfeile auf) */
+  const masse = (o, x, y, z) => {
+    const d = Math.hypot(o.x - x, o.z - z), h = (y - o.y) / o.s, q = d / o.s;
+    if (o.typ === 'stein') return q * q + ((h - 0.2) / 0.76) ** 2 < 1 ? 2 : 0;
+    if (o.typ === 'busch') return (q / 0.8) ** 2 + ((h - 0.4) / 0.65) ** 2 < 1 ? 1 : 0;
+    if (o.typ === 'stamm') { const c = Math.cos(o.ry), e = Math.sin(o.ry), lx = x - o.x, lz = z - o.z; return Math.abs(lx * c - lz * e) < 2.5 * o.s && Math.hypot((lx * e + lz * c) / o.s, h - 0.27) < 0.44 ? 2 : 0; }
+    if (d < o.r * 0.9 && y - o.y < (o.typ ? 9 : o.hoch)) return 2;
+    if (o.typ[0] === 't' && o.typ !== 'tot') return h > 1.15 && q < 2 * (1 - (h - 1.15) / 9.2) ? 1 : 0;
+    if (o.typ === 'laub') return (q / 1.8) ** 2 + ((h - 5.3) / 1.6) ** 2 < 1 ? 1 : 0;
+    return 0;
   };
-  w.trifftBaum = (x, y, z) => nahe(x, z, o => Math.hypot(o.x - x, o.z - z) < o.r * 0.85 && y - hoehe(o.x, o.z) < (o.hoch ? 9 : o.r * 0.9));
+  w.trifftBaum = (x, y, z) => nahe(x, z, o => masse(o, x, y, z) === 2);
+  /* Freie Sicht in 3D: weder Hügel noch Felsen, Stämme oder Zweige dazwischen */
+  w.freieSicht = (a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz), n = Math.ceil(l / 0.35);
+    for (let i = 1; i < n; i++) {
+      const t = i / n, x = a.x + dx * t, y = a.y + dy * t, z = a.z + dz * t;
+      if (y < hoehe(x, z) + 0.04) return false;
+      if (l * (1 - t) > 0.6 && nahe(x, z, o => masse(o, x, y, z) > 0)) return false;
+    }
+    return true;
+  };
   w.freierPunkt = (wahl, cx, cz, von, bis, rand = 88) => {
     for (let i = 0; i < 60; i++) {
       const a = wahl() * TAU, d = misch(von, bis, wahl()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
@@ -323,7 +338,7 @@ function baueWelt(revier, seed, fein) {
   if (revier.sterne) {
     const p = []; for (let i = 0; i < 500; i++) { const a = zu() * TAU, y = 0.12 + zu() * 0.88, q = Math.sqrt(1 - y * y); p.push(Math.cos(a) * q * 400, y * 400, Math.sin(a) * q * 400); }
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-    sterne = new T.Points(sg, new T.PointsMaterial({ color: '#fff7e0', size: 2, sizeAttenuation: false, transparent: true, opacity: 0.75 * revier.sterne, fog: false, depthWrite: false }));
+    sterne = new T.Points(sg, new T.PointsMaterial({ color: '#fff7e0', size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
     sterne.renderOrder = -9; sterne.frustumCulled = false; g.add(sterne);
   }
   const bergStoff = new T.MeshBasicMaterial({ vertexColors: true, fog: false });
@@ -384,13 +399,30 @@ function baueWelt(revier, seed, fein) {
   w.feuer = stelle(baueFeuer(), ...LAGER.feuer);
   stelle(baueKiste(), ...LAGER.kiste, -1.9);
   stelle(baueSchild(revier.name), ...LAGER.schild, Math.PI / 2 - 0.5);
+  /* Was die anderen zurückgelassen haben */
+  const zelt = w.freierPunkt(zu, 10, 0, 6, 52);
+  stelle(baueZelt(), zelt.x, zelt.z, zu() * TAU); hindernis(zelt.x, zelt.z, 1.2, 1.3);
+  ['KEHR UM', 'ER HÖRT DICH', 'NICHT RENNEN', 'ZU SPÄT', 'SCHAU NICHT HIN'].forEach((t, i) => {
+    const p = i ? w.freierPunkt(zu, 0, 0, 12, 82) : { x: 49.5, z: 3.4 }, m = stelle(baueWarnung(t, wuerfel(i + 3)), p.x, p.z);
+    m.rotation.y = Math.atan2(74 - p.x, -p.z) + (zu() - 0.5) * 0.7; hindernis(p.x, p.z, 0.25, 1.7);
+  });
+  const kr = new Netz(), kf = FM(revier.tanne.stamm, '#f0cfa0', 0.62);
+  for (const b of [...liste.tanneA, ...liste.tanneB, ...liste.laub].filter(q => q.s > 1.1).filter((q, i) => i % 9 === 0)) {
+    const a = zu() * TAU, h = hoehe(b.x, b.z) + 1.25 * b.s, r = (b.t && liste.laub.includes(b) ? 0.2 : 0.29) * b.s;
+    for (let i = 0; i < 4; i++) { const q = a + (i - 1.5) * 0.3; kr.form(kasten(0.045, 0.6 + zu() * 0.25, 0.05), kf, matrix(b.x + Math.sin(q) * r, h - Math.abs(i - 1.4) * 0.06, b.z + Math.cos(q) * r, 0, q, 0.2)); }
+  }
+  g.add(new T.Mesh(kr.bau(), stoff()));
 
   /* ---------- Licht ---------- */
   const L = revier.licht;
   w.sonnenLicht = new T.DirectionalLight(F(L[0]), L[1]); w.sonnenLicht.position.copy(sonne).setY(Math.max(sonne.y, 0.42)).multiplyScalar(50);
   w.himmelsLicht = new T.HemisphereLight(F(L[2]), F(L[3]), L[4]);
-  w.lampe = new T.SpotLight('#fff1cf', 0, 42, 0.46, 0.7, 1);
-  w.lampe.target = new T.Object3D(); szene.add(w.sonnenLicht, w.himmelsLicht, w.lampe, w.lampe.target);
+  w.lampe = new T.SpotLight('#ffe9c0', 0, 46, 0.5, 0.75, 1);
+  w.feuerLicht = new T.PointLight('#ff8a3c', 0, 17, 1.4); w.feuerLicht.position.set(LAGER.feuer[0], hoehe(...LAGER.feuer) + 1, LAGER.feuer[1]);
+  w.lampe.target = new T.Object3D(); szene.add(w.sonnenLicht, w.himmelsLicht, w.lampe, w.lampe.target, w.feuerLicht);
+  w.flacker = 1; w.lampeSoll = 0;
+  /* Für die Fußabdrücke, die ihr Licht selbst ausrechnen */
+  w.licht = { lp: { value: w.lampe.position }, ld: { value: new T.Vector3() }, li: { value: 0 }, umg: { value: 1 } };
 
   const vorn = new T.Vector3(), frust = new T.Frustum(), pm = new T.Matrix4();
   w.schritt = (zeit, kamera, pxHoehe) => {
@@ -403,24 +435,39 @@ function baueWelt(revier, seed, fein) {
     kamera.getWorldDirection(vorn);
     w.lampe.position.copy(p).addScaledVector(vorn, -0.4); w.lampe.position.y += 0.15;
     w.lampe.target.position.copy(p).addScaledVector(vorn, 12);
+    w.lampe.intensity = w.lampeSoll * w.flacker; w.licht.ld.value.copy(vorn); w.licht.li.value = w.lampe.intensity;
+    w.feuerLicht.intensity = w.feuerSoll * (0.85 + Math.sin(zeit * 11) * 0.08 + Math.sin(zeit * 17.3) * 0.07);
     frust.setFromProjectionMatrix(pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
     const weit = revier.sicht[1] + 40;
     for (const s of w.stuecke) s.m.visible = s.kugel.center.distanceTo(p) < weit && frust.intersectsSphere(s.kugel);
   };
 
-  /* Wärmebild: alles kalt und blau, nur Lebendiges leuchtet */
-  w.waerme = an => {
+  /* Alle Farben hängen von zwei Dingen ab: Wie dunkel ist es (0 bis 1), und läuft das Wärmebild? */
+  let heiss = false, dunkel = 0;
+  const weiss = F('#ffffff'), nachtF = F(revier.nacht), ton = new T.Color(), lichtTon = new T.Color(), tiefF = wu.tief.value.clone(), hellF = wu.hell.value.clone(), leuchtet = art === 'gluehwurm' || art === 'asche';
+  const farben = () => {
+    const an = heiss, k = dunkel;
+    ton.copy(weiss).lerp(nachtF, k); lichtTon.copy(weiss).lerp(nachtF.clone().multiplyScalar(1.75), k);
+    const s = (u, f, kalt) => (an ? u.value.set(kalt) : u.value.set(f).multiply(ton));
     hu.warm.value = an ? 1 : 0;
-    const s = (u, f, k) => u.value.copy(an ? F(k) : F(f));
-    s(hu.oben, revier.himmel[0], '#0a0620'); s(hu.mitte, revier.himmel[1], '#150b38'); s(hu.unten, revier.himmel[2], '#241255'); s(hu.nebel, revier.nebel, '#1d1048');
-    szene.fog.color.copy(an ? F('#1d1048') : nebelF); szene.fog.near = an ? 4 : revier.sicht[0]; szene.fog.far = an ? 90 : revier.sicht[1];
-    bergStoff.color.set(an ? '#2a1f66' : '#ffffff');
-    w.sonnenLicht.color.copy(an ? F('#3a2a9a') : F(L[0])); w.sonnenLicht.intensity = an ? 0.5 : L[1];
-    w.himmelsLicht.color.copy(an ? F('#3d3ab8') : F(L[2])); w.himmelsLicht.groundColor.copy(an ? F('#160a3a') : F(L[3])); w.himmelsLicht.intensity = an ? 0.85 : L[4];
-    w.lampe.intensity = an ? 0 : revier.lampe * 1.15;
-    lu.f.value.copy(an ? F('#4a3fb0') : F(luftF));
+    s(hu.oben, revier.himmel[0], '#0a0620'); s(hu.mitte, revier.himmel[1], '#150b38'); s(hu.unten, revier.himmel[2], '#241255'); s(hu.nebel, revier.nebel, '#1d1048'); s(hu.wf, revier.wolke, '#150b38');
+    if (so.mond) hu.hof.value.set(so.hof).multiplyScalar(1 - k * 0.55); else { hu.hof.value.set(so.hof).multiply(ton); hu.sf.value.set(so.farbe).multiply(ton); }
+    szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * (1 - k * 0.6); szene.fog.far = an ? 90 : misch(revier.sicht[1], Math.min(revier.sicht[1], 64), k); wu.sicht.value.set(szene.fog.near, szene.fog.far);
+    bergStoff.color.copy(an ? F('#2a1f66') : ton);
+    wu.tief.value.copy(tiefF).multiply(ton); wu.hell.value.copy(hellF).multiply(ton);
+    if (an) {
+      w.sonnenLicht.color.set('#3a2a9a'); w.sonnenLicht.intensity = 0.5; w.himmelsLicht.color.set('#3d3ab8'); w.himmelsLicht.groundColor.set('#160a3a'); w.himmelsLicht.intensity = 0.85; w.lampeSoll = 0; w.feuerSoll = 0;
+    } else {
+      w.sonnenLicht.color.set(L[0]).multiply(lichtTon); w.sonnenLicht.intensity = L[1]; w.himmelsLicht.color.set(L[2]).multiply(lichtTon); w.himmelsLicht.groundColor.set(L[3]).multiply(lichtTon); w.himmelsLicht.intensity = L[4];
+      w.lampeSoll = (revier.id === 'frostkamm' ? 1.05 : 1.75) * glatt(0.3, 0.72, k); w.feuerSoll = 1.7 * k;
+    }
+    w.licht.umg.value = misch(1, 0.3, k); if (sterne) sterne.material.opacity = an ? 0.2 : 0.85 * revier.sterne * glatt(0.35, 0.85, k);
+    if (an) lu.f.value.set('#4a3fb0'); else { lu.f.value.set(luftF); if (!leuchtet) lu.f.value.multiply(lichtTon).multiplyScalar(1 + k * 0.6); }
   };
-  w.waerme(false);
+  w.waerme = an => { heiss = an; farben(); };
+  w.dunkelheit = k => { if (Math.abs(k - dunkel) > 0.004) { dunkel = k; farben(); } };
+  w.istDunkel = () => dunkel;
+  farben();
 
   w.entsorge = () => szene.traverse(m => {
     if (m.geometry) m.geometry.dispose();
