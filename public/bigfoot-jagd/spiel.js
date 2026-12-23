@@ -613,6 +613,13 @@ const karteFeld = '<canvas id="karteGross" class="karte" role="img" aria-label="
 function karteFuellen() { const c = $('#karteGross'); if (c) document.fonts.ready.then(() => c.isConnected && karteMalen(c, Math.min(620, c.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(c.parentElement).paddingLeft || 0)))); }
 function karteZeigen() { blatt(welt.revier.name, `${karteFeld}<p style="color:var(--matt)">${KARTENTEXT[welt.revier.id]}</p>`); karteFuellen(); }
 
+/* Die Datenschutzseite liegt als eigene Datei neben dem Spiel. Hier wird ihr Text ins Blatt geholt. */
+async function datenschutzZeigen() {
+  let text = '<p>Die Datenschutzerklärung steht unter <b>bigfoot.r2games.tech/datenschutz.html</b>.</p>';
+  try { const m = /<main>([\s\S]*)<\/main>/.exec(await (await fetch('datenschutz.html')).text()); if (m) text = m[1].replace(/<h1>[\s\S]*?<\/h1>/, '').replace(/<h2>/g, '<h3 style="margin:20px 0 6px;font-size:19px">').replace(/<\/h2>/g, '</h3>').replace(/<p( class="klein")?>/g, '<p style="margin-bottom:10px">').replace(/<ul>/g, '<ul style="padding-left:22px;margin-bottom:10px">').replace(/<a [^>]*>([^<]*)<\/a>/g, '$1'); } catch { /* ohne Netz bleibt der Hinweis */ }
+  blatt('Datenschutz', text);
+}
+
 /* ---------- Steuerung ---------- */
 const stick = { id: null, x: 0, y: 0, rennt: false }, blicke = new Map();
 function stickRuhe() { const b = 88 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--u')) || 0); stick.x = 92; stick.y = H - b; const e = $('#stick'); e.style.left = stick.x + 'px'; e.style.top = stick.y + 'px'; e.style.opacity = grob ? 0.55 : 0; e.firstElementChild.style.transform = ''; }
@@ -689,7 +696,7 @@ const regler = (id, t, a, b, s, v) => `<label class="reihe" for="${id}">${t}<inp
 const schalter = (id, t, v) => `<div class="reihe"><span id="${id}L">${t}</span><button class="schalter" id="${id}" role="switch" aria-checked="${v}" aria-labelledby="${id}L"></button></div>`;
 const einstellungen = () => `${regler('eEmpf', 'Umschau-Tempo', 0.4, 2.4, 0.1, S.set.empf)}${regler('eTon', 'Lautstärke', 0, 1, 0.05, S.set.ton)}${schalter('eHilfe', 'Zielhilfe', S.set.hilfe)}${schalter('eFein', 'Schöne Grafik', S.set.fein)}${grob ? '' : '<p class="tasten">Tastatur: W A S D laufen, Umschalt rennen, C schleichen, Maus oder Leertaste schießen, rechte Maustaste oder Q zielen, 1 Wärmebild, 2 Lockruf, 3 Köder, 4 Netz, 5 Zuruf, E Aktion, F verrammeln, P Pause.</p>'}`;
 let loeschen = false;
-function einstellungenZeigen() { loeschen = false; blatt('Einstellungen', `${einstellungen()}<div class="knoepfe" style="margin-top:14px"><button class="zweit" data-tu="mitnehmen">Spielstand mitnehmen</button><button class="zweit" data-tu="loeschen">Spielstand löschen</button></div>`); }
+function einstellungenZeigen() { loeschen = false; blatt('Einstellungen', `${einstellungen()}<div class="knoepfe" style="margin-top:14px"><button class="zweit" data-tu="mitnehmen">Spielstand mitnehmen</button><button class="zweit" data-tu="loeschen">Spielstand löschen</button></div><p style="margin-top:16px;text-align:center"><button data-tu="datenschutz" style="color:var(--matt);text-decoration:underline;min-height:44px;padding:0 12px">Datenschutz</button></p>`); }
 function pausieren() {
   if (zustand !== 'jagd') return;
   if (mit) { if (!$('#blatt').hidden) return; loslassen(); $('#zurufe').hidden = true; blatt('Kurze Pause', `${karteFeld}<p style="color:var(--matt);margin-bottom:14px">Die anderen jagen weiter, und er auch. Pass auf dich auf!</p><div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd und Lobby verlassen</button></div>${einstellungen()}`, false); karteFuellen(); document.exitPointerLock?.(); return; }
@@ -699,7 +706,7 @@ $('#blatt').addEventListener('click', e => {
   const w = e.target.closest('.schalter'); if (w) { const an = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', an); S.set[w.id === 'eHilfe' ? 'hilfe' : 'fein'] = an; if (w.id === 'eFein') { dichte = dichteMax(); groesse(); } sichern(); return; }
   const t = e.target.closest('[data-tu]')?.dataset.tu || (e.target.id === 'blatt' && $('#blatt [data-tu=zu]') ? 'zu' : ''); if (!t) return; Ton.klick();
   if (t === 'zu') { if (zustand === 'ende') { if (mit) insLobby(); else insMenu(); } else $('#blatt').hidden = true; } else if (t === 'fortsetzen') { $('#blatt').hidden = true; zustand = 'jagd'; } else if (t === 'abbruch' || t === 'menu') { if (mit) trennen(); insMenu(); }
-  else if (t === 'lobby') { if (mit) insLobby(); else insMenu(); } else if (t === 'mitnehmen') mitnehmenZeigen(); else if (t === 'kopieren') kopieren(); else if (t === 'einsetzen') einsetzen();
+  else if (t === 'lobby') { if (mit) insLobby(); else insMenu(); } else if (t === 'datenschutz') datenschutzZeigen(); else if (t === 'mitnehmen') mitnehmenZeigen(); else if (t === 'kopieren') kopieren(); else if (t === 'einsetzen') einsetzen();
   else if (t === 'laden') ladenZeigen(); else if (t === 'weiter') insMenu(wahl + 1); else if (t === 'nochmal') blenden(() => { zustand = 'menu'; weltLaden(wahl); menuKamera(0); jagdStart(); }, REVIERE[wahl].name);
   else if (t === 'loeschen') { if (!loeschen) { loeschen = true; e.target.textContent = 'Wirklich alles löschen? Nochmal tippen'; } else { const s = S.set; S = neu(); S.set = s; sichern(); gewehrBauen(); if (mit) trennen(); $('#blatt').hidden = true; insMenu(0); } }
 });

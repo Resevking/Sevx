@@ -68,6 +68,7 @@ Auf dem iPhone: in Safari **Teilen → Zum Home-Bildschirm**. Auf Android: im Br
 |---|---|
 | Neueste Fassung holen (beendet laufende Jagden) | `sudo bigfoot-update` |
 | Andere Adresse einstellen | `sudo bigfoot-update neue-adresse.ch` |
+| Ansprechperson auf der Datenschutzseite eintragen | `sudo bigfoot-kontakt "Vorname Name, mail@beispiel.ch"` |
 | Läuft es? | `systemctl status bigfoot` |
 | Was ist passiert? | `journalctl -u bigfoot -n 50` |
 | Neu starten | `sudo systemctl restart bigfoot` |

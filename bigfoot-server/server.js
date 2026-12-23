@@ -9,7 +9,7 @@ const PORT = +(process.env.PORT || 8080), HOST = process.env.HOST || '127.0.0.1'
 const LEER_NACH = 90000;
 
 /* ---------- Dateien des Spiels: einmal laden, dann aus dem Speicher ---------- */
-const ARTEN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const ARTEN = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 const dateien = new Map();
 /* Fingerabdruck des Spiels: Wer noch eine ältere Fassung offen hat, hätte andere Karten und muss erst neu laden */
 const FASSUNG = (() => { const h = createHash('sha256'); for (const f of fs.readdirSync(G.ORDNER).sort()) if (ARTEN[path.extname(f)]) h.update(f).update(fs.readFileSync(path.join(G.ORDNER, f))); return h.digest('hex').slice(0, 12); })();
@@ -17,6 +17,8 @@ for (const f of fs.readdirSync(G.ORDNER)) {
   const art = ARTEN[path.extname(f)]; if (!art) continue; let inhalt = fs.readFileSync(path.join(G.ORDNER, f));
   /* Daran erkennt das Spiel, dass es hier Lobbys gibt */
   if (f === 'index.html') { const s = inhalt.toString('utf8'), neu = s.replace(/<html\b/i, `<html data-server="an" data-fassung="${FASSUNG}"`); if (s === neu) throw new Error('index.html hat kein <html>'); inhalt = Buffer.from(neu); }
+  /* Wer hinter dem Spiel steht, wird auf dem Server eingestellt (KONTAKT), damit es nicht im öffentlichen Projekt steht */
+  if (f === 'datenschutz.html' && process.env.KONTAKT) inhalt = Buffer.from(inhalt.toString('utf8').replace(/<!--KONTAKT-->[\s\S]*?<!--\/KONTAKT-->/, process.env.KONTAKT.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])));
   dateien.set('/' + f, { inhalt, art, marke: '"' + createHash('sha256').update(inhalt).digest('base64url').slice(0, 20) + '"' });
 }
 /* Die Android-App zum Herunterladen und der Nachweis, dass Einladungslinks zu ihr gehören */

@@ -28,6 +28,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedDispatcher;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -42,7 +43,6 @@ import java.util.Collections;
  */
 public class MainActivity extends Activity {
   static final String HOST = "bigfoot.r2games.tech", START = "https://" + HOST + "/";
-  static final String DREI = "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js", SCHRIFT = "https://fonts.googleapis.com/css2?family=National+Park";
   static final int GEDULD = 12000, NOCHMAL = 60000;
 
   private final Handler uhr = new Handler(Looper.getMainLooper());
@@ -80,6 +80,8 @@ public class MainActivity extends Activity {
     webBauen();
     laden(getIntent());
     netz.registerDefaultNetworkCallback(netzRuf);
+    /* Ab Android 13 meldet das System die Zurück-Geste auf diesem Weg */
+    if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::zurueck);
   }
 
   private void webBauen() {
@@ -149,9 +151,7 @@ public class MainActivity extends Activity {
       return true;
     }
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
-      String u = r.getUrl().toString(), weg = r.getUrl().getPath();
-      if (u.equals(DREI)) return datei("three.min.js");
-      if (u.startsWith(SCHRIFT)) return datei("schrift.css");
+      String weg = r.getUrl().getPath();
       if (weg == null || !HOST.equals(r.getUrl().getHost())) return null;
       if (weg.startsWith("/_app/")) return datei(weg.substring(6));
       return ohneNetz ? datei("spiel" + (weg.equals("/") ? "/index.html" : weg)) : null;
@@ -192,6 +192,7 @@ public class MainActivity extends Activity {
     /* Daran erkennt das Spiel, dass es gerade kein Internet gibt */
     if (name.equals("spiel/index.html")) b = new String(b, StandardCharsets.UTF_8).replaceFirst("<html\\b", "<html data-server=\"offline\"").getBytes(StandardCharsets.UTF_8);
     String art = name.endsWith(".js") ? "text/javascript" : name.endsWith(".css") ? "text/css" : name.endsWith(".html") ? "text/html" : name.endsWith(".woff2") ? "font/woff2" : "text/plain";
+    if (name.equals("spiel/index.html")) art = "text/html";
     return new WebResourceResponse(art, name.endsWith(".woff2") ? null : "utf-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-store"), new ByteArrayInputStream(b));
   }
 
@@ -223,7 +224,8 @@ public class MainActivity extends Activity {
   @Override protected void onResume() { super.onResume(); web.onResume(); if (System.currentTimeMillis() - versucht > NOCHMAL) wiederOnline(false); }
   @Override protected void onDestroy() { uhr.removeCallbacksAndMessages(null); netz.unregisterNetworkCallback(netzRuf); web.destroy(); super.onDestroy(); }
   @SuppressWarnings("deprecation")
-  @Override public void onBackPressed() {
+  @Override public void onBackPressed() { zurueck(); }
+  private void zurueck() {
     web.evaluateJavascript("window.zurueckTaste ? zurueckTaste() : false", ja -> { if (!"true".equals(ja)) moveTaskToBack(true); });
   }
 }

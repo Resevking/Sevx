@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bigfoot-Jagd">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=National+Park:wght@500;700;800&display=swap">
 <style>
+@font-face{font-family:"National Park";font-weight:500 800;font-display:swap;src:url(schrift.woff2) format("woff2")}
 :root{color-scheme:dark;--wald:#14302a;--wald2:#1f463b;--moos:#8fb26a;--holz:#5b3620;--holz2:#7a4b2b;--creme:#f8e8bd;--matt:#c3cdb2;--orange:#ff6a1f;--dunkel:#2a1206;
   --o:env(safe-area-inset-top,0px);--u:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -299,7 +299,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 <div id="blitz"></div>
 <div id="blende"><svg><use href="#i-fuss"/></svg><p id="ladetext">Der Wald wird geladen …</p></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="three.min.js"></script>
 <script>if (!window.THREE) document.getElementById('ladetext').textContent = 'Die 3D-Technik konnte nicht geladen werden. Prüf deine Internetverbindung und lade neu.';</script>
 <script src="rechnen.js"></script>
 <script src="karten.js"></script>

@@ -155,6 +155,19 @@ T="\$(mktemp)"; cp "$ORT/spiel/bigfoot-server/einrichten.sh" "\$T"; bash "\$T" "
 UPDATE
 chmod 755 /usr/local/bin/bigfoot-update
 
+# ---------- Wer auf der Datenschutzseite als Ansprechperson steht ----------
+cat > /usr/local/bin/bigfoot-kontakt <<KONTAKT
+#!/usr/bin/env bash
+# Trägt ein, wer hinter dem Spiel steht:  sudo bigfoot-kontakt "Vorname Name, mail@beispiel.ch"
+[ "\$(id -u)" = 0 ] || exec sudo "\$0" "\$@"
+[ -n "\${1:-}" ] || { echo 'So geht es:  sudo bigfoot-kontakt "Vorname Name, mail@beispiel.ch"'; exit 1; }
+K="\$(printf '%s' "\$*" | tr -d '"\\\\\n\r')"
+mkdir -p "$DATEN"; touch "$DATEN/einstellungen"; sed -i '/^KONTAKT=/d' "$DATEN/einstellungen"
+printf 'KONTAKT="%s"\n' "\$K" >> "$DATEN/einstellungen"
+systemctl restart bigfoot && echo "Eingetragen. So steht es jetzt auf der Seite /datenschutz.html: \$K"
+KONTAKT
+chmod 755 /usr/local/bin/bigfoot-kontakt
+
 # ---------- Fertig? ----------
 IP="$(ip -4 route get 1.1.1.1 2>/dev/null | sed -nE 's/.* src ([0-9.]+).*/\1/p' | head -1 || true)"
 if [ "$DOMAIN" = ohne-domain ]; then

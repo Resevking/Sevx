@@ -12,6 +12,7 @@
     android:allowBackup="true"
     android:appCategory="game"
     android:hardwareAccelerated="true"
+    android:enableOnBackInvokedCallback="true"
     android:usesCleartextTraffic="false">
     <activity
       android:name=".MainActivity"
