@@ -51,7 +51,7 @@ const wen = id => (spielerVon(id) ? 'den ' + gebeugt(id) : 'jemanden'), dem = id
 const kameraden = () => (mit && jagd ? [...mit.spieler.values()].filter(m => m.k) : []);
 
 /* ---------- Verbindung ---------- */
-const FEHLER = { unbekannt: 'Diese Lobby gibt es nicht. Stimmt der Code?', voll: 'Die Lobby ist schon voll.', zuviel: 'Zu viele Versuche. Warte eine Minute.', server: 'Der Server ist gerade voll. Versuch es später nochmal.', alt: 'Die Lobby gibt es nicht mehr.', neu: 'Das Spiel wurde erneuert. Lade die Seite neu.' };
+const FEHLER = { unbekannt: 'Diese Lobby gibt es nicht. Stimmt der Code?', voll: 'Die Lobby ist schon voll.', zuviel: 'Zu viele Versuche. Warte eine Minute.', server: 'Der Server ist gerade voll. Versuch es später nochmal.', alt: 'Die Lobby gibt es nicht mehr.' };
 const funk = { ws: null, warte: [], versuche: 0, uhr: 0, status: '', gewollt: false };
 function senden(...n) { if (funk.ws?.readyState === 1) funk.ws.send(JSON.stringify(n)); }
 function verbinden(...zuerst) {
@@ -62,17 +62,22 @@ function verbinden(...zuerst) {
 }
 function abgerissen() {
   funk.ws = null; if (!funk.gewollt) return; clearTimeout(funk.uhr);
-  if (++funk.versuche > 14) { const war = mit; trennen(); if (war && zustand !== 'menu') insMenu(); lobbyHinweis('Keine Verbindung zum Server. Prüf dein Internet und versuch es nochmal.'); return; }
+  if (++funk.versuche > 14) { abschied('Keine Verbindung zum Server. Prüf dein Internet und versuch es nochmal.'); return; }
   if (mit) { mit.weg = true; if (zustand === 'jagd') melden('Verbindung weg. Ich versuche es wieder …', 4); else lobbyHinweis('Verbindung weg. Ich versuche es wieder …'); }
   funk.uhr = setTimeout(() => { if (funk.gewollt) mit ? verbinden('wieder', mit.code, mit.marke) : verbinden('liste'); }, Math.min(5000, 600 * funk.versuche));
 }
 function trennen() { funk.gewollt = false; clearTimeout(funk.uhr); if (funk.ws) { funk.ws.onclose = null; senden('raus'); funk.ws.close(); funk.ws = null; } funk.versuche = 0; mit = null; try { sessionStorage.removeItem('bigfoot-lobby'); } catch { /* egal */ } }
+/* Die Lobby ist weg: zurück ins Menü und sagen, warum */
+function abschied(text) {
+  const war = zustand; trennen(); if (war === 'menu') { if (menuBild === 'lobby') { lobbyFuellen(text); lobbyLager(); } return; } if (war === 'ende') return;
+  insMenu(); setTimeout(() => zustand === 'menu' && blatt('Lobby verloren', `<p style="margin-bottom:18px">${text}</p><button class="haupt" data-tu="zu">Alles klar</button>`), 1100);
+}
 const steckbrief = () => ({ name: S.name, figur: S.figur, stufen: AUSRUESTUNG.map(a => stufe(a.id)) });
 const ichMelden = () => senden('ich', steckbrief());
 
 const NACHRICHT = {
   liste(l) { funk.liste = l; if (menuBild === 'lobby' && !mit) lobbyListe(); },
-  fehler(was) { const t = FEHLER[was] || 'Das hat nicht geklappt.'; if (was === 'alt' || was === 'neu') { const war = zustand; trennen(); if (war !== 'menu') insMenu(); } lobbyHinweis(t); if (menuBild === 'lobby') lobbyFuellen(t); },
+  fehler(was) { const t = FEHLER[was] || 'Das hat nicht geklappt.'; if (was === 'alt') abschied(t); else if (menuBild === 'lobby') lobbyFuellen(t); },
   du(id, marke, code) { mit ||= { spieler: new Map(), snaps: [] }; Object.assign(mit, { id, marke, code, weg: false }); try { sessionStorage.setItem('bigfoot-lobby', JSON.stringify([code, marke, Date.now()])); } catch { /* egal */ } },
   lobby(d) {
     if (!mit) return; const alt = mit.spieler; Object.assign(mit, { code: d.code, offen: d.offen, leiter: d.leiter, revier: d.revier, laeuft: d.laeuft }); mit.spieler = new Map();
@@ -142,7 +147,7 @@ function kameradenZeigen(dt) {
   for (const m of kameraden()) {
     const y = Math.max(welt.hoehe(m.x, m.z), WASSER - 0.9), w = m.blick + Math.PI, d = Math.hypot(m.x - sp.x, m.z - sp.z); m.k.wurzel.position.set(m.x, y, m.z); m.k.wurzel.rotation.y = w;
     const alt = Math.floor(m.k.stand.phase / Math.PI); bewegeFigur(m.k, zeit, dt, { v: m.v, schleicht: m.schleicht, liegt: m.liegt, nick: m.nick }); if (Math.floor(m.k.stand.phase / Math.PI) !== alt && d < 22) ortTon('stampf', m.x, m.z, m.v > 5 ? 0.16 : 0.07);
-    schattenSetzen(m); m.schatten.visible = !thermo; m.schild.position.set(m.x, y + (m.liegt ? 1.35 : 2.2), m.z); const g = klemm(d / 9, 0.75, 3.4); m.schild.scale.set(1.28 * g, 0.24 * g, 1); m.schild.visible = !thermo; m.schild.material.opacity = m.weg ? 0.35 : klemm(1.6 - d / 70, 0.35, 1);
+    schattenSetzen(m); m.schatten.visible = !thermo; m.schild.position.set(m.x, y + (m.liegt ? 1.35 : 2.2), m.z); const g = klemm(d / 6.5, 0.55, 3.4); m.schild.scale.set(1.28 * g, 0.24 * g, 1); m.schild.visible = !thermo && !inKlauen(); m.schild.material.opacity = m.weg ? 0.35 : klemm(1.6 - d / 70, 0.35, 1);
     /* Der Lichtkegel ist gemalt: Echte Lampen für alle wären für Handys zu teuer */
     const an = nacht * (m.liegt || m.dunkel || thermo ? 0 : 1), seite = Math.abs(Math.sin(winkelDiff(Math.atan2(sp.x - m.x, sp.z - m.z), w))); m.k.kegel.material.opacity = an * (0.1 + 0.16 * seite); m.k.kegel.visible = an > 0.02;
     const l = 7.5, fx = m.x + Math.sin(w) * l, fz = m.z + Math.cos(w) * l; m.fleck.visible = an > 0.02 && m.nick < 0.25; m.fleck.position.set(fx, Math.max(welt.hoehe(fx, fz), WASSER) + 0.06, fz); m.fleck.quaternion.setFromUnitVectors(HOCH, welt.neigung(fx, fz, v3)).multiply(drehQ.setFromAxisAngle(HOCH, w)); m.fleck.scale.set(2.1, 1, 3.9); m.fleck.material.opacity = an * 0.5;
@@ -163,6 +168,7 @@ function schnappen(t, w, sl, uhr, tiere) {
 }
 const zahlen = (a, b, f) => a + (b - a) * f, drehung = (a, b, f) => a + winkelDiff(b, a) * f;
 function netzSchritt(dt) {
+  if (!mit) return; // Lobby gerade verlassen, das Menü kommt gleich
   const l = mit.snaps; mit.seit = (mit.seit || 0) + dt; ichSenden();
   for (const t of jagd.tiere) if (t.soll) { const [x, z, w, v, schlaf] = t.soll, k = klemm(dt * 5, 0, 1); if (Math.hypot(t.x - x, t.z - z) > 12) { t.x = x; t.z = z; } t.x = misch(t.x, x, k); t.z = misch(t.z, z, k); t.w = drehung(t.w, w, k); t.v = v; if (schlaf || !(t.schlaf > 1)) t.schlaf = schlaf; else t.schlaf -= dt * 20; }
   if (tier.zustand === 'packen' || tier.zustand === 'werfen') tier.zt -= dt;
@@ -201,7 +207,7 @@ const MIT_EREIGNIS = {
   schuss(id, x, y, z) {
     const m = spielerVon(id); if (!m?.k) return; ortTon('pfeilschuss', m.x, m.z, 0.9); const p = bauePfeil(), r = new T.Vector3(x, y, z); p.position.set(m.x, m.k.wurzel.position.y + 1.45, m.z).addScaledVector(r, 0.9); p.lookAt(v3.copy(p.position).add(r)); welt.szene.add(p); jagd.fliegend.push({ m: p, r: r.multiplyScalar(PFEIL_TEMPO), weg: 0, fremd: true });
   },
-  liegt(id) { if (id !== sp.id) { melden(`${wer(id)} liegt am Boden! Hilf ${dem(id)} auf!`, 3.5); Ton.au(); } },
+  liegt(id) { if (id !== sp.id) { melden(`${wer(id)} liegt am Boden! Lauf hin und hilf!`, 3.5); Ton.au(); } },
   auf(id, von) { if (id === sp.id) { hinfallen(false); melden(`${wer(von)} hat dir aufgeholfen!`, 3); } else melden(von === sp.id ? `Du hast ${dem(id)} aufgeholfen!` : `${wer(id)} ist wieder auf den Beinen.`, 3); Ton.fund(); },
   lager(id, x, z) { if (id === sp.id) { sp.x = x; sp.z = z; sp.vx = sp.vz = 0; hinfallen(false); const s = $('#schwarz'); s.classList.add('an'); setTimeout(() => s.classList.remove('an'), 900); melden('Du wachst im Lager auf. Zurück zu den anderen!', 3.5); } else melden(`${wer(id)} ist im Lager aufgewacht.`, 3); },
   zurueck(x, z) { sp.x = x; sp.z = z; sp.vx = sp.vz = 0; },

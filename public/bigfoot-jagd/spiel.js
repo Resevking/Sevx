@@ -419,7 +419,8 @@ function jagdStart(alt, netz) {
   if (alt) {
     fahrt = 0; Object.assign(jagd, alt.jagd); Object.assign(sp, alt.sp); tier.leben = alt.leben; if (tier.leben < tier.max) { $('#wach').hidden = false; wachBalken(); }
   } else $('#wach').hidden = !(netz && tier.leben < tier.max);
-  if (stufe('pfeil') + stufe('lader') >= 4) jagd.pfeile = Math.max(jagd.pfeile, 10);
+  /* Mit guter Ausrüstung passt mehr in die Tasche; zusammen zählt der Server die Pfeile */
+  if (!netz && stufe('pfeil') + stufe('lader') >= 4) jagd.pfeile = Math.max(jagd.pfeile, 10);
   kamera.fov = W < H ? 76 : 62; $('#rohr').hidden = true; $('#hud').classList.remove('zoom'); $('#waerme').hidden = true; $('#kreuz').hidden = false; $('#ziel').classList.remove('an'); $('#wWaerme').classList.remove('an'); $('#hilfe').hidden = true;
   herzen(); anzeigePfeile(); stickRuhe(); groesse();
   if (!alt) melden(`${welt.revier.name}: ${netz ? 'Findet' : 'Finde'} ${tier.o.wen}!`, 3.5);
@@ -634,7 +635,7 @@ function pausieren() {
   if (mit) { if (!$('#blatt').hidden) return; loslassen(); $('#zurufe').hidden = true; blatt('Kurze Pause', `<p style="color:var(--matt);margin-bottom:14px">Die anderen jagen weiter, und er auch. Pass auf dich auf!</p><div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd und Lobby verlassen</button></div>${einstellungen()}`, false); document.exitPointerLock?.(); return; }
   zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); }
 $('#blatt').addEventListener('click', e => {
-  const k = e.target.closest('[data-kauf]'); if (k) { const a = AUSRUESTUNG.find(q => q.id === k.dataset.kauf), s = stufe(a.id), p = a.preis[s]; if (p !== undefined && S.geld >= p) { S.geld -= p; S.stufen[a.id] = s + 1; Ton.start(); Ton.kauf(); sichern(); ladenZeigen(); $('#geld').textContent = dollar(S.geld); } return; }
+  const k = e.target.closest('[data-kauf]'); if (k) { const a = AUSRUESTUNG.find(q => q.id === k.dataset.kauf), s = stufe(a.id), p = a.preis[s]; if (p !== undefined && S.geld >= p) { S.geld -= p; S.stufen[a.id] = s + 1; Ton.start(); Ton.kauf(); sichern(); if (mit) ichMelden(); ladenZeigen(); $('#geld').textContent = dollar(S.geld); } return; }
   const w = e.target.closest('.schalter'); if (w) { const an = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', an); S.set[w.id === 'eHilfe' ? 'hilfe' : 'fein'] = an; if (w.id === 'eFein') { dichte = dichteMax(); groesse(); } sichern(); return; }
   const t = e.target.closest('[data-tu]')?.dataset.tu || (e.target.id === 'blatt' && $('#blatt [data-tu=zu]') ? 'zu' : ''); if (!t) return; Ton.klick();
   if (t === 'zu') { if (zustand === 'ende') { if (mit) insLobby(); else insMenu(); } else $('#blatt').hidden = true; } else if (t === 'fortsetzen') { $('#blatt').hidden = true; zustand = 'jagd'; } else if (t === 'abbruch' || t === 'menu') { if (mit) trennen(); insMenu(); }

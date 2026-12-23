@@ -62,10 +62,9 @@ class Lobby {
   }
   anfangen(p, amStart) {
     const i = p.id, w = p.werte; Object.assign(p, { x: G.LAGER.start[0] + (i % 2) * 1.6, z: G.LAGER.start[1] + (i - 1.5) * 1.5, blick: Math.PI / 2, nick: 0, hoch: 1.68, v: 0, laerm: 0, halb: 0.6, schleicht: false, dunkel: false, herzen: w.weste, schonung: 0, liegt: false, liegtUhr: 0, hilfe: 0, hilft: -1,
-      pfeile: this.volleTasche(p), koeder: w.koeder, netz: w.netz, nr: 0, schuesse: new Map(), letzterSchuss: 0, letzterRuf: 0, letzterZuruf: 0, strafe: 0, treffer: 0, geholfen: 0, verletzt: false, heilUhr: 0, letztes: Date.now(), da: false, bereit: false, aus: [] });
+      pfeile: p.stufen.pfeil + p.stufen.lader >= 4 ? 10 : G.PFEILE, koeder: w.koeder, netz: w.netz, nr: 0, schuesse: new Map(), letzterSchuss: 0, letzterRuf: 0, letzterZuruf: 0, strafe: 0, treffer: 0, geholfen: 0, verletzt: false, heilUhr: 0, letztes: Date.now(), da: false, bereit: false, aus: [] });
     if (!this.jaeger.includes(p)) this.jaeger.push(p); this.jaegerListe.push(p); if (!amStart) p.schonung = 3;
   }
-  volleTasche(p) { return p.stufen.pfeil + p.stufen.lader >= 4 ? 10 : G.PFEILE; }
   tierBild() { const t = this.t; return tiefRund([t.x, t.z, t.w, t.v, G.ZUSTAENDE.indexOf(t.zustand), Math.min(99, t.zt), t.sink, t.leben, t.max, t.aufmerk, (t.starr > 0 ? 1 : 0) | (t.guckt ? 2 : 0) | (t.erkannt ? 4 : 0) | (t.frisch ? 8 : 0) | (t.nass ? 16 : 0) | (t.ufer ? 32 : 0) | (t.frisst ? 64 : 0), t.opfer?.id ?? -1]); }
   schickeWelt(p) {
     this.an(p, 'los', { revier: this.revier, seed: this.seed, zeit: rund(this.zeit), dauer: rund(this.dauer), w: this.tierBild(), gefunden: this.wesen.gefunden, spuren: this.spuren.map(([x, z, w, s, t]) => tiefRund([x, z, w, s, this.dauer - t])), funde: this.wesen.funde.filter(f => f.da).map(f => tiefRund([f.id, f.art, f.x, f.z, f.w])),
@@ -102,13 +101,14 @@ class Lobby {
   }
   ende(grund) {
     if (this.zustand !== 'jagd') return; this.schickeBilder(); const d = { fang: rund(this.fang || this.dauer), gefunden: this.wesen.gefunden, x: rund(this.t.x), z: rund(this.t.z), spieler: this.jaeger.map(p => [p.id, p.treffer, p.verletzt ? 1 : 0, p.geholfen, p.strafe]) };
-    this.zustand = 'lager'; for (const p of this.spieler.values()) { this.an(p, 'ende', grund, d); p.bereit = p.da = false; } this.welt = this.wesen = this.tiere = null; this.jaeger = []; this.jaegerListe = []; this.bilder = []; this.spuren = []; this.koUhr = 0; this.rundruf();
+    this.zustand = 'lager'; for (const p of this.spieler.values()) { this.an(p, 'ende', grund, d); p.bereit = p.da = false; } this.welt = this.wesen = this.tiere = null; this.jaeger = []; this.jaegerListe = []; this.bilder = []; this.spuren = []; this.koUhr = 0; for (const p of this.spieler.values()) if (p.spaeter) { Object.assign(p, p.spaeter); p.spaeter = null; } this.rundruf();
   }
 
   /* ---------- Was die Handys schicken ---------- */
   nachricht(p, n) {
     const art = n[0];
-    if (art === 'ich') { if (this.zustand === 'lager') { Object.assign(p, this.pruefeBrief(n[1])); this.rundruf(); } return; }
+    /* Neue Figur oder Ausrüstung: mitten in der Jagd gilt sie erst ab der nächsten */
+    if (art === 'ich') { const b = this.pruefeBrief(n[1]); if (this.zustand === 'lager') { Object.assign(p, b); this.rundruf(); } else p.spaeter = b; return; }
     if (art === 'raus') { const ws = p.ws; this.raus(p); if (ws) ws.spieler = null; return; }
     if (p.id === this.leiter && this.zustand === 'lager') {
       if (art === 'revier' && Number.isInteger(n[1]) && G.REVIERE[n[1]]) { this.revier = n[1]; return this.rundruf(); }
