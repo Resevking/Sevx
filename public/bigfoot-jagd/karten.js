@@ -18,7 +18,7 @@ const KARTEN = {
     orte: [
       { art: 'saegewerk', name: 'Das alte Sägewerk', kurz: 'Sägewerk', x: -86, z: -28, w: 0.5 }, { art: 'hochsitz', name: 'Der Hochsitz', kurz: 'Hochsitz', x: 22, z: 42, w: 2.6 },
       { art: 'baumriese', name: 'Der gefallene Riese', kurz: 'Gefallener Riese', x: -22, z: -46, w: 0.45 }, { art: 'baerenstein', name: 'Der Bärenstein', kurz: 'Bärenstein', x: -190, z: -22, w: 0 },
-      { art: 'kahlschlag', name: 'Der Kahlschlag', kurz: 'Kahlschlag', x: -130, z: 44, w: 0 }, { art: 'teich', name: 'Der Forellenteich', kurz: 'Forellenteich', x: 8, z: 118, w: 0 },
+      { art: 'kahlschlag', name: 'Der Kahlschlag', kurz: 'Kahlschlag', x: -130, z: 44, w: 0 }, { art: 'huette', name: 'Die Köhlerhütte', kurz: 'Köhlerhütte', x: -114, z: -80, w: 2.2 }, { art: 'teich', name: 'Der Forellenteich', kurz: 'Forellenteich', x: 8, z: 118, w: 0 },
     ],
     dichte: 0.0135, wald: [[-20, -30, 30, 1.7], [-160, 30, 26, 1.7], [-96, -100, 40, 1.8], [0, 60, 30, 1.4]], beginn: [-70, 10, 30],
   },
@@ -80,20 +80,25 @@ const KARTEN = {
       { art: 'felsentor', name: 'Das Felsentor', kurz: 'Felsentor', x: -50, z: 1, w: -1.03 }, { art: 'gerippe', name: 'Das Riesengerippe', kurz: 'Gerippe', x: -118, z: 14, w: 0.35 },
       { art: 'truemmer', name: 'Das zerstörte Lager', kurz: 'Zerstörtes Lager', x: -74, z: -112, w: 0.6 }, { art: 'felsnadeln', name: 'Die Felsnadeln', kurz: 'Felsnadeln', x: -70, z: 78, w: 0 },
       { art: 'stollen', name: 'Der alte Stollen', kurz: 'Stollen', x: 26.5, z: 128, w: -Math.PI / 2 }, { art: 'hoehle', name: 'Die Höhle des Alphas', kurz: 'Höhle', x: -269, z: 14, w: Math.PI / 2 },
-      { art: 'schwarzstein', name: 'Der schwarze Stein', kurz: 'Schwarzer Stein', x: -207, z: -92, w: 0 },
+      { art: 'schwarzstein', name: 'Der schwarze Stein', kurz: 'Schwarzer Stein', x: -207, z: -92, w: 0 }, { art: 'huette', name: 'Die letzte Hütte', kurz: 'Letzte Hütte', x: -166, z: -22, w: 0.3 },
     ],
     glut: [[[-150, 8], [-164, 14], [-176, 8], [-190, 22], [-206, 26], [-222, 36]], [[-206, 26], [-214, 6], [-228, -8]], [[-54, -112], [-66, -128], [-86, -132]], [[-44, 112], [-30, 124], [-24, 140]]],
     dichte: 0.0105, wald: [[-96, -128, 30, 1.3], [40, 0, 40, 1.3]], beginn: [-100, 6, 22],
   },
 };
 
+/* ---------- Häuser zum Verschanzen ----------
+   hx, hz: halbe Breite und Tiefe. tuer: [Wand, Stelle, Breite], fenster_: Liste davon. Wand 0 ist vorn, 1 rechts, 2 hinten, 3 links.
+   kiste: Pfeilkiste im Haus. lx, lz: Lage zum Ort. stil: wie es aussieht. */
+const HAUSFORM = { hx: 2.7, hz: 2.2, hoch: 2.7, tuer: [0, -0.95, 1.5], fenster_: [[0, 1.4, 1.1], [1, 0.2, 1.3], [3, -0.2, 1.3]], kiste: [1.95, -1.5], stil: 'block' };
+
 /* Steht unter der Karte im Menü */
 const KARTENTEXT = {
-  tannental: 'Ein langes Tal mit einem Bach und dichten Tannen. Der Lauerer kennt hier jeden Baum. Bleib am Weg und schau hinter die Stämme.',
-  nebelsee: 'Ein großer See mit einer Insel, dazu 13 Steinmänner. Zähl sie gut: Einer davon ist vielleicht keiner.',
-  schwarzmoor: 'Ein Labyrinth aus Tümpeln. Auf den Bretterwegen kommst du schnell voran, aber darunter schwimmt etwas.',
-  frostkamm: 'Zwei Hochebenen, verbunden durch einen engen Pass. In der Station und beim Flugzeug findest du Pfeile.',
-  blutmond: 'Eine Schlucht mit Seitenarmen. Raus kommst du nur, wie du hineingekommen bist. Ganz im Westen liegt seine Höhle.',
+  tannental: 'Ein langes Tal mit einem Bach und dichten Tannen. Der Lauerer kennt hier jeden Baum. Bleib am Weg und schau hinter die Stämme. Tief im Wald steht die Köhlerhütte.',
+  nebelsee: 'Ein großer See mit einer Insel, dazu 13 Steinmänner. Zähl sie gut: Einer davon ist vielleicht keiner. Im Bootshaus kannst du dich verschanzen.',
+  schwarzmoor: 'Ein Labyrinth aus Tümpeln. Auf den Bretterwegen kommst du schnell voran, aber darunter schwimmt etwas. Das Pfahlhaus hat eine Tür, die hält.',
+  frostkamm: 'Zwei Hochebenen, verbunden durch einen engen Pass. In der Station kannst du dich verschanzen, dort und beim Flugzeug liegen Pfeile.',
+  blutmond: 'Eine Schlucht mit Seitenarmen. Raus kommst du nur, wie du hineingekommen bist. Ganz im Westen liegt seine Höhle, auf halbem Weg die letzte Hütte.',
 };
 
 /* ---------- Woran man an den Orten hängen bleibt ----------
@@ -107,18 +112,19 @@ const ORTFORM = {
   baerenstein: { r: 9, flach: 1, kiste: [5.6, 3.4], teile: [['r', 0, 0, 4.4, 6.2], ['r', 5, -3, 1.6, 2.1], ['r', -4.6, 3.6, 1.9, 2.4]] },
   kahlschlag: { r: 27, flach: 0, teile: [['b', 6, -5, 3.6, 1.1, 0.7, 1.4], ['b', -9, 8, 3.6, 1.1, 2.1, 1.4]] },
   teich: { r: 6, flach: 0, teile: [] },
-  bootshaus: { r: 9, flach: 1, kiste: [4.6, -1.6], teile: [['b', -2.9, 0, 0.12, 2.6, 0, 3], ['b', 2.9, 0, 0.12, 2.6, 0, 3], ['b', 0, -2.6, 2.9, 0.12, 0, 3], ['b', 0, 0.2, 0.75, 1.9, 0, 0.8]] },
+  bootshaus: { r: 10, flach: 1, haus: { stil: 'bretter' }, teile: [['b', 6.8, 3.6, 0.75, 1.9, 0.5, 0.8]] },
+  huette: { r: 9, flach: 1, haus: {}, teile: [['b', -4.4, 1, 0.7, 1.6, 0.1, 1.2]] },
   steinkreis: { r: 14, flach: 1, teile: [...kreis(9, 9, (a, i, r) => ['b', Math.sin(a) * r, Math.cos(a) * r, 0.75, 0.38, a, 2.7 + (i % 3) * 0.5]), ['b', 0, 0, 1.5, 0.8, 0.4, 0.9]] },
   kapelle: { r: 13, flach: 1, kiste: [0, -3.4], teile: [['b', -3.2, 0, 0.35, 5, 0, 3.4], ['b', 3.2, -1.6, 0.35, 3.4, 0, 2.6], ['b', 0, -5, 3.2, 0.35, 0, 4.2], ['b', -2.2, 5, 1.1, 0.35, 0, 3.6], ['b', -4.6, 5.6, 1.4, 1.4, 0, 8]] },
   insel: { r: 7, flach: 0, kiste: [2.4, 2.6], teile: [['r', 0, -2, 0.7, 2.6]] },
   ertrunken: { r: 0, flach: 0, teile: [] },
   steinmann: { r: 2.4, flach: 0, teile: [['r', 0, 0, 0.55, 2.35]] },
-  pfahlhaus: { r: 0, flach: 0, kiste: [4.4, 2.9], teile: [['b', 0.4, -1.2, 2.5, 0.12, 0, 2.6], ['b', -2.1, 0.9, 0.12, 2.1, 0, 2.6], ['b', 2.9, 0.9, 0.12, 2.1, 0, 2.6], ['b', -1.2, 3, 0.9, 0.12, 0, 2.6], ['b', 2, 3, 0.9, 0.12, 0, 2.6]] },
+  pfahlhaus: { r: 0, flach: 0, haus: { lx: 0.4, lz: 0.3, hx: 2.5, hz: 2.1, stil: 'bretter', eben: 0 }, teile: [] },
   mooreiche: { r: 9, flach: 1, teile: [['r', 0, 0, 1.5, 9]] },
   torfstich: { r: 11, flach: 1, kiste: [-1.5, 4.4], teile: [['b', -4, -2.6, 2.2, 0.8, 0.1, 1.5], ['b', 2, -4, 2.2, 0.8, -0.2, 1.5], ['b', 5.6, 1.6, 2.2, 0.8, 1.4, 1.5], ['b', -5.4, 3.4, 1, 0.6, 0.6, 1]] },
   wrack: { r: 0, flach: 0, teile: [['b', 0, 0, 0.9, 2.6, 0, 1.2]] },
   kraehenbaum: { r: 7, flach: 0, teile: [['r', 0, 0, 0.8, 7]] },
-  station: { r: 14, flach: 1, kiste: [0.6, 3.6], teile: [['b', -4.4, -1, 3.1, 1.3, 0, 2.7], ['b', 4.6, -3, 3.1, 1.3, 0.5, 2.7], ['r', 7.6, 5, 0.5, 9], ['b', -5.5, 5.2, 1.1, 0.7, 0.3, 1.1]] },
+  station: { r: 14, flach: 1, haus: { lx: -4.4, lz: -1, hx: 3.1, hz: 1.5, hoch: 2.6, stil: 'container', tuer: [0, -1.3, 1.4], fenster_: [[0, 1.5, 1.1], [2, -1.2, 1.1], [1, 0, 1]], kiste: [2.4, -0.75] }, teile: [['b', 4.6, -3, 3.1, 1.3, 0.5, 2.7], ['r', 7.6, 5, 0.5, 9], ['b', -5.5, 5.2, 1.1, 0.7, 0.3, 1.1]] },
   flugzeug: { r: 11, flach: 1, kiste: [3.4, 3.8], teile: [['b', 0, 0, 1.05, 4.6, 0, 2.3], ['b', -4.6, -0.4, 3.4, 0.75, 0.12, 0.9], ['b', 6.6, 2.2, 2.6, 0.75, -0.5, 0.7]] },
   eistor: { r: 9, flach: 0, teile: [['r', -5.2, 0, 1.7, 7], ['r', 5.2, 0, 1.9, 7]] },
   eisnadeln: { r: 19, flach: 0, teile: [[0, 0, 1.7, 8], [4.6, -3.4, 1.1, 5], [-4.4, -3, 1.2, 6], [2.8, 6, 1.3, 6.5], [-6.4, 5, 1.5, 7], [9.6, 3.6, 1.4, 6], [-11, -4, 1.2, 4.6], [-1.6, -9.6, 1.4, 7], [8.6, -9.4, 1.1, 4.4], [-9.4, 11, 1, 4.2], [4.4, 13, 1.2, 5.4], [14, -3, 0.9, 3.6], [-15, 3, 0.9, 3.8]].map(q => ['r', ...q]) },
@@ -132,3 +138,17 @@ const ORTFORM = {
   hoehle: { r: 13, flach: 1, teile: [['r', -5.4, 7, 2.2, 4], ['r', 5.8, 7.2, 2.4, 4.4]] },
   schwarzstein: { r: 9, flach: 1, teile: [['r', 0, 0, 1.6, 6], ...kreis(6, 5.6, (a, i, r) => ['r', Math.sin(a) * r, Math.cos(a) * r, 0.5, 1.2])] },
 };
+
+/* ---------- Alles größer ----------
+   Die Karten oben sind im kleinen Maßstab gezeichnet. Hier werden sie vom Lager aus gestreckt: fast doppelt so viel Fläche.
+   Die Orte selbst bleiben so groß, wie sie sind, nur die Wege dazwischen werden länger. */
+const WEITE = 1.4;
+for (const K of Object.values(KARTEN)) {
+  const X = x => 80 + (x - 80) * WEITE, Z = z => z * WEITE, punkt = ([x, z]) => [X(x), Z(z)], rund = ([x, z, r, ...rest]) => [X(x), Z(z), r * WEITE, ...rest];
+  K.gebiet = K.gebiet.map(([a, b, c, d, r]) => [X(a), Z(b), X(c), Z(d), r * WEITE]);
+  for (const n of ['huegel', 'wasser', 'flach', 'inseln', 'eis', 'wald']) if (K[n]) K[n] = K[n].map(rund);
+  K.beginn = rund(K.beginn); K.wege = K.wege.map(p => p.map(punkt)); if (K.glut) K.glut = K.glut.map(p => p.map(punkt)); if (K.bach) K.bach.punkte = K.bach.punkte.map(punkt);
+  /* Brücken mit Geländer bleiben so kurz, wie sie waren */
+  K.stege = K.stege.map(([a, b, c, d, breit, gel]) => { let p = [X(a), Z(b), X(c), Z(d)]; if (gel) { const mx = (p[0] + p[2]) / 2, mz = (p[1] + p[3]) / 2; p = p.map((v, i) => (i % 2 ? mz : mx) + (v - (i % 2 ? mz : mx)) / WEITE); } return [...p, breit, gel]; });
+  K.orte = K.orte.map(o => ({ ...o, x: X(o.x), z: Z(o.z) }));
+}

@@ -286,12 +286,13 @@ function baueWelt(revier, seed, fein) {
 
   /* ---------- Lager ---------- */
   const stelle = (m, x, z, ry = 0) => { m.position.set(x, hoehe(x, z), z); m.rotation.y = ry; g.add(m); return m; };
-  stelle(baueHuette(), ...LAGER.huette, -Math.PI / 2 + 0.25);
+  /* Häuser: Die Tür schwingt, und die Bretter davor zeigen, wie viel sie noch aushält */
+  w.lichter = []; for (const h of w.haeuser) { h.bild = baueHaus(h, w); g.add(h.bild.gruppe); }
   w.feuer = stelle(baueFeuer(), ...LAGER.feuer);
   stelle(baueKiste(), ...LAGER.kiste, -1.9);
   stelle(baueSchild(revier.name), ...LAGER.schild, Math.PI / 2 - 0.5);
   /* Stege, Pfeilkisten und die besonderen Orte dieser Karte (orte.js) */
-  w.lichter = [];
+  w.lichter ||= [];
   for (const s of w.stege) g.add(new T.Mesh(baueSteg(s, grund, revier), stoff()));
   for (const [x, z] of w.kisten.slice(1)) stelle(baueKiste(), x, z, zu() * TAU);
   for (const o of w.orte) { const m = baueOrt(o, w, revier); if (m) { m.position.set(o.x, o.y, o.z); m.rotation.y = o.w; g.add(m); } }
@@ -331,8 +332,10 @@ function baueWelt(revier, seed, fein) {
     w.lampe.intensity = w.lampeSoll * w.flacker; w.licht.ld.value.copy(vorn); w.licht.li.value = w.lampe.intensity;
     w.feuerLicht.intensity = w.feuerSoll * (0.85 + Math.sin(zeit * 11) * 0.08 + Math.sin(zeit * 17.3) * 0.07);
     frust.setFromProjectionMatrix(pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
-    for (const l of w.lichter) l(zeit, heiss ? 0 : dunkel, p); for (const [st, f] of glutStoffe) st.color.copy(f).multiplyScalar(0.75 + 0.25 * Math.sin(zeit * 1.3 + f.g * 9) * Math.sin(zeit * 0.7));
-    const weit = revier.sicht[1] + 40;
+    for (const l of w.lichter) l(zeit, heiss ? 0 : dunkel, p);
+    const schwung = klemm(zeit - (w.zuletzt ?? zeit), 0, 1) * 5.5; w.zuletzt = zeit;
+    for (const h of w.haeuser) { const b = h.bild, tr = h.tuer, soll = tr.zu ? 0 : 1.85; b.tuer.visible = !tr.kaputt; b.truemmer.visible = tr.kaputt; b.tuer.rotation.y += klemm(soll - b.tuer.rotation.y, -schwung, schwung); b.bretter.forEach((m, i) => { m.visible = tr.zu && tr.hp - 2 > i; }); b.vorrat.forEach((m, i) => { m.visible = h.bretter > i; }); } for (const [st, f] of glutStoffe) st.color.copy(f).multiplyScalar(0.75 + 0.25 * Math.sin(zeit * 1.3 + f.g * 9) * Math.sin(zeit * 0.7));
+    const weit = revier.sicht[1] + 30;
     for (const s of w.stuecke) s.m.visible = s.kugel.center.distanceTo(p) < weit && frust.intersectsSphere(s.kugel);
   };
 

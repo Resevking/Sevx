@@ -105,7 +105,7 @@ const fussBild = (() => {
   return Object.assign(new T.CanvasTexture(c), { anisotropy: 8 });
 })();
 
-const ABDR = 340;
+const ABDR = 600;
 function baueAbdruecke() {
   const g = new T.PlaneGeometry(0.62, 0.98).rotateX(-Math.PI / 2).rotateY(Math.PI), geburt = new T.InstancedBufferAttribute(new Float32Array(ABDR).fill(-9999), 1);
   g.setAttribute('geburt', geburt);
@@ -220,10 +220,16 @@ const EREIGNIS = {
   koeder(id, x, z) { const m = baueKoeder(); jagd.koeder.push({ id, m, x, z, rest: 1 }); hinlegen(m, x, z); }, koederLeer(id) { const k = jagd.koeder.find(q => q.id === id); if (k) { k.rest = 0; k.m.visible = false; } },
   falle(id, x, z) { const m = baueFalle(); jagd.fallen.push({ id, m, x, z, offen: true }); hinlegen(m, x, z); }, fallZu(id) { const f = jagd.fallen.find(q => q.id === id); if (f) { f.offen = false; f.m.visible = false; } },
   gefunden(id, id_, n) { const f = jagd.funde.find(q => q.id === id); jagd.gefunden = n; if (!f) return; f.da = false; f.m.visible = f.g.visible = false; Ton.fund(); melden(`${id_ === sp.id ? FUNDE[f.art] : `${wer(id_)} hat eine Spur gefunden`}: $40. Der Kompass zeigt, wohin er ging.`, 3.2); },
-  getroffen(id, doppelt, n) { jagd.treffer = n; $('#wach').hidden = false; wachBalken(); melden(id !== sp.id ? `${wer(id)} hat getroffen!` : doppelt ? 'Überraschungstreffer, zählt doppelt!' : ['Getroffen!', 'Der sitzt!', 'Volltreffer!'][n % 3]); },
+  getroffen(id, doppelt, n) { jagd.treffer = n; $('#wach').hidden = false; wachBalken(); melden(id !== sp.id ? `${wer(id)} hat getroffen!` : doppelt === 2 ? 'Kaum Wirkung! Warte kurz, oder triff ihn von hinten.' : doppelt ? 'Überraschungstreffer, zählt doppelt!' : ['Getroffen!', 'Der sitzt!', 'Volltreffer!'][n % 3]); },
   schlaeft() { $('#wach').hidden = false; tier.leben = 0; wachBalken(); jagd.fangZeit = jagd.dauer; Ton.sieg(); melden(`Er schläft! ${mit ? 'Geht hin und legt' : 'Geh hin und leg'} ihm den Peilsender an.`, 5); },
   packen(id, a) { if (id === sp.id) gepackt(a); else { melden(`Er hat ${wen(id)} gepackt! Schieß ihn weg!`, 3); ortTon('bruellen', tier.x, tier.z, 1.2, tiefe()); } },
   befreit(id, von) { if (id === sp.id) { $('#hud').classList.remove('pack'); melden(`${wer(von)} hat dich befreit!`, 3); } else if (von === sp.id) melden(`Du hast ${wen(id)} befreit!`, 3); },
+  /* Häuser */
+  tuer(id, zu, hp, kaputt, bretter) { const h = welt.haeuser[id]; if (!h) return; Object.assign(h.tuer, { zu: !!zu, hp, kaputt: !!kaputt }); h.tuer.block.aus = !zu; h.bretter = bretter; },
+  tuerHaelt(hp) { melden(hp > 1 ? `Die Tür hält noch ${hp} Schläge!` : 'Noch ein Schlag, dann ist die Tür hin!', 2); },
+  erholt() { wachBalken(); if (!jagd.erholtGesagt) { jagd.erholtGesagt = true; melden('Er erholt sich! Bleib ihm auf den Fersen.', 3.2); } },
+  sprung() { Ton.schreck(0.6); hinweis('Er springt! Renn zur Seite!'); },
+  verfehlt() { melden('Daneben! Triff ihn jetzt von hinten: Das zählt doppelt.', 2.4); },
   autsch(x, z, text, h) { autsch(x, z, text, h); }, ko() { sp.da = false; jagdEnde('ko'); },
 };
 const ereignis = (was, an, ...w) => { if (an === null || an === sp.id) EREIGNIS[was]?.(...w); };
@@ -233,7 +239,7 @@ function hinlegen(m, x, z) { m.position.set(x, welt.hoehe(x, z), z); m.quaternio
 const ALLEIN = {
   anfang(neuling) { Object.assign(sp, { id: 0, da: true, liegt: false }); wesen = neuesWesen(tier, welt, [sp], ereignis); wild = neueTiere(welt, [sp]); wesen.anfang(neuling); },
   schritt(dt) { sp.halb = halbBild(); if (tier.zustand !== 'betaeubt') jagd.zeit -= dt; if (jagd.zeit <= 0) return jagdEnde('zeit'); if (fahrt < 0.5) { wesen.schritt(dt); wild.schritt(dt); } },
-  schuss() {}, treffer(p) { wesen.getroffen(sp, wert('pfeil'), p.frei); }, einschlag(x, z) { wesen.einschlag(sp, x, z); }, wild(i) { wild.liste[i].schlaf = 25; },
+  schuss() { wesen.schuss(sp, wert('lader')); }, tuer(id, was) { wesen.tuer(sp, id, was); }, treffer(p) { wesen.getroffen(sp, wert('pfeil'), p.frei); }, einschlag(x, z) { wesen.einschlag(sp, x, z); }, wild(i) { wild.liste[i].schlaf = 25; },
   koeder(x, z) { wesen.koederLegen(x, z); }, netz(x, z) { wesen.netzLegen(x, z); }, rufen() { wesen.rufen(sp); }, finden(id) { wesen.finden(sp, id); }, auffuellen() {}, anlegen() { jagdEnde('sieg'); },
 };
 
@@ -253,7 +259,7 @@ function lampeRegeln() { if (wert('lampe') > 1) { welt.flacker = 1.35; return; }
 function gruseln(dt) {
   const z = tier.zustand, d = zumSpieler(), r = welt.revier, j = jagd; j.grusel -= dt;
   if (inKlauen()) ruettel = Math.max(ruettel, 0.72);
-  const soll = z === 'betaeubt' ? 0 : z === 'drohen' || z === 'angriff' || z === 'packen' ? 1 : z === 'kreisen' ? 0.9 : ['pirschen', 'starren', 'tauchen', 'verstecken', 'jagen'].includes(z) ? 0.45 + 0.4 * glatt(30, 10, d) : 0.12 + 0.6 * glatt(45, 13, d);
+  const soll = z === 'betaeubt' ? 0 : ['drohen', 'angriff', 'packen', 'sprung', 'belagern'].includes(z) ? 1 : z === 'kreisen' ? 0.9 : ['pirschen', 'starren', 'tauchen', 'verstecken', 'jagen'].includes(z) ? 0.45 + 0.4 * glatt(30, 10, d) : 0.12 + 0.6 * glatt(45, 13, d);
   angst = misch(angst, soll, klemm(dt * (soll > angst ? 1.6 : 0.6), 0, 1)); welt.dunkelheit(misch(r.dunkel[0], r.dunkel[1], glatt(0, 90, j.dauer)));
   j.angstUhr = (j.angstUhr || 0) - dt; if (j.angstUhr < 0) { j.angstUhr = 0.2; Ton.angst(angst); $('#duester').style.opacity = (0.42 + 0.58 * angst).toFixed(2); }
   if (j.dauer > 32 && j.tag < 1) { j.tag = 1; melden('Es wird dunkel …'); } if (j.dauer > 85 && j.tag < 2) { j.tag = 2; melden('Jetzt ist es Nacht. Er sieht dich besser als du ihn.', 3.2); }
@@ -445,7 +451,7 @@ function jagdEnde(grund) {
   const plus = (t, n) => { if (n) { zeilen.push([t, (n < 0 ? '−' : '') + dollar(Math.abs(n))]); geld += n; } };
   if (sieg) {
     foto = schnappschuss(); const b = $('#blitz'); b.classList.add('an'); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('an'))); Ton.foto();
-    const schnell = jagd.fangZeit < 300; sterne = 1 + !jagd.verletzt + schnell; plus('Prämie', r.lohn); if (!jagd.verletzt) plus('Kein Kratzer', r.lohn * 0.3); if (schnell) plus('Unter 5 Minuten', r.lohn * 0.3);
+    const schnell = jagd.fangZeit < 480; sterne = 1 + !jagd.verletzt + schnell; plus('Prämie', r.lohn); if (!jagd.verletzt) plus('Kein Kratzer', r.lohn * 0.3); if (schnell) plus('Unter 8 Minuten', r.lohn * 0.3);
     q.fang++; q.zeit = q.zeit ? Math.min(q.zeit, jagd.fangZeit) : jagd.fangZeit; q.sterne = Math.max(q.sterne, sterne); q.foto = foto || q.foto; S.tipps = 1;
   }
   plus(`Spuren (${jagd.gefunden})`, jagd.gefunden * 40); plus('Falsches Tier', -Math.min(jagd.strafe, geld + S.geld));
@@ -473,13 +479,21 @@ function ausrollen(was) {
   jagd[n]--; if (k) { regie.koeder(x, z); melden('Fischkorb steht. Versteck dich und warte.'); } else { regie.netz(x, z); melden('Netz liegt. Lock ihn hierher.'); } anzeigePfeile();
 }
 function rufen() { if (sp.ruf < 1 || sp.liegt) return; sp.ruf = 0; Ton.ruf(); regie.rufen(); }
+/* An einer Haustür: schließen, öffnen, verrammeln oder flicken */
+function tuerAktion() {
+  const h = welt.haeuser.find(q => Math.hypot(q.tuer.x - sp.x, q.tuer.z - sp.z) < 2.3); if (!h) return null; const tr = h.tuer, gefahr = zumSpieler() < 70 && tier.zustand !== 'betaeubt';
+  if (tr.kaputt) return h.bretter > 0 ? ['Tür flicken', () => regie.tuer(h.id, 1)] : null;
+  if (!tr.zu) return h.innen(sp.x, sp.z) || gefahr ? ['Tür schließen', () => regie.tuer(h.id, 0)] : null;
+  if (h.innen(sp.x, sp.z) && gefahr && tr.hp < 5 && h.bretter > 0) return ['Tür verrammeln', () => regie.tuer(h.id, 1)];
+  return ['Tür öffnen', () => regie.tuer(h.id, 0)];
+}
 function aktionSuchen() {
   aktion = null; const nah = (x, z, r) => Math.hypot(x - sp.x, z - sp.z) < r;
   const hilfe = !sp.liegt && mit && hilfeSuchen();
   if (sp.liegt) aktion = null; else if (hilfe) aktion = hilfe;
   else if (tier.zustand === 'betaeubt' && !tier.ufer && nah(tier.x, tier.z, 3.1 * tier.o.groesse)) aktion = ['Peilsender anlegen', () => regie.anlegen()];
-  else { const f = jagd.funde.find(q => q.da && nah(q.x, q.z, 2.4));
-    if (f) aktion = ['Spur untersuchen', () => regie.finden(f.id)];
+  else { const f = jagd.funde.find(q => q.da && nah(q.x, q.z, 2.4)), tr = tuerAktion();
+    if (tr) aktion = tr; else if (f) aktion = ['Spur untersuchen', () => regie.finden(f.id)];
     else if (nah(...naechsteKiste(), 3) && jagd.pfeile < PFEILE) aktion = ['Pfeile auffüllen', () => { jagd.pfeile = PFEILE; regie.auffuellen(); Ton.laden(); anzeigePfeile(); melden('Wieder acht Pfeile.'); }]; }
   const b = $('#aktion'), t = aktion ? aktion[0] : ''; if (b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; } b.hidden = !aktion;
 }
@@ -516,11 +530,14 @@ function lagebericht() {
   if (sp.liegt) { t = liegeText(); alarm = true; }
   else if (z === 'betaeubt') t = `Peilsender anlegen, noch ${Math.round(d)}\u00a0m`;
   else if (er !== null && z === 'packen') { t = `Er hat ${wen(er)}! Schieß!`; alarm = true; }
-  else if (er !== null && (z === 'drohen' || z === 'angriff')) { t = `Er greift ${wen(er)} an!`; alarm = d < 60; }
+  else if (z === 'verfehlt') { t = 'Er ist ins Leere gerannt. Schieß!'; alarm = true; }
+  else if (z === 'belagern') { t = tier.opfer === sp || !er ? 'Er will ins Haus!' : 'Er belagert das Haus!'; alarm = true; }
+  else if (er !== null && (z === 'drohen' || z === 'angriff' || z === 'sprung')) { t = `Er greift ${wen(er)} an!`; alarm = d < 60; }
   else if (er !== null && z === 'kreisen') { t = `Er umkreist ${wen(er)}!`; alarm = d < 60; }
   else if (er !== null && z === 'pirschen' && !(tier.starr > 0)) t = `Er schleicht ${dem(er)} nach …`;
   else if (er !== null && z === 'jagen') t = `Er hat es auf ${wen(er)} abgesehen.`;
-  else if (z === 'drohen' || z === 'angriff') { t = 'Er greift an! Triff ihn!'; alarm = true; }
+  else if (z === 'sprung') { t = 'Renn zur Seite!'; alarm = true; }
+  else if (z === 'drohen' || z === 'angriff') { t = tier.o.schlau >= 4 ? 'Er greift an! Weich ihm aus!' : 'Er greift an! Triff ihn!'; alarm = true; }
   else if (z === 'pirschen' && tier.starr > 0) { t = 'DA STEHT ER!'; alarm = true; }
   else if (z === 'pirschen' && d < 17) t = 'Irgendwas ist hinter dir …';
   else if (z === 'verstecken') { if (tier.guckt && tier.erkannt && sichtbar(tier.x, tier.z, 2)) { t = 'Er beobachtet dich!'; alarm = true; } else t = 'Jemand beobachtet dich …'; }
@@ -576,6 +593,7 @@ function karteMalen(cv, breit, namen = true) {
   /* Orte, Kisten und das Lager */
   const schrift = (t, px, pz, gr = 12) => { x.font = `800 ${gr}px "National Park",sans-serif`; const l = x.measureText(t).width, links = px + l / 2 > breit - 5 ? breit - 5 - l : px - l / 2 < 5 ? 5 : px - l / 2; x.textAlign = 'left'; x.textBaseline = 'middle'; x.lineWidth = 3.5; x.strokeStyle = 'rgba(243,228,187,.92)'; x.strokeText(t, links, pz); x.fillStyle = '#3a2210'; x.fillText(t, links, pz); };
   if (namen) for (const [a, b] of welt.kisten) { x.fillStyle = '#ff6a1f'; x.strokeStyle = '#3a2210'; x.lineWidth = 1.3; x.fillRect(X(a) - 3, Z(b) - 3, 6, 6); x.strokeRect(X(a) - 3, Z(b) - 3, 6, 6); }
+  for (const h of welt.haeuser.slice(1)) { const hx = X(h.x), hz = Z(h.z), g = namen ? 1 : 0.6; x.fillStyle = '#8c3b2c'; x.strokeStyle = '#3a2210'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(hx, hz - 8 * g); x.lineTo(hx + 7 * g, hz - 2 * g); x.lineTo(hx + 5 * g, hz - 2 * g); x.lineTo(hx + 5 * g, hz + 4 * g); x.lineTo(hx - 5 * g, hz + 4 * g); x.lineTo(hx - 5 * g, hz - 2 * g); x.lineTo(hx - 7 * g, hz - 2 * g); x.closePath(); x.fill(); x.stroke(); }
   for (const o of welt.orte) if (o.name) { x.fillStyle = '#3a2210'; x.beginPath(); x.arc(X(o.x), Z(o.z), namen ? 3.2 : 1.6, 0, TAU); x.fill(); if (namen) schrift(o.kurz, X(o.x), Z(o.z) + (o.z > 60 ? 12 : -12)); }
   { const hx = X(84), hz = Z(-3); if (!namen) { x.translate(hx * 0.45, hz * 0.45); x.scale(0.55, 0.55); } x.fillStyle = '#8c3b2c'; x.strokeStyle = '#3a2210'; x.lineWidth = 1.3; x.beginPath(); x.moveTo(hx, hz - 9); x.lineTo(hx + 8, hz - 2); x.lineTo(hx + 6, hz - 2); x.lineTo(hx + 6, hz + 5); x.lineTo(hx - 6, hz + 5); x.lineTo(hx - 6, hz - 2); x.lineTo(hx - 8, hz - 2); x.closePath(); x.fill(); x.stroke(); if (namen) schrift('Lager', hx, hz + 14); }
   if (jagd && zustand !== 'menu') {
@@ -587,7 +605,7 @@ function karteMalen(cv, breit, namen = true) {
 }
 /* Kleines Vorschaubild im Hauptmenü, nur für Reviere, die schon offen sind */
 function karteKnopf() { const an = menuBild === 'revier' && offen(wahl); $('#bKarte').hidden = !an; if (an && welt?.revier === REVIERE[wahl]) karteMalen($('#karteKlein'), 82, false); }
-const karteFeld = '<canvas id="karteGross" class="karte" role="img" aria-label="Karte des Reviers mit Wegen, Orten und Pfeilkisten"></canvas><p class="legende"><i style="background:#ff6a1f"></i>Kiste mit Pfeilen<i class="weg"></i>Weg</p>';
+const karteFeld = '<canvas id="karteGross" class="karte" role="img" aria-label="Karte des Reviers mit Wegen, Orten, Häusern und Pfeilkisten"></canvas><p class="legende"><i style="background:#ff6a1f"></i>Pfeile<i style="background:#8c3b2c;margin-left:12px"></i>Haus zum Verschanzen<i class="weg"></i>Weg</p>';
 function karteFuellen() { const c = $('#karteGross'); if (c) document.fonts.ready.then(() => c.isConnected && karteMalen(c, Math.min(620, c.parentElement.clientWidth - 2 * parseFloat(getComputedStyle(c.parentElement).paddingLeft || 0)))); }
 function karteZeigen() { blatt(welt.revier.name, `${karteFeld}<p style="color:var(--matt)">${KARTENTEXT[welt.revier.id]}</p>`); karteFuellen(); }
 
@@ -700,6 +718,7 @@ function schritt(dt) {
     const d = zumSpieler(); jagd.herzUhr -= dt; if (d < 30 && tier.zustand !== 'betaeubt' && jagd.herzUhr < 0) { jagd.herzUhr = misch(0.55, 1.3, d / 30); Ton.herz(misch(0.5, 0.05, d / 30)); }
     /* Kommt man an einen besonderen Ort, steht sein Name da */
     jagd.ortUhr = (jagd.ortUhr || 0) - dt; if (jagd.ortUhr < 0) { jagd.ortUhr = 0.5; const o = welt.ortBei(sp.x, sp.z); if (o && o !== jagd.ort && !['angriff', 'packen', 'drohen'].includes(tier.zustand)) { jagd.ort = o; const e = $('#ort'); e.textContent = o.name; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); } else if (!o && jagd.ort && Math.hypot(jagd.ort.x - sp.x, jagd.ort.z - sp.z) > jagd.ort.r + 25) jagd.ort = null; }
+    if (!jagd.hausTipp && jagd.ortUhr === 0.5 && welt.imHaus(sp.x, sp.z)) { jagd.hausTipp = true; melden('Hier kannst du dich verschanzen: Tür schließen und verrammeln!', 4); }
     gruseln(dt); Ton.umwelt(zeit, welt.revier.id, angst); anzeigen(dt);
   } else if (zustand === 'ende') {
     tierZeigen(dt); if (tier.zustand === 'betaeubt') { const a = tier.w + 0.35 + Math.sin(zeit * 0.12) * 0.5, g = tier.o.groesse, h = welt.hoehe(tier.x, tier.z), r = 3.6 * g; kamera.position.set(tier.x + Math.sin(a) * r, 0, tier.z + Math.cos(a) * r); kamera.position.y = Math.max(h, welt.hoehe(kamera.position.x, kamera.position.z)) + 1.4 * g; kamera.lookAt(tier.x, h + (W < H ? -0.5 : 0.7) * g, tier.z); if (kamera.fov !== 55) { kamera.fov = 55; kamera.updateProjectionMatrix(); } }

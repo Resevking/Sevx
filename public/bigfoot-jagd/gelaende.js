@@ -7,7 +7,7 @@ const REVIERE = [
     id: 'tannental', name: 'Tannental', zeit: 'Letztes Licht', wesen: 'Der Lauerer', wen: 'den Lauerer', art: 'Bigfoot',
     text: 'Er versteckt sich hinter den Tannen und schaut hervor. Drei Wanderer hat er so geholt.', eigen: 'versteck',
     tipp: 'Schieß, sobald er hinter der Tanne hervorschaut. Das zählt doppelt.',
-    leben: 4, tempo: 0.92, mut: 0.2, sinne: 0.8, wirft: false, groesse: 1, lohn: 300,
+    leben: 6, schlau: 1, tempo: 0.92, mut: 0.2, sinne: 0.8, wirft: false, groesse: 1, lohn: 300,
     fell: ['#3b2213', '#a56a3a'], haut: '#6a4c3a', auge: '#ffd36b',
     himmel: ['#35406e', '#c7667a', '#ffb877'], nebel: '#dd9680', sicht: [16, 118],
     sonne: { a: 0.3, h: 0.2, farbe: '#ffe3a8', r: 0.9985, hof: '#ff9a5a' }, wolke: '#ff9f86', sterne: 0.8,
@@ -23,7 +23,7 @@ const REVIERE = [
     id: 'nebelsee', name: 'Nebelsee', zeit: 'Vor Sonnenaufgang', wesen: 'Der Nebelschrat', wen: 'den Nebelschrat', art: 'Waldmensch',
     text: 'Er steht reglos im Nebel und starrt dich an. Schau nicht weg, sonst steht er näher.', eigen: 'nebel',
     tipp: 'Er bewegt sich nur, wenn du wegschaust. Behalte ihn im Blick und schieß.',
-    leben: 5, tempo: 1, mut: 0.35, sinne: 0.9, wirft: true, groesse: 1.04, lohn: 450,
+    leben: 9, schlau: 2, tempo: 1, mut: 0.35, sinne: 0.9, wirft: true, groesse: 1.04, lohn: 450,
     fell: ['#30393a', '#8d9a92'], haut: '#59605c', auge: '#e8f6b0', moos: '#6f8f45',
     himmel: ['#7ba4a8', '#c2d2c4', '#f6e9c6'], nebel: '#cbd5c7', sicht: [5, 66],
     sonne: { a: -0.35, h: 0.26, farbe: '#fffbe6', r: 0.998, hof: '#a08c58' }, wolke: '#ffffff', sterne: 0.15,
@@ -39,7 +39,7 @@ const REVIERE = [
     id: 'schwarzmoor', name: 'Schwarzmoor', zeit: 'Mondnacht', wesen: 'Der Moorschlinger', wen: 'den Moorschlinger', art: 'Skunk Ape',
     text: 'Er taucht im schwarzen Wasser. Siehst du darin zwei Augen, dann weg vom Ufer!', eigen: 'taucher',
     tipp: 'Bleib vom Ufer weg und ziel auf die Augen im Wasser. Das zählt doppelt.',
-    leben: 7, tempo: 1.06, mut: 0.5, sinne: 1, wirft: true, groesse: 1.02, lohn: 650,
+    leben: 12, schlau: 3, tempo: 1.06, mut: 0.5, sinne: 1, wirft: true, groesse: 1.02, lohn: 650,
     fell: ['#2a1a10', '#b0552a'], haut: '#4d3b31', auge: '#b8ff5a', moos: '#5c7a2c',
     himmel: ['#0c1a2b', '#1d4250', '#5a9187'], nebel: '#2c5653', sicht: [6, 78],
     sonne: { a: 0.28, h: 0.36, farbe: '#eef6e2', r: 0.9968, hof: '#6fb8ac', mond: 1 }, wolke: '#3d6e72', sterne: 1,
@@ -55,7 +55,7 @@ const REVIERE = [
     id: 'frostkamm', name: 'Frostkamm', zeit: 'Polarnacht', wesen: 'Der Bleiche', wen: 'den Bleichen', art: 'Yeti',
     text: 'Er legt falsche Spuren und gräbt sich im Schnee ein. Pass auf, wo du hintrittst.', eigen: 'faehrte',
     tipp: 'Hört eine Spur einfach auf, lauert er schon. Mit dem Wärmebild siehst du ihn im Schnee.',
-    leben: 9, tempo: 1.08, mut: 0.6, sinne: 1, wirft: true, groesse: 1.14, lohn: 900,
+    leben: 16, schlau: 4, tempo: 1.08, mut: 0.6, sinne: 1, wirft: true, groesse: 1.14, lohn: 900,
     fell: ['#93a4c4', '#fbfdff'], haut: '#5a6d8f', auge: '#7fe3ff',
     himmel: ['#2c4a8c', '#908fca', '#ffc9c0'], nebel: '#c6c0de', sicht: [10, 98],
     sonne: { a: -0.3, h: 0.16, farbe: '#fff0e4', r: 0.9986, hof: '#ffb0a8' }, wolke: '#ffd4d4', sterne: 1,
@@ -71,7 +71,7 @@ const REVIERE = [
     id: 'blutmond', name: 'Blutmondschlucht', zeit: 'Roter Mond', wesen: 'Der Alpha', wen: 'den Alpha', art: 'Ur-Bigfoot',
     text: 'Drei Meter groß, und er flieht nie. Geht deine Lampe aus, ist er schon bei dir.', eigen: 'jaeger',
     tipp: 'Spar dir den Schuss auf, bis er brüllt. Triffst du ihn dann, taumelt er.',
-    leben: 11, tempo: 1.12, mut: 0.78, sinne: 1.1, wirft: true, groesse: 1.32, lohn: 1500,
+    leben: 22, schlau: 5, tempo: 1.12, mut: 0.78, sinne: 1.1, wirft: true, groesse: 1.32, lohn: 1500,
     fell: ['#1a1014', '#85504a'], haut: '#3a2a2b', auge: '#ff4a2a',
     himmel: ['#190c1f', '#641d2e', '#dc5a34'], nebel: '#6b262a', sicht: [8, 88],
     sonne: { a: 0.26, h: 0.34, farbe: '#ff8a62', r: 0.9952, hof: '#ff4a2a', mond: 1 }, wolke: '#7a2530', sterne: 0.7,
@@ -94,6 +94,7 @@ const GITTER = new Map();
 function baueGelaende(revier, seed) {
   const K = KARTEN[revier.id], zu = wuerfel(seed), r1 = rauschen(K.same + 1), r2 = rauschen(K.same + 2), r3 = rauschen(K.same + 3);
   const w = { revier, karte: K, seed, zu, r1, r2, r3, hindernisse: new Map(), wasser: K.wasser, eis: K.eis || [], glut: K.glut || [] };
+  const drehung = (h, lx, lz) => [h.x + lx * h.c + lz * h.s, h.z - lx * h.s + lz * h.c];
 
   /* ---------- Form der Karte ---------- */
   const strecke = (ax, az, bx, bz, x, z) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, t = l ? klemm(((x - ax) * dx + (z - az) * dz) / l, 0, 1) : 0; return Math.hypot(x - ax - dx * t, z - az - dz * t); };
@@ -107,12 +108,18 @@ function baueGelaende(revier, seed) {
 
   /* ---------- Höhen ---------- */
   const grundform = (x, z) => { let h = r1(x / 46, z / 46) * K.berge[0] + r2(x / 19, z / 19) * K.berge[1] + r3(x / 7, z / 7) * 0.28; for (const [hx, hz, r, hh] of K.huegel) h += hh * glatt(r, 0, Math.hypot(x - hx, z - hz)); return Math.max(h, WASSER + 1.2); };
-  const orte = w.orte = K.orte.map(o => ({ ...o, ...ORTFORM[o.art], h: grundform(o.x, o.z) }));
+  const orte = w.orte = K.orte.map(o => ({ ...o, ...ORTFORM[o.art], h: grundform(o.x, o.z) })), vonOrt_ = (o, lx, lz) => [o.x + lx * Math.cos(o.w) + lz * Math.sin(o.w), o.z - lx * Math.sin(o.w) + lz * Math.cos(o.w)];
+  /* Häuser, in denen man sich verschanzen kann: die Jagdhütte am Lager und die Häuser an den Orten */
+  const haeuser = w.haeuser = [{ ...HAUSFORM, x: LAGER.huette[0], z: LAGER.huette[1], w: -Math.PI / 2 + 0.25, kiste: null, grund: 1.2, name: 'Jagdhütte' }];
+  for (const o of orte) if (o.haus) { const f = { ...HAUSFORM, ...o.haus }, [x, z] = vonOrt_(o, f.lx || 0, f.lz || 0); haeuser.push({ ...f, x, z, w: o.w, grund: o.h, ort: o }); }
+  haeuser.forEach((h, i) => { h.id = i; h.c = Math.cos(h.w); h.s = Math.sin(h.w); h.um = Math.hypot(h.hx, h.hz); h.bretter = 2; h.lokal = (x, z) => { const dx = x - h.x, dz = z - h.z; return [dx * h.c - dz * h.s, dx * h.s + dz * h.c]; }; h.innen = (x, z, mehr = 0) => { const [lx, lz] = h.lokal(x, z); return Math.abs(lx) < h.hx + mehr && Math.abs(lz) < h.hz + mehr; }; });
+  w.imHaus = (x, z) => { for (const h of haeuser) if (Math.abs(x - h.x) < 6 && Math.abs(z - h.z) < 6 && h.innen(x, z)) return h; return null; };
   const roh = (x, z) => {
     let h = grundform(x, z);
     for (const o of orte) if (o.flach) h = misch(h, o.h, glatt(o.r * 1.3, o.r * 0.75, Math.hypot(x - o.x, z - o.z)));
     h = misch(h, 1.2, glatt(26, 9, Math.hypot(x - 80, (z + 1) * 1.05)));
     h = misch(h, 1.0 + r3(x / 9, z / 9) * 0.15, glatt(15, 5, Math.hypot(x - 60, z)) * 0.92);
+    for (const q of haeuser) if (q.eben !== 0) h = misch(h, q.grund, glatt(q.um + 4.5, q.um + 0.6, Math.hypot(x - q.x, z - q.z)));
     for (const [wx, wz, wr] of K.wasser) {
       const d = Math.hypot(x - wx, z - wz) + r3(x / 6 + 9, z / 6) * 2;
       h = misch(h, WASSER + 0.55, glatt(wr + 9, wr + 0.4, d)); h = misch(h, WASSER - 2.4, glatt(wr * 1.04, Math.max(wr * 0.55, wr - 9), d));
@@ -162,25 +169,52 @@ function baueGelaende(revier, seed) {
     const n = Math.max(0, Math.ceil((r - 1) / 4)); for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const k = schluessel(o.x + 500 + a * 4, o.z + 500 + b * 4), l = w.hindernisse.get(k); if (l) l.push(o); else w.hindernisse.set(k, [o]); }
   };
   const hindernis = (x, z, r, hoch, typ = '', s = 1, ry = 0) => eintragen({ x, z, r, hoch, typ, s, ry, y: hoehe(x, z) }, r);
-  const block = (x, z, hx, hz, ry, hoch, y = hoehe(x, z)) => eintragen({ x, z, r: 0, hx, hz, c: Math.cos(ry), e: Math.sin(ry), hoch, typ: 'block', s: 1, ry, y }, Math.hypot(hx, hz));
+  const block = (x, z, hx, hz, ry, hoch, y = hoehe(x, z)) => { const o = { x, z, r: 0, hx, hz, c: Math.cos(ry), e: Math.sin(ry), hoch, typ: 'block', s: 1, ry, y }; eintragen(o, Math.hypot(hx, hz)); return o; };
   const nahe = (x, z, fn) => {
     const X = ((x + 500) / 4) | 0, Z = ((z + 500) / 4) | 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = w.hindernisse.get((X + a) * 1000 + Z + b); if (l) for (const o of l) if (fn(o)) return true; }
     return false;
   };
+  w.kisten = [LAGER.kiste];
   /* Dreht einen Punkt mit dem Ort mit */
   const vonOrt = w.vonOrt = (o, lx, lz) => [o.x + lx * Math.cos(o.w) + lz * Math.sin(o.w), o.z - lx * Math.sin(o.w) + lz * Math.cos(o.w)];
-  w.kisten = [LAGER.kiste];
   for (const o of orte) {
     o.y = o.flach ? o.h : hoehe(o.x, o.z);
     for (const t of o.teile) { const [x, z] = vonOrt(o, t[1], t[2]); if (t[0] === 'b') block(x, z, t[3], t[4], o.w + t[5], t[6], o.flach || !o.r ? o.y : hoehe(x, z)); else hindernis(x, z, t[3], t[4]); }
     if (o.kiste) { const p = vonOrt(o, ...o.kiste); w.kisten.push(p); hindernis(p[0], p[1], 0.6, 0.8); }
   }
 
+  /* Wände, Tür und Fenster der Häuser. Wand 0 ist vorn (+z), dann rechts, hinten, links. Unter den Fenstern steht nur eine Brüstung:
+     Man sieht und schießt darüber hinweg, hindurchgehen kann niemand. Die Tür ist ein Hindernis, das es nur gibt, solange sie zu ist. */
+  for (const h of haeuser) {
+    h.y = h.eben === 0 ? hoehe(h.x, h.z) : h.grund; h.waende = []; h.fenster = [];
+    for (let k = 0; k < 4; k++) {
+      const lang = k % 2 ? h.hz : h.hx, fest = (k % 2 ? h.hx : h.hz) * (k === 0 || k === 1 ? 1 : -1), ort = (m, raus = 0) => (k % 2 ? drehung(h, fest + Math.sign(fest) * raus, m) : drehung(h, m, fest + Math.sign(fest) * raus));
+      const stueck = (a, b, hoch, art) => { if (b - a < 0.05) return null; const [x, z] = ort((a + b) / 2), halb = (b - a) / 2; h.waende.push({ k, a, b, art }); return block(x, z, k % 2 ? 0.15 : halb, k % 2 ? halb : 0.15, h.w, hoch, h.y); };
+      const luecken = [...(h.tuer[0] === k ? [[h.tuer[1], h.tuer[2], 'tuer']] : []), ...h.fenster_.filter(f => f[0] === k).map(f => [f[1], f[2], 'fenster'])].sort((a, b) => a[0] - b[0]); let von = -lang - 0.15;
+      for (const [m, breit, art] of luecken) {
+        stueck(von, m - breit / 2, h.hoch, 'wand'); von = m + breit / 2; const [x, z] = ort(m), [ax, az] = ort(m, art === 'tuer' ? 1.3 : 1.05), [ix, iz] = ort(m, -1.25);
+        if (art === 'tuer') { h.tuer_ = h.tuer; h.tuer = { x, z, ax, az, ix, iz, k, m, breit, zu: false, hp: 0, kaputt: false, block: stueck(m - breit / 2, m + breit / 2, h.hoch, 'tuer') }; h.tuer.block.aus = true; }
+        else { stueck(m - breit / 2, m + breit / 2, 1.02, 'fenster'); h.fenster.push({ x, z, ax, az, k, m, breit }); }
+      }
+      stueck(von, lang + 0.15, h.hoch, 'wand');
+    }
+    /* Führt außen um das Haus herum: der nächste Punkt auf dem Weg zum Ziel */
+    const durch = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5); for (let i = 1; i < n; i++) if (h.innen(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, 0.75)) return true; return false; };
+    h.ecken = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => drehung(h, a * (h.hx + 1.5), b * (h.hz + 1.5)));
+    h.weg = (x, z, zx, zz) => {
+      if (!durch(x, z, zx, zz)) return [zx, zz]; let best = null, bw = 1e9;
+      for (const e of h.ecken) { if (Math.hypot(e[0] - x, e[1] - z) < 0.8 || durch(x, z, e[0], e[1])) continue; const l = Math.hypot(e[0] - x, e[1] - z) + Math.hypot(e[0] - zx, e[1] - zz) + (durch(e[0], e[1], zx, zz) ? 7 : 0); if (l < bw) { bw = l; best = e; } }
+      return best || [zx, zz];
+    };
+    if (h.kiste) { const p = drehung(h, ...h.kiste); w.kisten.push(p); hindernis(p[0], p[1], 0.55, 0.8); }
+  }
+  const hausNah = (x, z, mehr) => haeuser.some(h => Math.abs(x - h.x) < 9 && Math.abs(z - h.z) < 9 && h.innen(x, z, mehr));
+
   /* ---------- Bäume verteilen ---------- */
   const amOrt = (x, z, mehr) => orte.some(o => o.r && Math.hypot(x - o.x, z - o.z) < o.r + mehr);
   const frei = (x, z, extra = 0) =>
-    Math.hypot(x - 82, z + 1) > 14 + extra && Math.hypot(x - 62, z) > 10.5 + extra && wegAbstand(x, z) > 2 && grund(x, z) > WASSER + 0.35 && !amOrt(x, z, extra) && aufSteg(x, z, 1.5) === null && !w.eis.some(e => Math.hypot(x - e[0], z - e[1]) < e[2] + 1);
+    Math.hypot(x - 82, z + 1) > 14 + extra && Math.hypot(x - 62, z) > 10.5 + extra && wegAbstand(x, z) > 2 && grund(x, z) > WASSER + 0.35 && !amOrt(x, z, extra) && aufSteg(x, z, 1.5) === null && !w.eis.some(e => Math.hypot(x - e[0], z - e[1]) < e[2] + 1) && !hausNah(x, z, 1.6);
   const drauf = (typ, x, z, s, r, hoch) => {
     const ry = zu() * TAU; liste[typ].push({ x, z, s, ry, t: 0.84 + zu() * 0.28 });
     /* Büsche und liegende Stämme halten niemanden auf (r = -1), verdecken aber die Sicht */
@@ -212,14 +246,14 @@ function baueGelaende(revier, seed) {
   if (revier.id === 'schwarzmoor' || revier.id === 'nebelsee') for (const [wx, wz, wr] of [...K.wasser, ...(K.flach || [])]) for (let i = 0; i < wr * 1.5; i++) {
     const a = zu() * TAU; for (let r = wr * 0.6; r < wr + 5; r += 0.5) { const x = wx + Math.cos(a) * r, z = wz + Math.sin(a) * r, h = grund(x, z); if (h > WASSER - 0.35) { if (h < WASSER + 0.5 && aufSteg(x, z, 1.4) === null) liste.schilf.push({ x, z, s: 0.8 + zu() * 0.6, ry: zu() * TAU, t: 0.84 + zu() * 0.28 }); break; } }
   }
-  for (const [x, z, r, h] of [[LAGER.huette[0], LAGER.huette[1], 3.4, 4.4], [...LAGER.feuer, 0.9, 0.5], [...LAGER.kiste, 0.7, 0.8], [...LAGER.schild, 0.5, 2]]) hindernis(x, z, r, h);
+  for (const [x, z, r, h] of [[...LAGER.feuer, 0.9, 0.5], [...LAGER.kiste, 0.7, 0.8], [...LAGER.schild, 0.5, 2]]) hindernis(x, z, r, h);
   w.tannen = [...liste.tanneA, ...liste.tanneB];
 
   /* ---------- Anstoßen, Treffen, Sehen ---------- */
   /* Schiebt einen Kreis aus Bäumen, Mauern und dem Rand heraus */
   w.stossen = (p, r) => {
     nahe(p.x, p.z, o => {
-      const dx = p.x - o.x, dz = p.z - o.z;
+      if (o.aus) return false; const dx = p.x - o.x, dz = p.z - o.z;
       if (o.typ === 'block') {
         let lx = dx * o.c - dz * o.e, lz = dx * o.e + dz * o.c; const ux = o.hx + r - Math.abs(lx), uz = o.hz + r - Math.abs(lz); if (ux <= 0 || uz <= 0) return false;
         if (ux < uz) lx = (lx < 0 ? -1 : 1) * (o.hx + r); else lz = (lz < 0 ? -1 : 1) * (o.hz + r); p.x = o.x + lx * o.c + lz * o.e; p.z = o.z - lx * o.e + lz * o.c; return false;
@@ -233,7 +267,7 @@ function baueGelaende(revier, seed) {
   };
   /* Was steckt an diesem Punkt? 0 = Luft, 1 = Zweige (verdecken nur), 2 = Holz oder Stein (hält Pfeile auf) */
   const masse = (o, x, y, z) => {
-    if (o.typ === 'block') { if (y > o.y + o.hoch || y < o.y - 1) return 0; const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.c - dz * o.e) < o.hx && Math.abs(dx * o.e + dz * o.c) < o.hz ? 2 : 0; }
+    if (o.typ === 'block') { if (o.aus || y > o.y + o.hoch || y < o.y - 1) return 0; const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.c - dz * o.e) < o.hx && Math.abs(dx * o.e + dz * o.c) < o.hz ? 2 : 0; }
     const d = Math.hypot(o.x - x, o.z - z), h = (y - o.y) / o.s, q = d / o.s;
     if (o.typ === 'stein') return q * q + ((h - 0.2) / 0.76) ** 2 < 1 ? 2 : 0;
     if (o.typ === 'stumpf') return q < 0.4 && h < 0.7 ? 2 : 0;
@@ -258,7 +292,7 @@ function baueGelaende(revier, seed) {
 
   /* ---------- Freie Plätze und Umwege ---------- */
   const wegpunkte = K.wege.flat();
-  const passt = (x, z, rand) => aussen(x, z) < -rand && Math.hypot(x - 80, z) > 24 && hoehe(x, z) > WASSER + 0.2 && !nahe(x, z, o => (o.typ === 'block' ? Math.hypot(o.x - x, o.z - z) < Math.max(o.hx, o.hz) + 1 : Math.hypot(o.x - x, o.z - z) < o.r + 1));
+  const passt = (x, z, rand) => aussen(x, z) < -rand && !hausNah(x, z, 1) && Math.hypot(x - 80, z) > 24 && hoehe(x, z) > WASSER + 0.2 && !nahe(x, z, o => (o.typ === 'block' ? Math.hypot(o.x - x, o.z - z) < Math.max(o.hx, o.hz) + 1 : Math.hypot(o.x - x, o.z - z) < o.r + 1));
   w.freierPunkt = (wahl, cx, cz, von, bis, rand = steil ? 8 : 15) => {
     for (let i = 0; i < 60; i++) { const a = wahl() * TAU, d = misch(von, bis, wahl()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (passt(x, z, rand)) return { x, z }; }
     /* Nichts gefunden: ein Platz am Weg, möglichst in der Nähe */

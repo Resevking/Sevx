@@ -82,9 +82,14 @@ function baueOrt(o, w, revier) {
     case 'kahlschlag': for (const [x, q, ry] of [[6, -5, 0.7], [-9, 8, 2.1]]) { const y0 = boden(x, q), vor = n.p.length; stapel(x, q, 7, 3, 2, 0.4, ry, false); for (let i = vor + 1; i < n.p.length; i += 3) n.p[i] += y0; } { const y = boden(0, 0); n.form(walze(0.5, 0.6, 0.7, 10), (x, v) => (v > 0.3 ? F('#d3a468') : holz2), matrix(0, y + 0.3, 0)); stab([0.1, y + 0.75, 0], [0.75, y + 1.35, 0.2], 0.035, 0.035, brett, 5); k(0.08, y + 0.76, 0, 0.3, 0.2, 0.06, eisen, 0.3, 0, 0.7); } break;
     case 'teich': { const y = boden(-3, -16); k(-3, y + 0.45, -16, 2, 0.1, 0.5, brett); for (const x of [-3.8, -2.2]) k(x, y + 0.2, -16, 0.16, 0.45, 0.4, holz2); stab([-4.6, boden(-4.6, -14.6), -14.6], [-3, y + 2.6, -10.6], 0.04, 0.015, brett, 5); stab([-3, y + 2.6, -10.6], [-2.9, y - 0.2, -10.4], 0.008, 0.008, '#e8e8e0', 3); laterne(-1.6, y + 0.65, -16); break; }
     case 'bootshaus': {
-      for (const s of [-1, 1]) { for (let i = 0; i < 10; i++) k(s * 2.9, 1.45 + z() * 0.1, -2.35 + i * 0.52, 0.14, 2.9, 0.48, i % 2 ? holz : holz2); } for (let i = 0; i < 11; i++) k(-2.65 + i * 0.53, 1.6, -2.6, 0.5, 3.2, 0.14, i % 2 ? holz2 : holz); k(0, 3.1, 2.5, 6, 0.24, 0.2, holz2);
-      for (const s of [-1, 1]) for (let i = 0; i < 6; i++) k(s * 1.65, 3.62, -2.7 + (i + 0.5) * 1, 3.75, 0.08, 0.95, i % 2 ? '#4b4540' : '#3c3733', 0, 0, -s * 0.36); n.aussen([0, 3.4, 0], [-2.9, 3.0, -2.6], [2.9, 3.0, -2.6], [0, 4.2, -2.6], holz2);
-      for (const s of [-1, 1]) { k(s * 0.6, 0.5, 0.2, 0.08, 0.5, 3.4, '#8c3b2c', 0, 0, s * -0.28); k(s * 0.32, 0.45, 2.1, 0.08, 0.45, 0.9, '#8c3b2c', s * -0.75); } k(0, 0.24, 0.2, 0.9, 0.08, 3.6, holz2); for (const q of [-0.8, 0.9]) k(0, 0.6, q, 1.2, 0.07, 0.3, brett); stab([1.9, 0, -1.9], [2.6, 2.6, -2.2], 0.04, 0.04, brett, 5); k(2.62, 2.7, -2.2, 0.24, 0.6, 0.05, brett); laterne(-2.55, 2.3, 2.75); break;
+      const bx = 6.8, bz = 3.6, c = Math.cos(0.5), e = Math.sin(0.5), d = (lx, y, lz, a, b, t, f, rz = 0) => k(bx + lx * c + lz * e, y, bz - lx * e + lz * c, a, b, t, f, 0.5, 0, rz);
+      for (const q of [-1, 1]) d(q * 0.6, 0.5, 0, 0.08, 0.5, 3.4, '#8c3b2c', q * -0.28); d(0, 0.24, 0, 0.9, 0.08, 3.6, holz2); for (const q of [-0.8, 0.9]) d(0, 0.6, q, 1.2, 0.07, 0.3, brett);
+      stab([-3.6, 0, 3.6], [-3.6, 2.3, 3.6], 0.07, 0.06, holz2); laterne(-3.6, 2.4, 3.6); stab([3.2, 0, 4.6], [3.9, 2.4, 4.3], 0.04, 0.04, brett, 5); k(3.92, 2.5, 4.3, 0.24, 0.6, 0.05, brett); break;
+    }
+    case 'huette': {
+      /* Holzstoß und Hackklotz neben der Hütte */
+      for (let i = 0; i < 4; i++) for (let q = 0; q < 7 - i; q++) stab([-4.9, 0.14 + i * 0.26, -0.4 + (q + i * 0.5) * 0.42], [-3.9, 0.14 + i * 0.26, -0.3 + (q + i * 0.5) * 0.42], 0.13, 0.13, z() < 0.5 ? holz : holz2, 7);
+      n.form(walze(0.38, 0.44, 0.6, 9), (x, y) => (y > 0.28 ? F('#d3a468') : holz2), matrix(-3.4, 0.3, 3.4)); stab([-3.3, 0.6, 3.4], [-2.8, 1.25, 3.6], 0.035, 0.035, brett, 5); k(-3.32, 0.62, 3.4, 0.3, 0.2, 0.06, eisen, 0.3, 0, 0.7); break;
     }
     case 'steinkreis': kreis(9, 9, (a, i, r) => { const h = 2.7 + (i % 3) * 0.5; n.form(new T.CylinderGeometry(0.62, 1.02, h + 0.5, 5, 2), (x, y) => (y > h * 0.36 ? moos : FM(st.unten, st.stein, klemm(y / h + 0.6 + (z() - 0.5) * 0.3, 0, 1))), matrix(Math.sin(a) * r, h / 2 - 0.2, Math.cos(a) * r, (z() - 0.5) * 0.14, a, (z() - 0.5) * 0.14, 1, 1, 0.5)); });
       k(-0.9, 0.35, 0.4, 0.5, 0.7, 1.2, st.unten, 0.4); k(0.9, 0.35, -0.4, 0.5, 0.7, 1.2, st.unten, 0.4); k(0, 0.8, 0, 3.1, 0.28, 1.7, st.stein, 0.4); for (const [x, q] of [[-0.8, 0.5], [0.2, 0.1], [0.9, -0.5]]) { k(x, 1.04, q, 0.09, 0.2, 0.09, '#efe6cf'); licht(x, 1.24, q, '#ffb04a', 0.7, t => 0.75 + 0.25 * Math.sin(t * 9 + x * 5)); } break;
@@ -97,12 +102,7 @@ function baueOrt(o, w, revier) {
     }
     case 'insel': steinmann(0, -2, 1.12, 0); kreis(7, 3.1, (a, i, r) => { if (i === 0) return; const x = Math.sin(a) * r, q = -2 + Math.cos(a) * r; brocken(x, boden(x, q) + 0.1, q, 0.35, 0.3, 0.35); }); for (const s of [-1, 1]) licht(s * 0.11, boden(0, -2) + 2.32, -1.62, '#e8f6b0', 0.34, (t, d) => glatt(0.4, 0.8, d) * (Math.sin(t * 0.8) > 0.93 ? 0 : 1)); break;
     case 'steinmann': steinmann(0, 0, 1, 0); break;
-    case 'pfahlhaus': {
-      const wand = (x, q, hx, hz) => { const quer = hx > hz, l = (quer ? hx : hz) * 2, anz = Math.max(2, Math.round(l / 0.42)); for (let i = 0; i < anz; i++) { const p = -l / 2 + (i + 0.5) * l / anz; k(x + (quer ? p : 0), 1.3 + (z() - 0.5) * 0.08, q + (quer ? 0 : p), quer ? l / anz - 0.02 : 0.12, 2.6, quer ? 0.12 : l / anz - 0.02, FM('#5b4636', '#3c3128', z())); } };
-      wand(0.4, -1.2, 2.5, 0.12); wand(-2.1, 0.9, 0.12, 2.1); wand(2.9, 0.9, 0.12, 2.1); wand(-1.2, 3, 0.9, 0.12); wand(2, 3, 0.9, 0.12); k(0.4, 2.45, 3, 1.5, 0.34, 0.14, holz2);
-      const vor = n.p.length; dach(2.9, 2.6, 2.55, 4.1, F('#4a4a36'), F('#3a3b2c'), 0.05); for (let i = vor; i < n.p.length; i += 3) { n.p[i] += 0.4; n.p[i + 2] += 0.9; } for (const s of [-1, 1]) n.aussen([0.4, 3, 0.9], [0.4 + s * 2.5, 2.6, -1.2], [0.4 + s * 2.5, 2.6, 3], [0.4 + s * 2.5, 4, 0.9], holz2);
-      k(2, 1.5, 3.08, 0.7, 0.6, 0.06, '#ffca70'); k(2, 1.5, 3.12, 0.06, 0.6, 0.04, holz2); licht(2, 1.5, 3.3, '#ff9a3a', 2.4, t => 0.55 + 0.2 * Math.sin(t * 5)); laterne(-0.5, 2.1, 3.25); for (const s of [-1, 1]) stab([s * 4 - 2.2, 0, -3.6], [s * 4 - 2.2, 2.2, -3.6], 0.07, 0.07, holz2); for (let i = 0; i < 6; i++) k(-5.4 + i * 1.3, 1.3 + (i % 2) * 0.2, -3.6, 0.34, 0.9, 0.04, FM('#8d8a72', '#4a4a3c', z()), 0.1); break;
-    }
+    case 'pfahlhaus': for (const q of [-1, 1]) stab([q * 4 - 2.2, 0, -3.3], [q * 4 - 2.2, 2.2, -3.3], 0.07, 0.07, holz2); for (let i = 0; i < 6; i++) k(-5.4 + i * 1.3, 1.3 + (i % 2) * 0.2, -3.3, 0.34, 0.9, 0.04, FM('#8d8a72', '#4a4a3c', z()), 0.1); stab([-6.2, 2.1, -3.3], [1.8, 2.1, -3.3], 0.03, 0.03, brett, 4); break;
     case 'mooreiche': case 'kraehenbaum': {
       const gross = o.art === 'mooreiche', H_ = gross ? 13 : 8.5, R = gross ? 1.5 : 0.75, f = FM(revier.tot.stamm, '#000000', gross ? 0.25 : 0.45), f2 = f.clone().lerp(F('#ffffff'), 0.05); let y = -0.4, x = 0, q = 0, r = R * 1.25; const pt = [[0, -0.4, 0]];
       for (let i = 1; i <= 6; i++) { const a = [x + (z() - 0.5) * 0.9, y + H_ / 6, q + (z() - 0.5) * 0.9], r2_ = R * (1 - i / 7.2); stab([x, y, q], a, r, r2_, i % 2 ? f : f2, 9); [x, y, q] = a; r = r2_; pt.push(a); }
@@ -116,7 +116,7 @@ function baueOrt(o, w, revier) {
     case 'wrack': { const y = WASSER - o.y; for (const s of [-1, 1]) { k(s * 0.72, y + 0.12 + s * 0.16, -0.2, 0.09, 0.7, 4, FM('#5d4a3a', '#2f2a22', 0.3), 0, 0.12, s * -0.3); k(s * 0.4, y - 0.12 + s * 0.1, 2, 0.09, 0.65, 1.3, '#4a3b2f', s * -0.62, 0.12); } k(0, y - 0.14, 0, 1.2, 0.08, 4, '#3a2f26', 0, 0.12, 0.12); k(0, y + 0.42, -2.1, 1.4, 0.8, 0.09, '#4a3b2f', 0, 0.12, 0.12); for (const q of [-1, 0.6]) k(0, y + 0.2 - q * 0.1, q, 1.4, 0.07, 0.28, holz2, 0, 0, 0.12); stab([0.7, y, 0.4], [2.4, y + 1.1, 1], 0.035, 0.035, brett, 5); break; }
     case 'station': {
       const con = (x, q, ry, f, fl) => { const c = Math.cos(ry), e = Math.sin(ry), d = (lx, ly, lz, a, b, t, g) => k(x + lx * c + lz * e, ly, q - lx * e + lz * c, a, b, t, g, ry); d(0, 1.4, 0, 6.2, 2.5, 2.6, f); for (let i = 0; i < 13; i++) for (const s of [-1, 1]) d(-2.9 + i * 0.48, 1.4, s * 1.32, 0.16, 2.4, 0.06, FM(f, '#000000', 0.18)); d(0, 2.78, 0, 6.5, 0.3, 2.9, '#f4f7ff'); d(1.6, 1.15, 1.35, 0.95, 2, 0.08, '#d6d9de'); d(-1.2, 1.6, 1.36, 1.1, 0.7, 0.06, fl ? '#ffd88a' : '#1a2430'); if (fl) licht(x + -1.2 * c + 1.6 * e, 1.6, q + 1.2 * e + 1.6 * c, '#ffb454', 2.6, t => (Math.sin(t * 13) * Math.sin(t * 3.1) > 0.55 ? 0.15 : 0.75)); };
-      con(-4.4, -1, 0, F('#b9482f'), true); con(4.6, -3, 0.5, F('#3c5f86'), false); for (const [x, q] of [[-0.4, -0.35], [0.4, -0.35], [0, 0.42]]) stab([7.6 + x, 0, 5 + q], [7.6 + x * 0.35, 9, 5 + q * 0.35], 0.05, 0.04, eisen, 5); for (let y = 0.8; y < 9; y += 0.9) { const s = 1 - y / 13.5; stab([7.6 - 0.4 * s, y, 5 - 0.35 * s], [7.6 + 0.4 * s, y + 0.5, 5 - 0.35 * s], 0.025, 0.025, eisen, 4); stab([7.6 + 0.4 * s, y, 5 - 0.35 * s], [7.6, y + 0.5, 5 + 0.42 * s], 0.025, 0.025, eisen, 4); }
+      con(4.6, -3, 0.5, F('#3c5f86'), false); for (const [x, q] of [[-0.4, -0.35], [0.4, -0.35], [0, 0.42]]) stab([7.6 + x, 0, 5 + q], [7.6 + x * 0.35, 9, 5 + q * 0.35], 0.05, 0.04, eisen, 5); for (let y = 0.8; y < 9; y += 0.9) { const s = 1 - y / 13.5; stab([7.6 - 0.4 * s, y, 5 - 0.35 * s], [7.6 + 0.4 * s, y + 0.5, 5 - 0.35 * s], 0.025, 0.025, eisen, 4); stab([7.6 + 0.4 * s, y, 5 - 0.35 * s], [7.6, y + 0.5, 5 + 0.42 * s], 0.025, 0.025, eisen, 4); }
       k(7.6, 9.1, 5, 0.16, 0.24, 0.16, '#ff3a2a'); licht(7.6, 9.1, 5, '#ff2a1a', 2.6, t => (t % 2.2 < 0.35 ? 1 : 0.06)); n.form(new T.SphereGeometry(0.8, 10, 4, 0, TAU, 0, 1), F('#dfe4ea'), matrix(4.6, 3.5, -3, 2.3, 0.6, 0)); stab([4.6, 2.9, -3], [4.6, 3.4, -3], 0.07, 0.07, eisen);
       k(-5.5, 0.55, 5.2, 1.9, 0.4, 0.8, '#d8b12f', 0.3); k(-6, 0.85, 5.35, 0.8, 0.25, 0.5, schwarz, 0.3); k(-4.9, 0.95, 5, 0.2, 0.4, 0.7, '#9fc0d6', 0.3, 0, 0.4); for (const s of [-1, 1]) k(-5.5 + s * 0.12, 0.12, 5.2 + s * 0.42, 2.2, 0.08, 0.16, schwarz, 0.3); break;
     }
@@ -163,4 +163,55 @@ function baueOrt(o, w, revier) {
 function baueIrrlichter(w) {
   const l = w.wasser.filter((_, i) => i % 2 === 0).map(([x, z, r], i) => { const s = schein('#9dffb0', 1.7, 0.8); w.szene.add(s); return { s, x, z, r, i }; });
   w.lichter.push((t, d, p) => { for (const q of l) { const a = t * 0.16 + q.i * 1.7, r = q.r * (0.35 + 0.25 * Math.sin(t * 0.23 + q.i)); let x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a * 1.3) * r; if (p) { const e = Math.hypot(x - p.x, z - p.z), f = klemm(1 - e / 14, 0, 1) * 9; x += (x - p.x) / Math.max(e, 0.1) * f; z += (z - p.z) / Math.max(e, 0.1) * f; } q.s.position.set(x, WASSER + 1.1 + Math.sin(t * 0.9 + q.i * 2) * 0.4, z); q.s.material.opacity = glatt(0.35, 0.8, d) * (0.45 + 0.35 * Math.sin(t * 1.7 + q.i * 3)); } });
+}
+
+/* ---------- Häuser zum Verschanzen ----------
+   Gebaut aus denselben Wandstücken, an denen man auch anstößt (gelaende.js). Zurück kommen die Teile, die sich im Spiel ändern:
+   die Tür, die Bretter davor, die Trümmer und der Vorrat an Brettern. */
+const HAUSSTIL = {
+  block: { wand: ['#7b4a2a', '#5e3720'], dach: ['#3c3a3b', '#4d4a48'], boden: ['#8a6238', '#77532e'], tuer: '#4a2a16', rahmen: '#3a2212' },
+  bretter: { wand: ['#6b5a48', '#55483a'], dach: ['#4a4a36', '#3a3b2c'], boden: ['#7a6248', '#655038'], tuer: '#3c3128', rahmen: '#2c241c' },
+  container: { wand: ['#b9482f', '#a03c26'], dach: ['#eef2f8', '#dfe4ea'], boden: ['#6d747a', '#5c6268'], tuer: '#d6d9de', rahmen: '#7e8890' },
+};
+function baueHaus(h, w) {
+  const S = HAUSSTIL[h.stil] || HAUSSTIL.block, n = new Netz(), z = wuerfel(h.id * 7 + 3), gruppe = new T.Group(), flach = h.stil === 'container', tr = h.tuer;
+  const k = (netz, x, y, q, a, b, c, f, ry = 0, rx = 0, rz = 0) => netz.form(kasten(a, b, c), typeof f === 'string' ? F(f) : f, matrix(x, y, q, rx, ry, rz));
+  const teil = (netz, sichtbar = true) => { const m = new T.Mesh(netz.bau(), stoff({ side: T.DoubleSide })); m.visible = sichtbar; gruppe.add(m); return m; };
+  gruppe.position.set(h.x, h.y, h.z); gruppe.rotation.y = h.w;
+  /* Sockel und Dielen */
+  k(n, 0, -0.55, 0, h.hx * 2 + 0.5, 1.2, h.hz * 2 + 0.5, S.rahmen); for (let i = 0; i * 0.4 < h.hx * 2; i++) k(n, -h.hx + 0.2 + i * 0.4, 0.06, 0, 0.38, 0.04, h.hz * 2, S.boden[i % 2]);
+  /* Wände: Balken oder Blech, mit Öffnungen für Tür und Fenster */
+  for (const wd of h.waende) {
+    const quer = wd.k % 2 === 1, fest = (quer ? h.hx : h.hz) * (wd.k < 2 ? 1 : -1), m = (wd.a + wd.b) / 2, l = wd.b - wd.a, raus = Math.sign(fest);
+    const lage = (y, hh, f, dick = 0.3, ort = m, lang = l, versatz = 0) => (quer ? k(n, fest + versatz, y, ort, dick, hh, lang, f) : k(n, ort, y, fest + versatz, lang, hh, dick, f));
+    const reihen = (von, bis) => { if (flach) { lage((von + bis) / 2, bis - von, S.wand[0], 0.22); for (let q = wd.a + 0.2; q < wd.b; q += 0.45) lage((von + bis) / 2, bis - von, S.wand[1], 0.3, q, 0.1); } else for (let y = von, i = Math.round(von / 0.3); y < bis - 0.01; y += 0.3, i++) lage(y + 0.15, 0.29, S.wand[i % 2], 0.28 + (i % 2) * 0.06); };
+    if (wd.art === 'wand') reihen(0, h.hoch);
+    else if (wd.art === 'fenster') { reihen(0, 0.9); lage(0.96, 0.09, S.rahmen, 0.44); reihen(2.1, h.hoch); lage(2.07, 0.08, S.rahmen, 0.36); for (const q of [-1, 1]) lage(1.52, 1.1, S.tuer, 0.05, m + q * (l / 2 + 0.24), 0.44, raus * 0.2); }
+    else { reihen(2.1, h.hoch); lage(2.07, 0.08, S.rahmen, 0.36); }
+  }
+  /* Dach */
+  if (flach) k(n, 0, h.hoch + 0.1, 0, h.hx * 2 + 0.5, 0.2, h.hz * 2 + 0.5, S.dach[0]);
+  else {
+    const halb = h.hz + 0.6, first = 1.35, lang = Math.hypot(halb, first), a = Math.atan2(first, halb);
+    for (const q of [-1, 1]) { k(n, 0, h.hoch + first / 2 + 0.05, (q * halb) / 2, h.hx * 2 + 0.9, 0.1, lang + 0.12, S.dach[0], 0, q * a); for (let i = 0; i < 6; i++) k(n, -h.hx - 0.3 + (i * (h.hx * 2 + 0.6)) / 5, h.hoch + first / 2 + 0.11, (q * halb) / 2, 0.14, 0.05, lang + 0.12, S.dach[1], 0, q * a);
+      const x = q * (h.hx + 0.02); n.aussen([0, h.hoch, 0], [x, h.hoch, -halb], [x, h.hoch, halb], [x, h.hoch + first, 0], F(S.wand[1])); }
+    k(n, 0, h.hoch + first + 0.08, 0, h.hx * 2 + 1, 0.12, 0.2, S.dach[1]); if (h.stil === 'block') k(n, h.hx - 0.8, h.hoch + 1.25, -0.7, 0.6, 1.5, 0.6, '#77706b');
+  }
+  /* Drinnen: ein Tisch mit Laterne */
+  const tx = -h.hx + 0.8, tz = -h.hz + 0.65; k(n, tx, 0.78, tz, 1.15, 0.07, 0.75, S.boden[0]); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k(n, tx + a * 0.48, 0.4, tz + b * 0.28, 0.08, 0.74, 0.08, S.rahmen);
+  k(n, tx, 0.95, tz, 0.16, 0.26, 0.16, '#ffd889'); k(n, tx, 1.11, tz, 0.22, 0.05, 0.22, '#14100f');
+  const s = schein('#ffb04a', 2.1, 0.75); s.position.set(tx, 0.98, tz); gruppe.add(s); w.lichter.push(t => { s.material.opacity = 0.62 + 0.14 * Math.sin(t * 6 + h.id * 2); });
+  teil(n);
+  /* Tür: Der Drehpunkt liegt am Rahmen, offen schwingt sie nach innen */
+  const tuer = new T.Group(), tn = new Netz(); tuer.position.set(tr.m - tr.breit / 2, 0.08, h.hz); tuer.rotation.y = 1.85;
+  for (let i = 0; i < 4; i++) k(tn, ((i + 0.5) * tr.breit) / 4, 1, 0, tr.breit / 4 - 0.02, 2, 0.09, i % 2 ? S.tuer : FM(S.tuer, '#000000', 0.2));
+  for (const y of [0.45, 1.6]) k(tn, tr.breit / 2, y, -0.06, tr.breit - 0.1, 0.14, 0.05, S.rahmen); k(tn, tr.breit - 0.16, 1, 0.07, 0.07, 0.22, 0.06, '#c9a040');
+  tuer.add(new T.Mesh(tn.bau(), stoff({ side: T.DoubleSide }))); gruppe.add(tuer);
+  /* Bretter vor der Tür, eines für jeden Schlag, den sie zusätzlich aushält */
+  const bretter = [0, 1, 2, 3].map(i => { const b = new Netz(); k(b, tr.m, 0.5 + i * 0.42, h.hz - 0.25, tr.breit + 0.75, 0.2, 0.06, i % 2 ? '#b98a4a' : '#a5794a', 0, 0, (z() - 0.5) * 0.18); return teil(b, false); });
+  const kn = new Netz(); for (let i = 0; i < 6; i++) k(kn, tr.m + (z() - 0.5) * 1.6, 0.13 + z() * 0.08, h.hz - 0.6 - z() * 1.5, 0.2 + z() * 0.14, 0.06, 0.7 + z() * 0.8, S.tuer, z() * 3, 0, (z() - 0.5) * 0.25); k(kn, tr.m - tr.breit / 2 + 0.16, 0.5, h.hz, 0.3, 0.9, 0.09, S.tuer, 0, 0, 0.12);
+  const truemmer = teil(kn, false);
+  /* Der Vorrat: zwei Stapel Bretter neben der Tür */
+  const vorrat = [0, 1].map(i => { const b = new Netz(); for (let q = 0; q < 4; q++) k(b, tr.m + tr.breit / 2 + 0.75 + i * 0.5, 0.14 + q * 0.07, h.hz - 0.75, 0.24, 0.06, 1.1, q % 2 ? '#b98a4a' : '#a5794a', 0.1 * (q % 2)); return teil(b); });
+  return { gruppe, tuer, bretter, truemmer, vorrat };
 }

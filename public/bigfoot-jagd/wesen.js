@@ -9,11 +9,14 @@
 const AUGE_H = 2.3, VERBORGEN = ['verstecken', 'tauchen', 'lauern'], RUHIG = ['wandern', 'rast', 'koeder', 'lauschen'];
 
 /* Reihenfolge nicht ändern: Der Server schickt nur die Nummer */
-const ZUSTAENDE = ['wandern', 'rast', 'lauschen', 'koeder', 'flucht', 'drohen', 'angriff', 'packen', 'werfen', 'taumeln', 'falle', 'betaeubt', 'pirschen', 'verstecken', 'starren', 'tauchen', 'lauern', 'jagen', 'kreisen'];
+const ZUSTAENDE = ['wandern', 'rast', 'lauschen', 'koeder', 'flucht', 'drohen', 'angriff', 'packen', 'werfen', 'taumeln', 'falle', 'betaeubt', 'pirschen', 'verstecken', 'starren', 'tauchen', 'lauern', 'jagen', 'kreisen', 'sprung', 'verfehlt', 'belagern'];
 
 function neuesWesen(t, welt, jaeger, aus) {
   const o = t.o, zufall = Math.random, streu = a => (zufall() - 0.5) * a;
   const p1 = { x: 0, y: 0, z: 0 }, p2 = { x: 0, y: 0, z: 0 }, p3 = { x: 0, y: 0, z: 0 };
+  /* Wie schlau er ist (1 bis 5): Ab Stufe 2 weicht er aus, wenn man lange auf ihn zielt, und nutzt aus, wenn man nachlädt.
+     Die Schlauesten lassen sich im Angriff von einem einzelnen Treffer nicht aufhalten und erholen sich, wenn man sie in Ruhe lässt. */
+  const LV = o.schlau || 1, reaktion = [9, 0.95, 0.72, 0.55, 0.42][LV - 1], ausPause = [9, 4.2, 3.1, 2.3, 1.7][LV - 1], sturm = LV >= 4 ? 2 : 1, zick = [0, 0.7, 1.5, 2.3, 3][LV - 1], erholt = [0, 0, 38, 30, 22][LV - 1], ahnung = [0, 0.45, 0.6, 0.78, 0.92][LV - 1], panzer = [1, 1, 1, 0.6, 0.4][LV - 1], haerte = [1.6, 2.4, 3.4, 4.6, 6.5][LV - 1];
   const j = { zeit: 0, koeder: [], fallen: [], sackgassen: [], steine: [], funde: [], nr: 1, eigen: 0, falschUhr: 0, treffer: 0, gefunden: 0, ruf: null, faktor: 1 };
 
   /* ---------- Orte und Blicke ---------- */
@@ -43,7 +46,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   const marke = (x, z, dauer) => aus('marke', null, x, z, dauer);
   const hinweis = (p, text) => aus('hinweis', p.id, text);
 
-  function wechsel(z, dauer = 0) { t.zustand = z; t.zt = dauer; t.fest = 0; t.sinkSoll = 0; if (z !== 'koeder') t.frisst = false; }
+  function wechsel(z, dauer = 0) { t.zustand = z; t.zt = dauer; t.fest = 0; t.sinkSoll = 0; t.durch = null; t.amFenster = false; if (z !== 'koeder') t.frisst = false; }
   function genug() { t.ziel = null; t.aufmerk = 0.2; wechsel('wandern'); }
 
   /* Wen nimmt er sich vor? Nähe und Lärm zählen, dazu kommt etwas Zufall. treue = wie sehr er beim Alten bleibt */
@@ -56,11 +59,15 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* ---------- Bewegung ---------- */
   function neuesZiel() {
     /* Er zieht in seinem Gebiet umher, bleibt aber in erreichbarer Entfernung */
-    const p = t.opfer; if (weit(p) > 100) { t.ziel = welt.freierPunkt(zufall, p.x, p.z, 45, 80); return; }
+    const p = t.opfer; if (weit(p) > 190) { t.ziel = welt.freierPunkt(zufall, p.x, p.z, 55, 95); return; }
+    /* Oft zieht er zu einem der Orte auf der Karte. So legt er lange Fährten, und man muss ihm wirklich nachgehen. */
+    if (zufall() < 0.5) { const l = welt.orte.filter(q => q.name), q = l[Math.floor(zufall() * l.length)], z = welt.freierPunkt(zufall, q.x, q.z, q.r + 3, q.r + 16); if (Math.hypot(z.x - p.x, z.z - p.z) > 45) { t.ziel = z; return; } }
     let q; for (let i = 0; i < 8; i++) { q = welt.freierPunkt(zufall, t.x, t.z, 18, 42); const e = Math.hypot(q.x - p.x, q.z - p.z); if (e > 32 && e < 95) break; }
     t.ziel = q;
   }
   function laufen(zx, zz, tempo, wende, dt) {
+    /* Steht er in einem Haus und will hinaus, geht er durch die Tür. Ist sie zu, schlägt er sie ein. */
+    const hi = welt.imHaus(t.x, t.z); if (hi && !hi.innen(zx, zz)) { const tr = hi.tuer; if (tr.zu) tuerEin(hi); if (t.raus || Math.hypot(tr.ix - t.x, tr.iz - t.z) < 0.7) { t.raus = true; zx = tr.ax; zz = tr.az; } else { zx = tr.ix; zz = tr.iz; } } else t.raus = false;
     /* Liegt der Fels dazwischen, geht er außen herum */
     t.umUhr = (t.umUhr || 0) - dt; if (t.umUhr < 0 || !t.um) { t.umUhr = 0.35; const u = welt.umweg(t.x, t.z, zx, zz); t.um = u[0] === zx && u[1] === zz ? 0 : u; } if (t.um) [zx, zz] = t.um;
     let soll = Math.atan2(zx - t.x, zz - t.z);
@@ -93,10 +100,10 @@ function neuesWesen(t, welt, jaeger, aus) {
   }
 
   /* ---------- Was alle können: fliehen, drohen, packen ---------- */
-  function fliehen(dauer = 9) {
+  function fliehen(dauer = 9, echt = false) {
     if (t.zustand === 'betaeubt') return;
-    if (o.eigen === 'jaeger') return kreisenAn(2.2 + dauer * 0.35 + zufall() * 1.5, dauer > 7 ? 24 : 17);
-    if (o.eigen === 'taucher' && t.zustand !== 'flucht' && zufall() < 0.5 && tauchenAn()) return;
+    if (o.eigen === 'jaeger' && !echt) return kreisenAn(2.2 + dauer * 0.35 + zufall() * 1.5, dauer > 7 ? 24 : 17);
+    if (!echt && o.eigen === 'taucher' && t.zustand !== 'flucht' && zufall() < 0.5 && tauchenAn()) return;
     wechsel('flucht', dauer + zufall() * 2);
     const alle = dabei(), a = zu(t.opfer) + Math.PI; let bester = null, wertB = -1e9;
     for (let i = 0; i < 20; i++) {
@@ -106,7 +113,16 @@ function neuesWesen(t, welt, jaeger, aus) {
     }
     t.ziel = bester; t.aufmerk = 0.6; t.schub = 2.6;
   }
-  function drohen() { wechsel('drohen', 1.15); t.wut = 0; ton('bruellen', t.x, t.z, 1.1); aus('beben', null, 0.35, t.x, t.z); marke(t.x, t.z, 3); }
+  /* Ein Ort möglichst weit weg von allen Jägern: Dorthin verzieht er sich, wenn es ihm zu heiß wird */
+  function weitWeg() {
+    let best = null, bw = -1; for (const q of welt.orte) if (q.name) { const e = Math.min(...dabei().map(k => Math.hypot(q.x - k.x, q.z - k.z))) * (0.7 + zufall() * 0.6); if (e > bw) { bw = e; best = q; } }
+    return best ? welt.freierPunkt(zufall, best.x, best.z, best.r + 3, best.r + 16) : null;
+  }
+  function drohen() {
+    if (belagernOderLassen(t.opfer)) return;
+    /* Der Alpha bleibt zum Brüllen nicht stehen: Er brüllt im Rennen */
+    if (LV >= 5) { ton('bruellen', t.x, t.z, 1.1); aus('beben', null, 0.35, t.x, t.z); marke(t.x, t.z, 3); t.wut = 0; return angreifen(); }
+    wechsel('drohen', LV >= 4 ? 0.85 : 1.15); t.gestoppt = 0; t.wut = 0; ton('bruellen', t.x, t.z, 1.1); aus('beben', null, 0.35, t.x, t.z); marke(t.x, t.z, 3); }
   function reagieren() {
     const p = t.opfer, d = weit(p), r = zufall();
     t.aufmerk = 1; if (o.eigen === 'jaeger' && d >= 42) return jagenAn();
@@ -117,7 +133,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* Er hat einen: Für den ist einen Moment lang nur noch sein Gesicht da. Die anderen können ihn wegschießen. */
   function packen(p = t.opfer) {
     t.opfer = p; if (p.schonung > 0) return fliehen(8);
-    wechsel('packen', 1.15); const a = Math.atan2(t.x - p.x, t.z - p.z), r = 1.3 * o.groesse;
+    wechsel('packen', 1.15); t.gestoppt = 0; const a = Math.atan2(t.x - p.x, t.z - p.z), r = 1.3 * o.groesse;
     t.x = p.x + Math.sin(a) * r; t.z = p.z + Math.cos(a) * r; t.w = a + Math.PI; t.v = 0; aus('packen', null, p.id, a);
   }
   function autsch(p, x, z, text) {
@@ -145,11 +161,33 @@ function neuesWesen(t, welt, jaeger, aus) {
     j.zeit += dt; for (const p of jaeger) p.schonung = (p.schonung || 0) - dt;
     steineFliegen(dt); if (!jaeger.some(p => p.da)) return;
     if (!t.opfer?.da) { waehlen(); if (['angriff', 'packen', 'drohen', 'werfen'].includes(t.zustand)) fliehen(7); }
-    rufAntwort(dt); sackgassen(); tierSchritt(dt);
+    rufAntwort(dt); sackgassen();
+    /* Lässt man ihn zu lange in Ruhe, wird er wieder wach */
+    if (erholt && t.leben < t.max && t.zustand !== 'betaeubt' && t.zustand !== 'falle') {
+      t.ruheUhr = jaeger.some(q => q.da && weit(q) < 60) || j.zeit - (t.trefferZeit || 0) < 22 ? 0 : (t.ruheUhr || 0) + dt;
+      if (t.ruheUhr > erholt) { t.ruheUhr = 0; t.leben = Math.min(t.max, t.leben + 1); aus('erholt', null, t.leben, t.max); }
+    }
+    tierSchritt(dt);
   }
   function tierSchritt(dt) {
     const p0 = naechster(), dn = weit(p0), muede = 1 - 0.15 * (1 - t.leben / t.max), renn = 7.9 * o.tempo * muede;
     t.zt -= dt; t.sink += klemm(t.sinkSoll - t.sink, -5 * dt, 2.4 * dt);
+    /* Zielt jemand mit geladenem Gewehr zu lange auf ihn, springt er zur Seite */
+    t.ausUhr = (t.ausUhr || 0) - dt;
+    if (t.ausZt > 0) { t.ausZt -= dt; const hin = t.ausZt > t.ausHalb ? 1 : -1; p3.x = t.x + t.ausX * hin * dt; p3.z = t.z + t.ausZ * hin * dt; welt.stossen(p3, 0.5); if (welt.tief(p3.x, p3.z) < 0.3) { t.x = p3.x; t.z = p3.z; } }
+    else if (LV > 1 && t.ausUhr < 0 && ['angriff', 'kreisen', 'jagen', 'drohen', 'werfen', 'belagern'].includes(t.zustand)) {
+      let wer = null, jetzt = false; for (const q of LV >= 4 ? jaeger : [t.opfer]) if (q && q.da) { const e = weit(q); if (e > 4 && e < 48 && winkelZu(q, t.x, t.z) < 0.03 + (0.42 * o.groesse) / e && siehtJaeger(q)) {
+        /* Er kennt den Takt: Kurz bevor das Gewehr wieder bereit ist, entscheidet er, ob er springt. Wer seinen Sprung abwartet, trifft. */
+        const rest = (q.ladeBis || 0) - j.zeit; if (rest > 0) { if (rest < 0.16 && q.gewuerfelt !== q.ladeBis) { q.gewuerfelt = q.ladeBis; if (zufall() < ahnung) { wer = q; jetzt = true; break; } } } else { wer = q; break; }
+      } }
+      t.gezielt = wer && !jetzt ? (t.gezielt || 0) + dt : Math.max(0, (t.gezielt || 0) - dt * 2);
+      if (wer && (jetzt || t.gezielt > reaktion)) {
+        const a = zu(wer) + Math.PI, seite = [1, -1].sort(() => zufall() - 0.5).find(s => { p3.x = t.x + Math.cos(a) * s * 2.6; p3.z = t.z - Math.sin(a) * s * 2.6; const x = p3.x, z = p3.z; welt.stossen(p3, 0.5); return Math.hypot(p3.x - x, p3.z - z) < 0.5 && welt.tief(x, z) < 0.3; });
+        t.gezielt = 0; t.ausUhr = ausPause * (0.8 + zufall() * 0.4);
+        /* Ahnt er den Schuss, schlägt er einen Haken hin und zurück. Sonst reicht ein Satz zur Seite. */
+        if (seite) { t.ausX = Math.cos(a) * seite * 10.5; t.ausZ = -Math.sin(a) * seite * 10.5; t.ausZt = jetzt ? 0.8 : 0.26; t.ausHalb = jetzt ? 0.42 : 0; aus('husch', wer.id, t.x, t.z, 0.7); hinweis(wer, 'Er weicht aus! Warte seinen Sprung ab und schieß dann.'); }
+      }
+    }
     /* Unterwegs überlegt er sich immer wieder, wer sein nächstes Ziel ist */
     t.opferUhr -= dt; if (t.opferUhr < 0 && ['wandern', 'rast', 'jagen', 'kreisen'].includes(t.zustand)) waehlen(0.5);
     if (['angriff', 'jagen'].includes(t.zustand) && p0 !== t.opfer && dn + 4 < weit(t.opfer)) t.opfer = p0;
@@ -196,21 +234,39 @@ function neuesWesen(t, welt, jaeger, aus) {
       case 'kreisen': kreisen(dt, p, d, renn); break;
       case 'packen':
         t.v = 0;
-        if (t.zt < 0) { autsch(p, t.x, t.z, o.eigen === 'jaeger' ? 'Er lässt dich los. Er ist noch nicht fertig.' : 'Weg ist er. Lauf!'); if (jaeger.some(q => q.da)) { if (!p.da) waehlen(); fliehen(8); } }
+        if (t.zt < 0) { autsch(p, t.x, t.z, o.eigen === 'jaeger' ? 'Er lässt dich los. Er ist noch nicht fertig.' : 'Weg ist er. Lauf!'); if (jaeger.some(q => q.da)) { if (!p.da) waehlen(); fliehen(8); t.kreisSeit = j.zeit + 2.5; t.hartBis = Math.max(t.hartBis || 0, j.zeit + haerte * 0.6); } }
         break;
       case 'flucht':
         t.schub = Math.max(0, (t.schub || 0) - dt);
         if (o.eigen === 'faehrte' && j.zeit > j.falschUhr && t.zt < 6 && !sichtbar(t.x, t.z, 1)) { j.falschUhr = j.zeit + 16; aus('spuren', null, falscheFaehrte(t.x, t.z, t.w + (zufall() < 0.5 ? -0.9 : 0.9), 14, 3)); }
         laufen(t.ziel.x + Math.sin(j.zeit * 1.9) * 6, t.ziel.z + Math.cos(j.zeit * 1.9) * 6, renn * (t.schub > 0 ? 1.42 : 1), 3.4, dt);
         if (t.fest > 0.5 || (Math.hypot(t.ziel.x - t.x, t.ziel.z - t.z) < 3 && t.zt > 1)) { t.opfer = p0; fliehen(Math.max(1, t.zt)); }
-        else if (t.zt < 0 && dn > 42) { t.aufmerk = 0.3; t.ziel = null; wechsel('wandern'); }
+        else if (t.zt < 0 && dn > 42) { t.aufmerk = 0.3; t.ziel = weitWeg(); wechsel('wandern'); }
         break;
-      case 'drohen': stehen(dt); zuwenden(dt, 4); if (t.zt < 0) wechsel('angriff', 6.5); break;
-      case 'angriff': laufen(p.x, p.z, renn, 2.6, dt); if (d < 1.75 * o.groesse) packen(p); else if (t.zt < 0 || t.fest > 1.2) fliehen(6); break;
+      case 'drohen': stehen(dt); zuwenden(dt, 4); if (t.zt < 0) angreifen(); break;
+      case 'angriff': {
+        if (belagernOderLassen(p)) break;
+        /* Er rennt im Zickzack an. Auf den letzten Metern springt er: Dann kann er kaum noch lenken, und wer zur Seite rennt, lässt ihn ins Leere laufen. */
+        const ziel = zuIhm(p), a = zu(p), quer = ziel === p && d > 9 ? Math.sin(j.zeit * 4.4 + t.dir) * zick : 0;
+        laufen(ziel.x + Math.cos(a) * quer, ziel.z - Math.sin(a) * quer, renn, 2.6, dt);
+        if (ziel === p && d < 6.3 && siehtJaeger(p)) { wechsel('sprung', 1); t.w = a; aus('sprung', p.id); }
+        else if (t.zt < 0 || t.fest > 1.2) fliehen(6);
+        break;
+      }
+      case 'sprung': {
+        const a = zu(p), ab = winkelDiff(a, t.w), lenk = 0.75 - LV * 0.07; t.w += klemm(ab, -lenk * dt, lenk * dt); t.v = misch(t.v, renn * 1.22, klemm(dt * 6, 0, 1));
+        p3.x = t.x + Math.sin(t.w) * t.v * dt; p3.z = t.z + Math.cos(t.w) * t.v * dt; welt.stossen(p3, 0.5); t.x = p3.x; t.z = p3.z; schreiten(dt);
+        if (d < 1.75 * o.groesse && Math.abs(ab) < 1.25 && siehtJaeger(p)) packen(p);
+        else if (t.zt < 0 || Math.abs(ab) > 1.45) { wechsel('verfehlt', 1.35); aus('verfehlt', p.id); ton('ast', t.x, t.z, 0.9); }
+        break;
+      }
+      /* Ins Leere gerannt: Er schlittert und zeigt den Rücken. Ein Treffer jetzt zählt doppelt. */
+      case 'verfehlt': stehen(dt, 3.2); p3.x = t.x + Math.sin(t.w) * t.v * dt; p3.z = t.z + Math.cos(t.w) * t.v * dt; welt.stossen(p3, 0.5); t.x = p3.x; t.z = p3.z; if (t.zt < 0) { if (LV >= 3 && d < 30 && zufall() < 0.3 + LV * 0.08) drohen(); else fliehen(7); } break;
+      case 'belagern': belagern(dt, p, d); break;
       case 'werfen':
         stehen(dt); zuwenden(dt, 4);
         if (t.zt < 0.35 && !t.geworfen) { t.geworfen = true; steinWurf(p); }
-        if (t.zt < 0) { t.geworfen = false; if (zufall() < o.mut * 0.7) drohen(); else if (zufall() < 0.4 && d > 10 && d < 34) wechsel('werfen', 1.2); else fliehen(6); }
+        if (t.zt < 0) { t.geworfen = false; if (zufall() < o.mut * 0.7) drohen(); else if (zufall() < 0.4 && d > 10 && d < 34 && !verschanzt(p)) wechsel('werfen', 1.2); else fliehen(6); }
         break;
       case 'taumeln': stehen(dt, 5); t.w += Math.sin(j.zeit * 12) * dt * 1.5; if (t.zt < 0) fliehen(8); break;
       case 'falle': t.v = 0; if (t.zt < 0) { aus('melden', null, 'Er hat sich losgerissen!'); if (dn < 40 && zufall() < o.mut) { t.opfer = p0; drohen(); } else fliehen(); } break;
@@ -243,7 +299,7 @@ function neuesWesen(t, welt, jaeger, aus) {
     if (sichtbar(t.x, t.z, hoch, 0.1)) return false;
     for (let i = 0; i < 48; i++) {
       const a = richtung + streu(i < 30 ? faecher : TAU), e = w + streu(breite), x = p.x + Math.sin(a) * e, z = p.z + Math.cos(a) * e, q = welt.stossen({ x, z }, 0.8);
-      if (Math.hypot(q.x - x, q.z - z) > 1.2 || welt.aussen(q.x, q.z) > -3 || Math.hypot(q.x - 80, q.z) < 11 || welt.tief(q.x, q.z) > 0) continue;
+      if (Math.hypot(q.x - x, q.z - z) > 1.2 || welt.aussen(q.x, q.z) > -3 || Math.hypot(q.x - 80, q.z) < 11 || welt.tief(q.x, q.z) > 0 || welt.imHaus(q.x, q.z)) continue;
       if (jaeger.some(k => k.da && k !== p && Math.hypot(k.x - q.x, k.z - q.z) < Math.min(6, w * 0.8)) || sichtbar(q.x, q.z, hoch, 0.15)) continue;
       if (frei && i < 34) { p3.x = q.x; p3.y = welt.hoehe(q.x, q.z) + 1.9; p3.z = q.z; if (!welt.freieSicht(augeVon(p), p3)) continue; }
       t.x = q.x; t.z = q.z; t.w = zu(p); t.v = 0; return true;
@@ -343,10 +399,13 @@ function neuesWesen(t, welt, jaeger, aus) {
     const k = j.koeder.find(q => q.rest > 0 && Math.hypot(q.x - t.x, q.z - t.z) < 40); if (k && d > 16) { wechsel('koeder', 60); t.ziel = k; t.aufmerk = 0.2; return; }
     if (d < 25 && (d < 15 || siehtJaeger(p))) kreisenAn(2.4 + zufall() * 2, 17);
   }
-  function kreisenAn(dauer, w) { wechsel('kreisen', dauer); Object.assign(t, { dir: zufall() < 0.5 ? -1 : 1, kreis: w, aufmerk: 1 }); aus('lampeAus', t.opfer.id, 2.6); }
+  function kreisenAn(dauer, w) { t.kreisSeit = j.zeit; wechsel('kreisen', dauer); Object.assign(t, { dir: zufall() < 0.5 ? -1 : 1, kreis: w, aufmerk: 1 }); aus('lampeAus', t.opfer.id, 2.6); }
   function kreisen(dt, p, d, renn) {
-    const a = zu(p) + Math.PI + t.dir * 0.6; laufen(p.x + Math.sin(a) * t.kreis, p.z + Math.cos(a) * t.kreis, renn * 0.74, 5, dt); if (t.fest > 0.5) { t.fest = 0; t.dir = -t.dir; }
-    if (d > 50) jagenAn(); else if (t.zt < 0) { if (d > 32) jagenAn(); else if (d > 12 && zufall() < 0.22 && siehtJaeger(p)) wechsel('werfen', 1); else { waehlen(0.4); if (weit(t.opfer) > 34) jagenAn(); else drohen(); } }
+    if (belagernOderLassen(p)) return;
+    /* Er zieht den Kreis enger und sucht deinen Rücken. Schaust du weg, kommt er ohne Vorwarnung. */
+    t.kreis = Math.max(11, t.kreis - dt * 1.2); const a = zu(p) + Math.PI + t.dir * 0.6; laufen(p.x + Math.sin(a) * t.kreis, p.z + Math.cos(a) * t.kreis, renn * 0.8, 5, dt); if (t.fest > 0.5) { t.fest = 0; t.dir = -t.dir; }
+    t.ruecken = d < 30 && winkelZu(p, t.x, t.z) > 1.9 ? (t.ruecken || 0) + dt : 0;
+    if (d > 50) jagenAn(); else if (t.ruecken > 0.5 && j.zeit - (t.kreisSeit || 0) > 2.6) { t.ruecken = 0; aus('atmen', p.id, t.x, t.z, 0.9); angreifen(); } else if (t.zt < 0) { if (d > 32) jagenAn(); else if (d > 12 && zufall() < 0.22 && siehtJaeger(p)) wechsel('werfen', 1); else { waehlen(0.4); if (weit(t.opfer) > 34) jagenAn(); else drohen(); } }
   }
 
   /* ---------- Steine ---------- */
@@ -360,7 +419,7 @@ function neuesWesen(t, welt, jaeger, aus) {
     j.steine = j.steine.filter(s => {
       s.vy -= 9.8 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.t -= dt;
       for (const p of jaeger) if (p.da && Math.hypot(s.x - p.x, s.z - p.z) < 0.85 && Math.abs(s.y - augeVon(p).y + 0.5) < 1.1) { aus('steinWeg', null, s.id, 0); autsch(p, s.x - s.vx, s.z - s.vz, 'Ein Stein! Weich zur Seite aus.'); return false; }
-      if (s.y < welt.hoehe(s.x, s.z)) { aus('steinWeg', null, s.id, 1); return false; }
+      if (s.y < welt.hoehe(s.x, s.z) || (s.t < 3.75 && welt.trifftBaum(s.x, s.y, s.z))) { aus('steinWeg', null, s.id, 1); return false; }
       if (s.t < 0) { aus('steinWeg', null, s.id, 0); return false; } return true;
     });
   }
@@ -373,17 +432,82 @@ function neuesWesen(t, welt, jaeger, aus) {
   }
   function getroffen(p, kraft, ueberrascht) {
     if (t.zustand === 'betaeubt') return false; const vor = t.zustand, opfer = t.opfer;
-    t.leben -= kraft * (ueberrascht ? 2 : 1); j.treffer++; p.treffer = (p.treffer || 0) + 1; ton('treffer', t.x, t.z, 1);
+    const doppelt = (ueberrascht && j.zeit > (t.wachBis || 0)) || vor === 'verfehlt', vorn = !doppelt && panzer < 1 && Math.abs(winkelDiff(zu(p), t.w)) < 1 && ['angriff', 'drohen', 'jagen', 'sprung', 'belagern', 'werfen', 'kreisen'].includes(vor);
+    /* Nach jedem Treffer ist er ein paar Sekunden abgehärtet: Dauerfeuer bringt dann fast nichts. Im Netz gilt das nicht. */
+    const hart = !doppelt && vor !== 'falle' && j.zeit < (t.hartBis || 0), schwach = hart || vorn;
+    t.trefferZeit = j.zeit; t.ruheUhr = 0; t.wachBis = j.zeit + 30 + LV * 4; if (!schwach) t.hartBis = j.zeit + haerte;
+    t.leben -= kraft * (doppelt ? 2 : hart ? (LV > 2 ? 0.2 : 0.5) : vorn ? panzer : 1); j.treffer++; p.treffer = (p.treffer || 0) + 1; ton('treffer', t.x, t.z, 1);
     if (t.leben <= 0) { t.leben = 0; wechsel('betaeubt'); ufer(); aus('schlaeft', null, p.id); marke(t.x, t.z, 1e9); return true; }
-    aus('getroffen', null, p.id, ueberrascht ? 1 : 0, j.treffer);
+    aus('getroffen', null, p.id, doppelt ? 1 : schwach ? 2 : 0, j.treffer);
+    /* Die Stärksten ziehen sich zurück, wenn es eng wird, und kommen von woanders wieder */
+    const stufe = Math.floor((3 * t.leben) / t.max); if (LV >= 4 && vor !== 'falle' && stufe < (t.stufe ?? 2)) { t.stufe = stufe; if (vor === 'packen') aus('befreit', null, opfer.id, p.id); t.opfer = p; fliehen(13, true); t.pirschUhr = 16 + zufall() * 12; t.belPause = j.zeit + 20; aus('lampeAus', p.id, 2.2); aus('melden', null, 'Er zieht sich zurück. Aber er kommt wieder …'); return true; }
     if (vor === 'falle') return true;
     if (vor === 'packen') { aus('befreit', null, opfer.id, p.id); opfer.schonung = Math.max(opfer.schonung, 1.5); }
-    if (['angriff', 'drohen', 'packen'].includes(vor)) { wechsel('taumeln', 1.1); return true; }
+    /* Im Angriff halten die Zähen einen Treffer aus und rennen weiter */
+    if (['angriff', 'drohen', 'packen', 'sprung', 'verfehlt'].includes(vor)) { t.gestoppt = (t.gestoppt || 0) + 1; if ((vor === 'angriff' || (vor === 'drohen' && LV >= 4)) && t.gestoppt < sturm) { t.v *= 0.4; ton('bruellen', t.x, t.z, 0.7); hinweis(p, 'Ein Treffer hält ihn nicht auf! Renn zur Seite!'); return true; } wechsel('taumeln', 1.1); return true; }
+    /* Treffer durchs Fenster verleiden ihm die Belagerung */
+    if (vor === 'belagern') { t.wut++; t.zt -= 6; if (t.bel === 'fenster') { t.bel = 'tuer'; t.schlagUhr = 1.5; } ton('bruellen', t.x, t.z, 0.8); return true; }
     t.wut++; if (zufall() < 0.6) t.opfer = p; ton('bruellen', t.x, t.z, 0.8);
     if (weit(t.opfer) < 45 && zufall() < o.mut + 0.12 * t.wut) drohen(); else fliehen(); return true;
   }
   /* Ein Pfeil schlägt daneben ein. Ist es nah genug, bekommt er das mit. */
   function einschlag(p, x, z) { if (Math.hypot(x - t.x, z - t.z) < 16 && t.opfer && [...RUHIG, 'pirschen', 'starren', 'jagen', ...VERBORGEN].includes(t.zustand)) { t.opfer = p; reagieren(); } }
+  /* Jemand hat geschossen: Er merkt sich, wie lange der nachladen muss. Die Mutigen greifen genau dann an. */
+  function schuss(p, lader) {
+    p.ladeBis = j.zeit + lader; if (LV < 2 || p !== t.opfer || lader < 1.2 || !p.da || verschanzt(p)) return; const d = weit(p);
+    if (d < 26 && d > 7 && ['kreisen', 'drohen'].includes(t.zustand) && zufall() < 0.2 + LV * 0.13) { angreifen(); hinweis(p, 'Er greift an, während du nachlädst!'); }
+  }
+
+  /* ---------- Häuser: hineingehen, Tür zu, verrammeln ---------- */
+  const verschanzt = p => { const h = welt.imHaus(p.x, p.z); return h && h.tuer.zu ? h : null; };
+  const tuerMelden = h => aus('tuer', null, h.id, h.tuer.zu ? 1 : 0, h.tuer.hp, h.tuer.kaputt ? 1 : 0, h.bretter);
+  function tuerEin(h) { const tr = h.tuer; tr.zu = false; tr.kaputt = true; tr.hp = 0; tr.block.aus = true; ton('holzbruch', tr.x, tr.z, 1.3); tuerMelden(h); }
+  /* was: 0 = auf oder zu, 1 = verrammeln oder flicken. Dafür liegen in jedem Haus zwei Stapel Bretter. */
+  function tuer(p, id, was) {
+    const h = welt.haeuser[id]; if (!h || !p.da) return; const tr = h.tuer; if (Math.hypot(tr.x - p.x, tr.z - p.z) > 3.4) return;
+    if (was === 1) { if (h.bretter <= 0 || (!tr.kaputt && (!tr.zu || tr.hp >= 5))) return; h.bretter--; tr.kaputt = false; tr.zu = true; tr.hp = 6; ton('haemmern', tr.x, tr.z, 1); }
+    else {
+      if (tr.kaputt) return; const imWeg = q => Math.hypot(q.x - tr.x, q.z - tr.z) < 0.85; if (!tr.zu && (imWeg(t) || jaeger.some(q => q.da && imWeg(q)))) return;
+      tr.zu = !tr.zu; tr.hp = tr.zu ? 2 : 0; ton('tuer', tr.x, tr.z, 1);
+    }
+    tr.block.aus = !tr.zu; tuerMelden(h);
+  }
+  /* Der Weg zu einem Jäger, der in einem Haus mit offener Tür steht, führt durch die Tür */
+  function zuIhm(p) {
+    const h = welt.imHaus(p.x, p.z); if (!h || h.innen(t.x, t.z)) return p; const tr = h.tuer;
+    if (t.durch === h || Math.hypot(tr.ax - t.x, tr.az - t.z) < 1.1) { t.durch = h; return { x: tr.ix, z: tr.iz }; } const q = h.weg(t.x, t.z, tr.ax, tr.az); return { x: q[0], z: q[1] };
+  }
+  function angreifen() { wechsel('angriff', 6.5); t.gestoppt = 0; t.dir = zufall() * 6; }
+  /* Hat sich sein Opfer verschanzt, belagert er das Haus. Hat er das gerade erst aufgegeben, lässt er es bleiben. true = erledigt */
+  function belagernOderLassen(p) {
+    const h = p && verschanzt(p); if (!h) return false; if (h.innen(t.x, t.z)) { tuerEin(h); return false; }
+    if (j.zeit < (t.belPause || 0)) { if (t.zustand !== 'wandern') { t.ziel = welt.freierPunkt(zufall, h.x, h.z, 22, 38); t.aufmerk = 0.3; wechsel('wandern'); } return true; }
+    wechsel('belagern', 20 + LV * 5 + zufall() * 6); Object.assign(t, { haus: h, bel: 'tuer', schlagUhr: 1.4, schlaege: 0, opfer: p }); return true;
+  }
+  function belagern(dt, p, d) {
+    const h = t.haus, tr = h.tuer, drin = jaeger.filter(q => q.da && welt.imHaus(q.x, q.z) === h), hin = (x, z, tempo) => { const q = h.weg(t.x, t.z, x, z); laufen(q[0], q[1], tempo, 4, dt); return Math.hypot(x - t.x, z - t.z); };
+    if (!drin.length) { const n = naechster(); t.opfer = n; return weit(n) < 30 ? drohen() : genug(); } if (!drin.includes(p)) p = t.opfer = drin[0];
+    if (!tr.zu) return angreifen();
+    /* Irgendwann gibt er auf. Kommt er nicht ans Fenster heran, nimmt er wieder die Tür. */
+    if (t.zt < 0 || (t.fest > 1.6 && t.bel === 'tuer')) { t.belPause = j.zeit + 26; for (const q of drin) aus('melden', q.id, 'Er gibt auf. Aber er wartet irgendwo da draußen …'); t.ziel = welt.freierPunkt(zufall, h.x, h.z, 24, 40); t.aufmerk = 0.3; t.pirschUhr = Math.min(t.pirschUhr, 12); return wechsel('wandern'); }
+    if (t.fest > 1.2) { t.fest = 0; t.bel = 'tuer'; t.amFenster = false; t.schlagUhr = 1; }
+    if (t.bel === 'tuer') {
+      if (hin(tr.ax, tr.az, 4.8) > 1.1) return; stehen(dt, 8); drehen(Math.atan2(tr.x - t.x, tr.z - t.z), dt, 6); t.schlagUhr -= dt; if (t.schlagUhr > 0) return;
+      t.schlagUhr = 3.8 - LV * 0.35 + zufall() * 0.7; tr.hp--; t.schlaege++; ton('rumms', tr.x, tr.z, 1.3); for (const q of drin) aus('beben', q.id, 0.55);
+      if (tr.hp <= 0) { tuerEin(h); for (const q of drin) hinweis(q, 'Die Tür ist kaputt! Er kommt rein!'); return angreifen(); }
+      tuerMelden(h); for (const q of drin) aus('tuerHaelt', q.id, tr.hp);
+      /* Zwischendurch schleicht er ums Haus und schaut durch ein Fenster. Die Schlauen nehmen das, auf das gerade keiner achtet. */
+      if (t.schlaege % 2 === 0 && h.fenster.length) { const l = [...h.fenster].sort((a, b) => winkelZu(p, b.ax, b.az) - winkelZu(p, a.ax, a.az)); t.fen = LV >= 3 ? l[0] : l[Math.floor(zufall() * l.length)]; t.bel = 'fenster'; t.guckUhr = 2.2 + zufall() * 1.6; }
+    } else {
+      const f = t.fen; if (hin(f.ax, f.az, 4.2) > 0.9) return; stehen(dt, 8); drehen(Math.atan2(f.x - t.x, f.z - t.z), dt, 6);
+      if (!t.amFenster) { t.amFenster = true; for (const q of drin) if (sieht(q, t.x, t.z, 1.9 * o.groesse)) { aus('schreck', q.id, 0.9); hinweis(q, 'Er schaut durchs Fenster! Jetzt schießen!'); } }
+      t.guckUhr -= dt;
+      /* Wer zu nah am Fenster steht, den erwischt er */
+      if (LV >= 2) for (const q of drin) if (Math.hypot(q.x - f.x, q.z - f.z) < 1.55 && q.schonung <= 0) { autsch(q, t.x, t.z, 'Er greift durchs Fenster! Bleib weg von den Fenstern.'); t.guckUhr = -1; }
+      if (t.guckUhr < 0) { t.bel = 'tuer'; t.amFenster = false; t.schlagUhr = 0.9; }
+    }
+  }
+
   function koederLegen(x, z) { const k = { id: j.nr++, x, z, rest: 10 }; j.koeder.push(k); aus('koeder', null, k.id, x, z); return k; }
   function netzLegen(x, z) { const f = { id: j.nr++, x, z, offen: true }; j.fallen.push(f); aus('falle', null, f.id, x, z); return f; }
   function rufen(p) { j.ruf = { t: 1.9, p }; }
@@ -399,13 +523,14 @@ function neuesWesen(t, welt, jaeger, aus) {
     Object.assign(t, { zustand: 'wandern', zt: 0, v: 0, fest: 0, aufmerk: 0, sichtUhr: 0, ziel: null, ufer: null, max: o.leben * j.faktor, leben: o.leben * j.faktor, wut: 0, naechsterRuf: 16, seite: 1, phase: 0, starr: 0, sink: 0, sinkSoll: 0, baum: null, see: null, nass: false,
       frisst: false, geworfen: false, guckt: 0, erkannt: false, frisch: false, schub: 0, bogen: 0, dir: 1, opfer: null, opferUhr: 0, pirschUhr: o.eigen === 'jaeger' ? 4 : neuling ? 55 : 28 });
     const [bx, bz, br] = welt.karte.beginn, ziel = welt.freierPunkt(zufall, bx, bz, 0, br), p = { x: 65, z: streu(4) }, punkte = []; let w = -Math.PI / 2, seite = 1, um = [ziel.x, ziel.z];
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 440; i++) {
       if (i % 5 === 0) um = welt.umweg(p.x, p.z, ziel.x, ziel.z);
       const soll = Math.atan2(um[0] - p.x, um[1] - p.z) + Math.sin(i * 0.22) * 0.55; w += klemm(winkelDiff(soll, w), -0.35, 0.35); p.x += Math.sin(w) * 0.95; p.z += Math.cos(w) * 0.95; welt.stossen(p, 0.6);
       punkte.push([p.x, p.z, w]); if (Math.hypot(ziel.x - p.x, ziel.z - p.z) < 2) break;
     }
-    const n = punkte.length, spuren = punkte.map(([x, z, q], i) => { seite = -seite; return [x, z, q, seite, (n - i) * 1.1]; }); t.x = p.x; t.z = p.z; t.w = w;
-    if (o.eigen === 'faehrte') for (const a of [0.24, 0.52]) { const i = Math.floor(n * a), [x, z, q] = punkte[i]; spuren.push(...falscheFaehrte(x, z, q + (zufall() < 0.5 ? -1 : 1) * (0.8 + zufall() * 0.4), 24 + Math.floor(zufall() * 8), (n - i) * 1.1)); }
+    /* Die Fährte hat Lücken: Dort muss man suchen, wo es weitergeht */
+    const n = punkte.length, takt = Math.min(1.1, 210 / n), spuren = punkte.map(([x, z, q], i) => { seite = -seite; return [x, z, q, seite, (n - i) * takt]; }).filter((q, i) => i < 24 || i > n - 18 || i % 52 < 34); t.x = p.x; t.z = p.z; t.w = w;
+    if (o.eigen === 'faehrte') for (const a of [0.24, 0.52, 0.8]) { const i = Math.floor(n * a), [x, z, q] = punkte[i]; spuren.push(...falscheFaehrte(x, z, q + (zufall() < 0.5 ? -1 : 1) * (0.8 + zufall() * 0.4), 24 + Math.floor(zufall() * 8), (n - i) * takt)); }
     const arten = ['haar', 'fisch', 'nest', 'haar', 'fisch'], fund = (art, q) => j.funde.push({ id: j.nr++, art, x: q.x, z: q.z, w: zufall() * TAU, da: true });
     [0.3, 0.68].forEach((a, i) => { const [x, z] = punkte[Math.floor(n * a)]; fund(arten[i], welt.stossen({ x: x + 1.2, z: z + 0.8 }, 0.4)); });
     /* Die übrigen Fundstücke liegen bei verschiedenen Orten: Umsehen lohnt sich */
@@ -416,7 +541,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* Kommt jemand dazu oder geht jemand, wird er im gleichen Verhältnis zäher oder schwächer */
   function menge(n) { const k = zaeher(n) / j.faktor; j.faktor = zaeher(n); if (t.max) { t.max *= k; t.leben *= k; } }
 
-  return Object.assign(j, { t, schritt, anfang, menge, getroffen, einschlag, koederLegen, netzLegen, rufen, finden, wechsel, drohen, fliehen, packen, reagieren, waehlen, autsch, sichtbar, sieht, winkelZu, falscheFaehrte, EIGEN });
+  return Object.assign(j, { t, schritt, anfang, menge, schuss, tuer, belagernOderLassen, getroffen, einschlag, koederLegen, netzLegen, rufen, finden, wechsel, drohen, fliehen, packen, reagieren, waehlen, autsch, sichtbar, sieht, winkelZu, falscheFaehrte, EIGEN });
 }
 
 /* ---------- Hirsche und Hasen ---------- */

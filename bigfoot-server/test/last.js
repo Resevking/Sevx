@@ -14,7 +14,7 @@ if (process.send) {
   })().catch(e => { console.error(e); process.exit(1); });
 } else (async () => {
   const lobbys = +(process.argv[2] || 100), sek = +(process.argv[3] || 25), helfer = Math.max(1, Math.min(os.cpus().length - 1, 3)), port = 20000 + Math.floor(Math.random() * 9000), u = 'http://127.0.0.1:' + port;
-  const s = spawn('node', [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: port, PRO_ADRESSE: 5000, NEU_PRO_MINUTE: 5000, MAX_LEUTE: 5000, MAX_LOBBYS: 2000 }, stdio: ['ignore', 'ignore', 'inherit'] }); await warte(800);
+  const s = spawn('node', [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT: port, PRO_ADRESSE: 5000, NEU_PRO_MINUTE: 5000, MAX_LEUTE: 5000, MAX_LOBBYS: 2000 }, stdio: ['ignore', 'ignore', 'inherit'] }); for (let i = 0; i < 60; i++) { await warte(250); try { await fetch(u + '/status'); break; } catch { /* startet noch */ } }
   const h = []; for (let i = 0; i < helfer; i++) h.push(fork(__filename, [u, Math.floor(lobbys / helfer) + (i < lobbys % helfer ? 1 : 0), sek])); const bekommen = k => new Promise((ja, nein) => { k.once('message', ja); k.once('exit', c => c && nein(new Error('Helfer kaputt'))); });
   await Promise.all(h.map(bekommen)); const cpu = () => { const f = fs.readFileSync(`/proc/${s.pid}/stat`, 'utf8').split(') ')[1].split(' '); return (+f[11] + +f[12]) / 100; }, c0 = cpu(), t0 = performance.now(); h.forEach(k => k.send('los'));
   const r = await Promise.all(h.map(bekommen)), st = await (await fetch(u + '/status')).json(), dt = (performance.now() - t0) / 1000, ram = /VmRSS:\s+(\d+)/.exec(fs.readFileSync(`/proc/${s.pid}/status`, 'utf8'))[1] / 1024, sum = k => r.reduce((a, q) => a + q[k], 0);

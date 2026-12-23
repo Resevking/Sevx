@@ -201,11 +201,11 @@ function ichSenden() {
 const MIT = {
   anfang(neuling, d) {
     wesen = wild = null; const u = d.du; Object.assign(sp, { id: mit.id, x: u.x, z: u.z, blick: u.blick, herzen: u.herzen, liegt: false }); Object.assign(jagd, { zeit: d.zeit, dauer: d.dauer, pfeile: u.pfeile, koederN: u.koeder, netzN: u.netz, schuesse: u.nr, gefunden: d.gefunden });
-    Object.assign(tier, { x: d.w[0], z: d.w[1], w: d.w[2], v: 0, zustand: 'wandern', leben: d.w[7], max: d.w[8], aufmerk: 0, opfer: null }); EREIGNIS.spuren(d.spuren); EREIGNIS.funde(d.funde); for (const q of d.koeder) EREIGNIS.koeder(...q); for (const q of d.fallen) EREIGNIS.falle(...q);
+    Object.assign(tier, { x: d.w[0], z: d.w[1], w: d.w[2], v: 0, zustand: 'wandern', leben: d.w[7], max: d.w[8], aufmerk: 0, opfer: null }); (d.haeuser || []).forEach((q, i) => EREIGNIS.tuer(i, ...q)); EREIGNIS.spuren(d.spuren); EREIGNIS.funde(d.funde); for (const q of d.koeder) EREIGNIS.koeder(...q); for (const q of d.fallen) EREIGNIS.falle(...q);
     tiereSetzen(d.tiere.map(([art, x, z, w]) => ({ art: art ? 'hase' : 'hirsch', x, z, w }))); for (const m of mit.spieler.values()) { m.k = null; if (m.id !== mit.id) kameradDazu(m); } teamZeigen(); $('#zurufe').hidden = true;
   },
   schritt(dt) { netzSchritt(dt); }, schuss(nr, r) { senden('s', nr, kurz(r.x, 1e4), kurz(r.y, 1e4), kurz(r.z, 1e4)); }, treffer(p) { senden('t', p.nr); }, einschlag(x, z) { senden('e', kurz(x), kurz(z)); }, wild(i) { senden('w', i); },
-  koeder(x, z) { senden('k', kurz(x), kurz(z)); }, netz(x, z) { senden('n', kurz(x), kurz(z)); }, rufen() { senden('r'); }, finden(id) { senden('f', id); }, auffuellen() { senden('a'); }, anlegen() { senden('x'); },
+  tuer(id, was) { senden('d', id, was); }, koeder(x, z) { senden('k', kurz(x), kurz(z)); }, netz(x, z) { senden('n', kurz(x), kurz(z)); }, rufen() { senden('r'); }, finden(id) { senden('f', id); }, auffuellen() { senden('a'); }, anlegen() { senden('x'); },
 };
 const MIT_EREIGNIS = {
   packen(id, a) { if (id === sp.id) mit.sperre = mit.t; EREIGNIS.packen(id, a); },

@@ -22,6 +22,12 @@ fall('Fremde Seiten und kaputte Nachrichten werden abgewiesen', async () => {
 });
 fall('Eine alte Fassung des Spiels muss erst neu laden', async () => { const s = neuer({ fassung: 'alt' }); const p = s.warteAuf('fehler'); await s.auf(); assert.deepEqual(await p, ['fehler', 'neu']); await s.bis(() => s.zuCode); assert.equal(s.zuCode, 4009); assert.equal(status().leute, 0); });
 fall('Pfeile gibt es an jeder Kiste, gemogelt wird nicht', async () => { const l = await jagd(1, 4), [a] = l, p = l.lobby.spieler.get(a.id), k = l.lobby.welt.kisten; assert(k.length >= 3); p.pfeile = 1; a.senden('a'); await warte(60); assert.equal(p.pfeile, 1); p.x = a.x = k[1][0] + 1; p.z = a.z = k[1][1]; a.senden('a'); await warte(60); assert.equal(p.pfeile, 8); zu(l); });
+fall('Haustür: schließen, verrammeln, nur aus der Nähe, und alle erfahren es', async () => {
+  const l = await jagd(2, 0), [a, b] = l, h = l.lobby.welt.haeuser[0], tr = h.tuer, pa = l.lobby.spieler.get(a.id); assert(l.lobby.welt.haeuser.length >= 2); assert.deepEqual(a.anfang.haeuser[0], [0, 0, 0, 2]);
+  a.senden('d', 0, 0); a.senden('d', 99, 0); a.senden('d', 'x', 1); await warte(80); assert.equal(tr.zu, false, 'zu weit weg');
+  pa.x = a.x = tr.ix; pa.z = a.z = tr.iz; a.senden('d', 0, 0); await b.bis(() => b.hat('tuer')); assert(tr.zu && tr.hp === 2 && !tr.block.aus); a.senden('d', 0, 1); await warte(80); assert.equal(tr.hp, 6); assert.equal(h.bretter, 1);
+  const c = neuer(); await c.rein('rein', a.code, brief(3)); await c.bis(() => c.zustand === 'jagd'); assert.deepEqual(c.anfang.haeuser[0], [1, 6, 0, 1]); zu([...l, c]);
+});
 fall('Lobby: Code in jeder Schreibweise, vier Plätze, Leiter, Revier, offene Liste', async () => {
   const [a] = await gruppe(1); assert(/^[A-ZÄÖÜ]+-\d{3}$/.test(a.code)); const [w, z] = a.code.split('-'), rest = []; for (const c of [`${w.toLowerCase()} ${z}`, w + z, ` ${a.code} `]) { const s = neuer(); assert.equal((await s.rein('rein', c, brief(2)))[0], 'du', c); rest.push(s); }
   const f = neuer(); assert.deepEqual(await f.rein('rein', a.code, brief(3)), ['fehler', 'voll']); assert.deepEqual((await (f.senden('rein', 'WALD-000', brief()), f.warteAuf('fehler'))), ['fehler', 'unbekannt']);

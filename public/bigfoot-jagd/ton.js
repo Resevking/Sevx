@@ -61,6 +61,10 @@ const Ton = (() => {
     leer() { stoss(weg(0.1, 0.25), ac.currentTime, 0.03, 'bandpass', 2600, 4, 1); },
     laden() { const t = ac.currentTime, z = weg(0.15, 0.22); stoss(z, t, 0.04, 'bandpass', 1800, 5, 1.6); stoss(z, t + 0.22, 0.05, 'bandpass', 1100, 5, 2); ton(z, t + 0.22, 'square', 190, 140, 0.03, 0.2); },
     treffer(pan) { const t = ac.currentTime, z = weg(pan, 0.6, 0.2); stoss(z, t, 0.08, 'bandpass', 700, 1, 1.4); ton(z, t, 'sine', 880, 1320, 0.16, 0.35); ton(z, t + 0.07, 'sine', 1320, 1760, 0.2, 0.25); },
+    rumms(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.25); ton(z, t, 'sine', 95, 34, 0.32, 1.4); stoss(z, t, 0.16, 'lowpass', 420, 0.8, 1.4); stoss(z, t + 0.03, 0.06, 'bandpass', 1500, 2, 0.7); },
+    holzbruch(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.3); ton(z, t, 'sine', 110, 40, 0.3, 1.2); for (let i = 0; i < 6; i++) stoss(z, t + i * 0.045 + Math.random() * 0.02, 0.07, 'bandpass', 900 + Math.random() * 1600, 2.5, 1.5); },
+    tuer(pan, v) { const t = ac.currentTime, z = weg(pan, v * 0.8, 0.2); ton(z, t, 'sawtooth', 240, 150, 0.22, 0.2); stoss(z, t + 0.24, 0.07, 'lowpass', 700, 1, 1.2); },
+    haemmern(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.2); for (let i = 0; i < 4; i++) { stoss(z, t + i * 0.17, 0.05, 'bandpass', 1100, 3, 1.3); ton(z, t + i * 0.17, 'triangle', 260, 170, 0.06, 0.6); } },
     holz(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.3); stoss(z, t, 0.05, 'bandpass', 900, 3, 1.3); ton(z, t, 'triangle', 320, 180, 0.06, 0.7); },
     klopfen(pan, v) { const t = ac.currentTime, z = weg(pan, v, 0.9); for (let i = 0; i < 3; i++) { const q = t + i * 0.55 + (i === 2 ? 0.1 : 0); ton(z, q, 'triangle', 420, 210, 0.1, 1); stoss(z, q, 0.05, 'bandpass', 1100, 3, 0.9); } },
     bruellen(pan, v, tief = 1) {

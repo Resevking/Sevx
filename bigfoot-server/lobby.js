@@ -5,7 +5,7 @@ const { randomBytes } = require('node:crypto');
 const G = require('./spielteile');
 
 const SCHRITT = 1 / 30, SENDE_JEDEN = 2, TIERE_JEDEN = 3; // rechnen 30-mal, senden 15-mal pro Sekunde
-const LIEGT = 45, HILFE = 3, WEG_NACH = 3000, RAUS_NACH = 60000, LADE_WARTEN = 15, SPUREN_MAX = 340;
+const LIEGT = 45, HILFE = 3, WEG_NACH = 3000, RAUS_NACH = 60000, LADE_WARTEN = 15, SPUREN_MAX = 600;
 /* Gibt es Eintrag i in der Liste? Nur echte Nummern zählen, keine Eigenschaften wie „length“ */
 const eintrag = (l, i) => (Number.isInteger(i) && i >= 0 && i < l.length ? l[i] : undefined);
 const zahl = x => typeof x === 'number' && Number.isFinite(x);
@@ -70,7 +70,7 @@ class Lobby {
   tierBild() { const t = this.t; return tiefRund([t.x, t.z, t.w, t.v, G.ZUSTAENDE.indexOf(t.zustand), Math.min(99, t.zt), t.sink, t.leben, t.max, t.aufmerk, (t.starr > 0 ? 1 : 0) | (t.guckt ? 2 : 0) | (t.erkannt ? 4 : 0) | (t.frisch ? 8 : 0) | (t.nass ? 16 : 0) | (t.ufer ? 32 : 0) | (t.frisst ? 64 : 0), t.opfer?.id ?? -1]); }
   schickeWelt(p) {
     this.an(p, 'los', { revier: this.revier, seed: this.seed, zeit: rund(this.zeit), dauer: rund(this.dauer), w: this.tierBild(), gefunden: this.wesen.gefunden, spuren: this.spuren.map(([x, z, w, s, t]) => tiefRund([x, z, w, s, this.dauer - t])), funde: this.wesen.funde.filter(f => f.da).map(f => tiefRund([f.id, f.art, f.x, f.z, f.w])),
-      koeder: this.wesen.koeder.filter(k => k.rest > 0).map(k => tiefRund([k.id, k.x, k.z])), fallen: this.wesen.fallen.filter(f => f.offen).map(f => tiefRund([f.id, f.x, f.z])), tiere: this.tiere.liste.map(q => tiefRund([q.art === 'hase' ? 1 : 0, q.x, q.z, q.w])),
+      haeuser: this.welt.haeuser.map(h => [h.tuer.zu ? 1 : 0, h.tuer.hp, h.tuer.kaputt ? 1 : 0, h.bretter]), koeder: this.wesen.koeder.filter(k => k.rest > 0).map(k => tiefRund([k.id, k.x, k.z])), fallen: this.wesen.fallen.filter(f => f.offen).map(f => tiefRund([f.id, f.x, f.z])), tiere: this.tiere.liste.map(q => tiefRund([q.art === 'hase' ? 1 : 0, q.x, q.z, q.w])),
       du: { x: rund(p.x), z: rund(p.z), blick: rund(p.blick), herzen: p.herzen, pfeile: p.pfeile, koeder: p.koeder, netz: p.netz, nr: p.nr } });
   }
   umgefallen(p) { p.liegt = true; p.da = false; p.liegtUhr = LIEGT; p.hilfe = 0; p.hilft = -1; this.allen(['liegt', p.id]); this.alleAmBoden(); }
@@ -137,7 +137,7 @@ Lobby.prototype.befehle = {
   s(p, [, nr, x, y, z]) {
     const jetzt = Date.now(); if (![nr, x, y, z].every(zahl) || nr <= p.nr || p.pfeile <= 0 || jetzt - p.letzterSchuss < p.werte.lader * 1000 * 0.8 - 60) return; const l = Math.hypot(x, y, z); if (l < 0.5 || l > 1.5) return;
     p.nr = nr; p.pfeile--; p.letzterSchuss = jetzt; p.laerm = 26; const t = this.t; p.schuesse.clear(); p.schuesse.set(nr, { zeit: jetzt, x: p.x, z: p.z, y: Math.max(this.welt.hoehe(p.x, p.z), G.WASSER - 0.9) + p.hoch, rx: x / l, ry: y / l, rz: z / l, frei: G.VERBORGEN.includes(t.zustand) || (t.aufmerk < 0.5 && G.RUHIG.includes(t.zustand)) });
-    this.allen(['schuss', p.id, x, y, z], p.id);
+    this.allen(['schuss', p.id, x, y, z], p.id); this.wesen.schuss(p, p.werte.lader);
   },
   /* Treffer: Das Handy meldet, was es gesehen hat. Der Server prüft, ob der Pfeil dort wirklich vorbeikam. */
   t(p, [, nr]) {
@@ -155,6 +155,7 @@ Lobby.prototype.befehle = {
   r(p) { const jetzt = Date.now(); if (jetzt - p.letzterRuf < 20000) return; p.letzterRuf = jetzt; this.wesen.rufen(p); },
   f(p, [, id]) { const f = this.wesen.funde.find(q => q.id === id); if (f && Math.hypot(f.x - p.x, f.z - p.z) < 4) this.wesen.finden(p, id); },
   a(p) { if (this.welt.kisten.some(k => Math.hypot(p.x - k[0], p.z - k[1]) < 4.5)) p.pfeile = Math.max(p.pfeile, G.PFEILE); },
+  d(p, [, id, was]) { if (eintrag(this.welt.haeuser, id) && (was === 0 || was === 1)) this.wesen.tuer(p, id, was); },
   h(p, [, id]) { const q = this.spieler.get(id); if (q?.liegt && q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 3.4) p.hilft = id; },
   x(p) { const t = this.t; if (t.zustand === 'betaeubt' && !t.ufer && Math.hypot(t.x - p.x, t.z - p.z) < 3.1 * t.o.groesse + 1.5) this.ende('sieg'); },
 };
