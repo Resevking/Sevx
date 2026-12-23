@@ -4,6 +4,10 @@
 
 /* Nur der eigene Spielserver setzt data-server auf „an“; überall sonst gibt es nur das Einzelspiel. Die App setzt ohne Internet „offline“. */
 const SERVER = document.documentElement.dataset.server === 'an';
+/* Auf dem eigenen Server lässt sich das Spiel als Programm installieren und läuft allein auch ohne Internet (sw.js).
+   In der Android-App kümmert sich die App selbst darum. */
+if (SERVER && !window.BigfootApp && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+const ohneNetz = () => document.documentElement.dataset.server === 'offline' || navigator.onLine === false;
 let mit = null, lagerListe = [], menuBild = 'revier', figurWahl = 0, figurZurueck = 'revier', lagerBlick = null, lobbyForm = null, lobbyNotiz = null;
 
 /* ---------- Am Lagerfeuer: Figuren wählen und auf die anderen warten ---------- */
@@ -128,7 +132,7 @@ function lobbyFuellen(hinweis = '') {
   /* Was gerade getippt wird, bleibt stehen, auch wenn die Lobby sich in dem Moment ändert */
   const feld = e.querySelector('.lnamen input'), getippt = feld ? [feld.closest('form').id, feld.value, document.activeElement === feld] : null;
   const zurueck = () => { const f = getippt && e.querySelector(`#${getippt[0]} input`); if (f) { f.value = getippt[1]; if (getippt[2]) f.focus(); } };
-  if (document.documentElement.dataset.server === 'offline') { e.innerHTML = kopf('Zusammen jagen') + '<p>Dafür brauchst du Internet. Schalt WLAN oder mobile Daten ein und versuch es nochmal.</p><button class="haupt" data-l="netz">Nochmal versuchen</button>'; return; }
+  if (ohneNetz()) { e.innerHTML = kopf('Zusammen jagen') + '<p>Dafür brauchst du Internet. Schalt WLAN oder mobile Daten ein und versuch es nochmal.</p><button class="haupt" data-l="netz">Nochmal versuchen</button>'; return; }
   if (!SERVER) { e.innerHTML = kopf('Zusammen jagen') + '<p>Hier geht das noch nicht. Zusammen jagen klappt, sobald das Spiel auf seinem eigenen Server läuft.</p><p style="color:var(--matt)">Dann jagt ihr zu viert im selben Wald denselben Bigfoot.</p>'; return; }
   if (!mit) {
     if (lobbyForm !== 'ich') lobbyForm = null;
@@ -162,7 +166,7 @@ $('#pLobby').addEventListener('submit', v => {
 $('#pLobby').addEventListener('click', async e => {
   const b = e.target.closest('[data-l]'); if (!b) return; const t = b.dataset.l; Ton.start(); Ton.klick();
   if (t === 'zu') { funk.gewollt = !!mit; if (!mit) trennen(); bildWechseln('revier'); } else if (t === 'raus') { trennen(); lobbyOeffnen(); }
-  else if (t === 'netz') { window.BigfootApp?.verbinden(); setTimeout(() => lobbyHinweis('Immer noch kein Internet.'), 900); }
+  else if (t === 'netz') { if (window.BigfootApp) window.BigfootApp.verbinden(); else if (!ohneNetz()) return lobbyOeffnen(); setTimeout(() => lobbyHinweis('Immer noch kein Internet.'), 900); }
   else if (t === 'wuerfeln') { S.name = nameWuerfeln(); S.eigen = ''; lobbyForm = null; sichern(); if (mit) ichMelden(); lobbyFuellen(); lobbyLager(); }
   else if (t === 'eigen' || t === 'lobbyname' || t === 'wer') { const f = t === 'eigen' ? 'ich' : t === 'lobbyname' ? 'lobby' : +b.dataset.id; lobbyForm = lobbyForm === f ? null : f; lobbyFuellen(); $('#pLobby .lnamen input')?.focus(); }
   else if (t === 'formzu') { lobbyForm = null; lobbyFuellen(); }
@@ -178,8 +182,8 @@ $('#pLobby').addEventListener('click', async e => {
 /* Beim Laden: Kam man über einen Einladungslink, oder war man eben noch in einer Lobby? */
 function lobbyVomLink() {
   if (!SERVER) return; const code = new URLSearchParams(location.search).get('lobby'); let alt = null; try { alt = JSON.parse(sessionStorage.getItem('bigfoot-lobby')); } catch { /* egal */ }
-  if (alt && Date.now() - alt[2] < 3600e3 && (!code || code === alt[0])) { mit = { code: alt[0], marke: alt[1], id: -1, spieler: new Map(), snaps: [], offen: false, revier: wahl, leiter: -1 }; bildWechseln('lobby'); lobbyHinweis('Ich bringe dich zurück in die Lobby …'); verbinden('wieder', alt[0], alt[1]); }
-  else if (code) { bildWechseln('lobby'); $('#lCode').value = code.toUpperCase().slice(0, 12); verbinden('rein', code, steckbrief()); }
+  if (alt && !ohneNetz() && Date.now() - alt[2] < 3600e3 && (!code || code === alt[0])) { mit = { code: alt[0], marke: alt[1], id: -1, spieler: new Map(), snaps: [], offen: false, revier: wahl, leiter: -1 }; bildWechseln('lobby'); lobbyHinweis('Ich bringe dich zurück in die Lobby …'); verbinden('wieder', alt[0], alt[1]); }
+  else if (code) { bildWechseln('lobby'); if (!ohneNetz()) { const f = $('#lCode'); if (f) f.value = code.toUpperCase().slice(0, 12); verbinden('rein', code, steckbrief()); } }
   if (code) history.replaceState(null, '', location.pathname);
 }
 

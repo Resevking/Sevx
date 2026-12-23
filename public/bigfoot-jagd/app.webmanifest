@@ -1,0 +1,29 @@
+{
+ "name": "Bigfoot-Jagd",
+ "short_name": "Bigfoot-Jagd",
+ "description": "Schleich durch den dunklen Wald und fang den Bigfoot. Allein oder zu viert.",
+ "lang": "de",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#14302a",
+ "theme_color": "#14302a",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "symbol-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "symbol-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

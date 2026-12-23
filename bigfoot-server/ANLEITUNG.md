@@ -76,6 +76,14 @@ Auf dem iPhone: in Safari **Teilen → Zum Home-Bildschirm**. Auf Android: im Br
 
 Unter `https://bigfoot.deine-domain.ch/status` siehst du, wie viele Lobbys und Spieler gerade da sind.
 
+## Am PC spielen
+
+Das Spiel läuft am PC im Browser, mit Tastatur und Maus: einfach die Adresse des Servers öffnen.
+
+- **Als Programm installieren:** In Chrome oder Edge erscheint rechts in der Adresszeile ein Symbol zum Installieren. Im Spiel steht dasselbe unter „Optionen“. Danach hat das Spiel ein eigenes Fenster und ein Symbol auf dem Desktop.
+- **Ohne Internet:** Nach dem ersten Besuch läuft das Einzelspiel auch ohne Verbindung. Zusammen jagen braucht den Server.
+- **Tasten:** W A S D laufen, Umschalt rennen, C schleichen, Maus umschauen, Klick oder Leertaste schießen, Rechtsklick oder Q zielen, 1 bis 5 Werkzeuge, E Aktion, F verrammeln, M Karte, Esc Pause.
+
 ## Wenn etwas nicht geht
 
 - **„Die Adresse gibt es noch nicht“:** Der DNS-Eintrag aus Schritt 2 fehlt oder ist noch unterwegs. Später `sudo bigfoot-update` starten.

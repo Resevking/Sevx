@@ -3,6 +3,8 @@
    das Zusammenspielen in zusammen.js. */
 const ruhig = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const grob = matchMedia('(pointer:coarse)').matches;
+/* Am PC mit Maus und Tastatur sieht die Anzeige etwas anders aus */
+document.documentElement.classList.toggle('pc', !grob);
 
 /* ---------- Speicherstand ---------- */
 const SCHLUESSEL = 'bigfoot-jagd-v1';
@@ -691,8 +693,9 @@ taste('#schuss', schiessen, true); taste('#ziel', () => { zielen(); Ton.klick();
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); if (e.target.matches?.('input,textarea')) return; if (zustand === 'jagd' && !menuAuf()) {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); eingabe.tasten[k] = true; if (e.repeat) return;
-    ({ ' ': schiessen, q: zielen, c: schleichen, 1: waermebild, 2: rufen, 3: () => ausrollen('koeder'), 4: () => ausrollen('netz'), 5: zurufeZeigen, e: () => aktion?.[1](), f: () => aktion2?.[1](), escape: pausieren, p: pausieren })[k]?.();
+    ({ ' ': schiessen, q: zielen, c: schleichen, 1: waermebild, 2: rufen, 3: () => ausrollen('koeder'), 4: () => ausrollen('netz'), 5: zurufeZeigen, e: () => aktion?.[1](), f: () => aktion2?.[1](), escape: pausieren, p: pausieren, m: pausieren })[k]?.();
   } else if (k === 'escape' && !$('#blatt').hidden && $('#blatt [data-tu=zu]')) $('#blatt [data-tu=zu]').click(); else if (zustand === 'menu' && $('#blatt').hidden && (k === 'arrowleft' || k === 'arrowright')) blaettern(k === 'arrowleft' ? -1 : 1);
+  else if (k === 'enter' && zustand === 'menu' && menuBild === 'revier' && $('#blatt').hidden && !e.target.closest?.('button')) $('#los').click();
 });
 addEventListener('keyup', e => { delete eingabe.tasten[e.key.toLowerCase()]; });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && zustand === 'jagd') pausieren(); });
@@ -739,9 +742,13 @@ function aktenZeigen() {
 }
 const regler = (id, t, a, b, s, v) => `<label class="reihe" for="${id}">${t}<input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`;
 const schalter = (id, t, v) => `<div class="reihe"><span id="${id}L">${t}</span><button class="schalter" id="${id}" role="switch" aria-checked="${v}" aria-labelledby="${id}L"></button></div>`;
-const einstellungen = () => `${regler('eEmpf', 'Umschau-Tempo', 0.4, 2.4, 0.1, S.set.empf)}${regler('eTon', 'Lautstärke', 0, 1, 0.05, S.set.ton)}${schalter('eHilfe', 'Zielhilfe', S.set.hilfe)}${schalter('eFein', 'Schöne Grafik', S.set.fein)}${grob ? '' : '<p class="tasten">Tastatur: W A S D laufen, Umschalt rennen, C schleichen, Maus oder Leertaste schießen, rechte Maustaste oder Q zielen, 1 Wärmebild, 2 Lockruf, 3 Köder, 4 Netz, 5 Zuruf, E Aktion, F verrammeln, P Pause.</p>'}`;
+const einstellungen = () => `${regler('eEmpf', 'Umschau-Tempo', 0.4, 2.4, 0.1, S.set.empf)}${regler('eTon', 'Lautstärke', 0, 1, 0.05, S.set.ton)}${schalter('eHilfe', 'Zielhilfe', S.set.hilfe)}${schalter('eFein', 'Schöne Grafik', S.set.fein)}${grob || !document.documentElement.requestFullscreen ? '' : schalter('eVoll', 'Vollbild', !!document.fullscreenElement)}${einbauen ? '<button class="zweit" data-tu="einbauen" style="width:100%;margin-top:12px">Als Programm installieren</button>' : ''}${grob ? '' : '<p class="tasten">Tastatur: W A S D laufen, Umschalt rennen, C schleichen, Maus oder Leertaste schießen, rechte Maustaste oder Q zielen, 1 Wärmebild, 2 Lockruf, 3 Köder, 4 Netz, 5 Zuruf, E Aktion, F verrammeln, M Karte, P oder Esc Pause.</p>'}`;
 let loeschen = false;
 function einstellungenZeigen() { loeschen = false; blatt('Einstellungen', `${einstellungen()}<div class="knoepfe" style="margin-top:14px"><button class="zweit" data-tu="mitnehmen">Spielstand mitnehmen</button><button class="zweit" data-tu="loeschen">Spielstand löschen</button></div><p style="margin-top:16px;text-align:center"><button data-tu="datenschutz" style="color:var(--matt);text-decoration:underline;min-height:44px;padding:0 12px">Datenschutz</button></p>`); }
+/* Als Programm installieren: Der Browser meldet, wenn das geht. Dann steht der Knopf in den Optionen. */
+let einbauen = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); einbauen = e; }); addEventListener('appinstalled', () => { einbauen = null; });
+/* Am PC schaut man sich mit der Maus um. Das geht nur nach einem Klick oder Tastendruck. */
+function mausFangen() { if (grob || document.pointerLockElement === leinwand) return; try { leinwand.requestPointerLock?.()?.catch?.(() => {}); } catch { /* dann eben nach dem ersten Klick ins Bild */ } }
 function pausieren() {
   if (zustand !== 'jagd') return;
   const o = tier.o, lage = o.stufe > 1 || o.umstand ? `<p class="umstand">${o.stufe > 1 ? `<b>Gefahrenstufe ${o.stufe}</b>` : ''}${o.umstand ? `<b>${o.umName}</b>${o.umText}` : ''}</p>` : '';
@@ -749,17 +756,18 @@ function pausieren() {
   zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `${lage}${karteFeld}<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); karteFuellen(); }
 $('#blatt').addEventListener('click', e => {
   const k = e.target.closest('[data-kauf]'); if (k) { const a = AUSRUESTUNG.find(q => q.id === k.dataset.kauf), s = stufe(a.id), p = a.preis[s]; if (p !== undefined && S.geld >= p) { S.geld -= p; S.stufen[a.id] = s + 1; Ton.start(); Ton.kauf(); sichern(); if (mit) ichMelden(); ladenZeigen(); $('#geld').textContent = dollar(S.geld); } return; }
-  const w = e.target.closest('.schalter'); if (w) { const an = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', an); S.set[w.id === 'eHilfe' ? 'hilfe' : 'fein'] = an; if (w.id === 'eFein') { dichte = dichteMax(); groesse(); } sichern(); return; }
+  const w = e.target.closest('.schalter'); if (w) { const an = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', an); if (w.id === 'eVoll') { try { (an ? document.documentElement.requestFullscreen() : document.exitFullscreen())?.catch?.(() => {}); } catch { /* geht hier nicht */ } return; } S.set[w.id === 'eHilfe' ? 'hilfe' : 'fein'] = an; if (w.id === 'eFein') { dichte = dichteMax(); groesse(); } sichern(); return; }
   const t = e.target.closest('[data-tu]')?.dataset.tu || (e.target.id === 'blatt' && $('#blatt [data-tu=zu]') ? 'zu' : ''); if (!t) return; Ton.klick();
-  if (t === 'zu') { if (zustand === 'ende') { if (mit) insLobby(); else insMenu(); } else $('#blatt').hidden = true; } else if (t === 'fortsetzen') { $('#blatt').hidden = true; zustand = 'jagd'; } else if (t === 'abbruch' || t === 'menu') { if (mit) trennen(); insMenu(); }
+  if (t === 'zu') { if (zustand === 'ende') { if (mit) insLobby(); else insMenu(); } else $('#blatt').hidden = true; } else if (t === 'fortsetzen') { $('#blatt').hidden = true; zustand = 'jagd'; mausFangen(); }
+  else if (t === 'einbauen') { const f = einbauen; einbauen = null; e.target.closest('[data-tu]').remove(); f?.prompt?.(); } else if (t === 'abbruch' || t === 'menu') { if (mit) trennen(); insMenu(); }
   else if (t === 'lobby') { if (mit) insLobby(); else insMenu(); } else if (t === 'datenschutz') datenschutzZeigen(); else if (t === 'mitnehmen') mitnehmenZeigen(); else if (t === 'kopieren') kopieren(); else if (t === 'einsetzen') einsetzen();
-  else if (t === 'laden') ladenZeigen(); else if (t === 'weiter') insMenu(wahl + 1); else if (t === 'nochmal') blenden(() => { zustand = 'menu'; weltLaden(wahl); menuKamera(0); jagdStart(); }, REVIERE[wahl].name);
+  else if (t === 'laden') ladenZeigen(); else if (t === 'weiter') insMenu(wahl + 1); else if (t === 'nochmal') { mausFangen(); blenden(() => { zustand = 'menu'; weltLaden(wahl); menuKamera(0); jagdStart(); }, REVIERE[wahl].name); }
   else if (t === 'loeschen') { if (!loeschen) { loeschen = true; e.target.textContent = 'Wirklich alles löschen? Nochmal tippen'; } else { const s = S.set; S = neu(); S.set = s; sichern(); gewehrBauen(); if (mit) trennen(); $('#blatt').hidden = true; insMenu(0); } }
 });
 $('#blatt').addEventListener('input', e => { if (e.target.id === 'eEmpf') S.set.empf = +e.target.value; if (e.target.id === 'eTon') { S.set.ton = +e.target.value; Ton.lautstaerke(S.set.ton); } });
 $('#blatt').addEventListener('change', e => { if (e.target.type === 'range') { sichern(); Ton.klick(); } });
 for (const [id, d] of [['#stMinus', -1], ['#stPlus', 1]]) $(id).onclick = () => { if (zustand !== 'menu' || menuBild !== 'revier') return; stufenWahl[wahl] = klemm(gewaehlt(wahl) + d, 1, frei(wahl)); Ton.klick(); menuFuellen(); };
-$('#zurueck').onclick = () => blaettern(-1); $('#vor').onclick = () => blaettern(1); $('#los').onclick = () => { if (zustand === 'menu' && offen(wahl) && menuBild === 'revier' && $('#blende').classList.contains('weg')) { if (mit) trennen(); jagdStart(); } };
+$('#zurueck').onclick = () => blaettern(-1); $('#vor').onclick = () => blaettern(1); $('#los').onclick = () => { if (zustand === 'menu' && offen(wahl) && menuBild === 'revier' && $('#blende').classList.contains('weg')) { if (mit) trennen(); jagdStart(); mausFangen(); } };
 $('#bKarte').onclick = () => { if (zustand !== 'menu' || !offen(wahl)) return; Ton.start(); Ton.klick(); karteZeigen(); }; $('#kompass').addEventListener('pointerdown', e => { e.preventDefault(); if (zustand === 'jagd') { Ton.klick(); pausieren(); } });
 $('#bAusr').onclick = () => { Ton.start(); Ton.klick(); ladenZeigen(); }; $('#bAkten').onclick = () => { Ton.start(); Ton.klick(); aktenZeigen(); }; $('#bEinst').onclick = () => { Ton.start(); Ton.klick(); einstellungenZeigen(); };
 
