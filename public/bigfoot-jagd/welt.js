@@ -4,7 +4,8 @@
 const REVIERE = [
   {
     id: 'tannental', name: 'Tannental', zeit: 'Letztes Licht', wesen: 'Der Lauerer', wen: 'den Lauerer', art: 'Bigfoot',
-    text: 'Drei Wanderer sind hier verschwunden. Ihr Zelt steht noch da.',
+    text: 'Er versteckt sich hinter den Tannen und schaut hervor. Drei Wanderer hat er so geholt.', eigen: 'versteck',
+    tipp: 'Schieß, sobald er hinter der Tanne hervorschaut. Das zählt doppelt.',
     leben: 4, tempo: 0.92, mut: 0.2, sinne: 0.8, wirft: false, groesse: 1, lohn: 300,
     fell: ['#3b2213', '#a56a3a'], haut: '#6a4c3a', auge: '#ffd36b',
     himmel: ['#35406e', '#c7667a', '#ffb877'], nebel: '#dd9680', sicht: [16, 118],
@@ -19,7 +20,8 @@ const REVIERE = [
   },
   {
     id: 'nebelsee', name: 'Nebelsee', zeit: 'Vor Sonnenaufgang', wesen: 'Der Nebelschrat', wen: 'den Nebelschrat', art: 'Waldmensch',
-    text: 'Er steht reglos im Dunst und schaut dir zu. Wenn du ihn atmen hörst, ist er zu nah.',
+    text: 'Er steht reglos im Nebel und starrt dich an. Schau nicht weg, sonst steht er näher.', eigen: 'nebel',
+    tipp: 'Er bewegt sich nur, wenn du wegschaust. Behalte ihn im Blick und schieß.',
     leben: 5, tempo: 1, mut: 0.35, sinne: 0.9, wirft: true, groesse: 1.04, lohn: 450,
     fell: ['#30393a', '#8d9a92'], haut: '#59605c', auge: '#e8f6b0', moos: '#6f8f45',
     himmel: ['#7ba4a8', '#c2d2c4', '#f6e9c6'], nebel: '#cbd5c7', sicht: [5, 66],
@@ -34,7 +36,8 @@ const REVIERE = [
   },
   {
     id: 'schwarzmoor', name: 'Schwarzmoor', zeit: 'Mondnacht', wesen: 'Der Moorschlinger', wen: 'den Moorschlinger', art: 'Skunk Ape',
-    text: 'Zuerst verstummen die Grillen. Dann gehen zwischen den Bäumen zwei Augen auf.',
+    text: 'Er taucht im schwarzen Wasser. Siehst du darin zwei Augen, dann weg vom Ufer!', eigen: 'taucher',
+    tipp: 'Bleib vom Ufer weg und ziel auf die Augen im Wasser. Das zählt doppelt.',
     leben: 7, tempo: 1.06, mut: 0.5, sinne: 1, wirft: true, groesse: 1.02, lohn: 650,
     fell: ['#2a1a10', '#b0552a'], haut: '#4d3b31', auge: '#b8ff5a', moos: '#5c7a2c',
     himmel: ['#0c1a2b', '#1d4250', '#5a9187'], nebel: '#2c5653', sicht: [6, 78],
@@ -49,7 +52,8 @@ const REVIERE = [
   },
   {
     id: 'frostkamm', name: 'Frostkamm', zeit: 'Polarnacht', wesen: 'Der Bleiche', wen: 'den Bleichen', art: 'Yeti',
-    text: 'Weiß auf Weiß. Wenn du seine Umrisse erkennst, hat er dich schon lange im Blick.',
+    text: 'Er legt falsche Spuren und gräbt sich im Schnee ein. Pass auf, wo du hintrittst.', eigen: 'faehrte',
+    tipp: 'Hört eine Spur einfach auf, lauert er schon. Mit dem Wärmebild siehst du ihn im Schnee.',
     leben: 9, tempo: 1.08, mut: 0.6, sinne: 1, wirft: true, groesse: 1.14, lohn: 900,
     fell: ['#93a4c4', '#fbfdff'], haut: '#5a6d8f', auge: '#7fe3ff',
     himmel: ['#2c4a8c', '#908fca', '#ffc9c0'], nebel: '#c6c0de', sicht: [10, 98],
@@ -64,7 +68,8 @@ const REVIERE = [
   },
   {
     id: 'blutmond', name: 'Blutmondschlucht', zeit: 'Roter Mond', wesen: 'Der Alpha', wen: 'den Alpha', art: 'Ur-Bigfoot',
-    text: 'Drei Meter groß. Er flieht nicht, er wartet. Hier bist du die Beute.',
+    text: 'Drei Meter groß, und er flieht nie. Geht deine Lampe aus, ist er schon bei dir.', eigen: 'jaeger',
+    tipp: 'Spar dir den Schuss auf, bis er brüllt. Triffst du ihn dann, taumelt er.',
     leben: 11, tempo: 1.12, mut: 0.78, sinne: 1.1, wirft: true, groesse: 1.32, lohn: 1500,
     fell: ['#1a1014', '#85504a'], haut: '#3a2a2b', auge: '#ff4a2a',
     himmel: ['#190c1f', '#641d2e', '#dc5a34'], nebel: '#6b262a', sicht: [8, 88],
@@ -75,7 +80,7 @@ const REVIERE = [
     laub: { stamm: '#4a3a3a', fleck: '#1d1416', innen: '#5a1a20', licht: '#c8452f' }, tot: { stamm: '#3d2c2c', fleck: '#1d1416' },
     stein: { stein: '#57403f', unten: '#241a1d', oben: '#6d3a34' }, busch: { innen: '#331a20', licht: '#8a3830' },
     mix: [0.5, 0.16, 0.34], anzahl: 520, wasser: [], luft: ['asche', '#ff9a4a', 1],
-    nacht: '#3a1a22', dunkel: [0.4, 0.85],
+    nacht: '#3a1a22', dunkel: [0.5, 0.85],
   },
 ];
 
@@ -163,6 +168,8 @@ function baueWelt(revier, seed, fein) {
   }
   for (const [x, z, r, h] of [[LAGER.huette[0], LAGER.huette[1], 3.4, 4.4], [...LAGER.feuer, 0.9, 0.5], [...LAGER.kiste, 0.7, 0.8], [...LAGER.schild, 0.5, 2]]) hindernis(x, z, r, h);
 
+  w.tannen = [...liste.tanneA, ...liste.tanneB];
+
   /* Schiebt einen Kreis aus Bäumen, Wasser und Rand heraus */
   w.stossen = (p, r) => {
     nahe(p.x, p.z, o => {
@@ -191,7 +198,7 @@ function baueWelt(revier, seed, fein) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = Math.hypot(dx, dy, dz), n = Math.ceil(l / 0.35);
     for (let i = 1; i < n; i++) {
       const t = i / n, x = a.x + dx * t, y = a.y + dy * t, z = a.z + dz * t;
-      if (y < hoehe(x, z) + 0.04) return false;
+      if (y < Math.max(hoehe(x, z) + 0.04, WASSER)) return false;
       if (l * (1 - t) > 0.6 && nahe(x, z, o => masse(o, x, y, z) > 0)) return false;
     }
     return true;
@@ -443,7 +450,7 @@ function baueWelt(revier, seed, fein) {
   };
 
   /* Alle Farben hängen von zwei Dingen ab: Wie dunkel ist es (0 bis 1), und läuft das Wärmebild? */
-  let heiss = false, dunkel = 0;
+  let heiss = false, dunkel = 0, dunst = 0;
   const weiss = F('#ffffff'), nachtF = F(revier.nacht), ton = new T.Color(), lichtTon = new T.Color(), tiefF = wu.tief.value.clone(), hellF = wu.hell.value.clone(), leuchtet = art === 'gluehwurm' || art === 'asche';
   const farben = () => {
     const an = heiss, k = dunkel;
@@ -452,7 +459,7 @@ function baueWelt(revier, seed, fein) {
     hu.warm.value = an ? 1 : 0;
     s(hu.oben, revier.himmel[0], '#0a0620'); s(hu.mitte, revier.himmel[1], '#150b38'); s(hu.unten, revier.himmel[2], '#241255'); s(hu.nebel, revier.nebel, '#1d1048'); s(hu.wf, revier.wolke, '#150b38');
     if (so.mond) hu.hof.value.set(so.hof).multiplyScalar(1 - k * 0.55); else { hu.hof.value.set(so.hof).multiply(ton); hu.sf.value.set(so.farbe).multiply(ton); }
-    szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * (1 - k * 0.6); szene.fog.far = an ? 90 : misch(revier.sicht[1], Math.min(revier.sicht[1], 64), k); wu.sicht.value.set(szene.fog.near, szene.fog.far);
+    szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * (1 - k * 0.6) * (1 - dunst * 0.6); szene.fog.far = an ? 90 : misch(misch(revier.sicht[1], Math.min(revier.sicht[1], 64), k), 34, dunst); wu.sicht.value.set(szene.fog.near, szene.fog.far);
     bergStoff.color.copy(an ? F('#2a1f66') : ton);
     wu.tief.value.copy(tiefF).multiply(ton); wu.hell.value.copy(hellF).multiply(ton);
     if (an) {
@@ -466,6 +473,8 @@ function baueWelt(revier, seed, fein) {
   };
   w.waerme = an => { heiss = an; farben(); };
   w.dunkelheit = k => { if (Math.abs(k - dunkel) > 0.004) { dunkel = k; farben(); } };
+  /* Zieht der Nebel zu? 0 = normal, 1 = ganz dicht */
+  w.nebel = k => { if (Math.abs(k - dunst) > 0.01 || (k !== dunst && (k === 0 || k === 1))) { dunst = k; farben(); } };
   w.istDunkel = () => dunkel;
   farben();
 
