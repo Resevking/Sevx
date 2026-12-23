@@ -87,7 +87,7 @@ const NACHRICHT = {
     if (was === 'alt' || was === 'neu' || was === 'raus') { lobbyForm = null; abschied(t); } else if (menuBild === 'lobby') lobbyFuellen(t); },
   du(id, marke, code) { lobbyNotiz = null; mit ||= { spieler: new Map(), snaps: [] }; Object.assign(mit, { id, marke, code, weg: false }); try { sessionStorage.setItem('bigfoot-lobby', JSON.stringify([code, marke, Date.now()])); } catch { /* egal */ } },
   lobby(d) {
-    if (!mit) return; const alt = mit.spieler; Object.assign(mit, { code: d.code, name: d.name || '', offen: d.offen, leiter: d.leiter, revier: d.revier, laeuft: d.laeuft }); mit.spieler = new Map();
+    if (!mit) return; const alt = mit.spieler; Object.assign(mit, { code: d.code, name: d.name || '', offen: d.offen, leiter: d.leiter, revier: d.revier, stufe: d.stufe || 1, laeuft: d.laeuft }); mit.spieler = new Map();
     d.spieler.forEach(([id, a, b, figur, weg, eigen]) => {
       const m = alt.get(id) || { id, herzen: 0, x: LAGER.start[0], z: LAGER.start[1], blick: 0, nick: 0, v: 0 }, hiess = m.name && nameVon(m); if (m.k && m.figur !== figur) kameradWeg(m);
       Object.assign(m, { name: [a, b], eigen: typeof eigen === 'string' ? eigen : '', figur, weg, farbe: TEAMFARBEN[id % TEAMFARBEN.length] }); mit.spieler.set(id, m); alt.delete(id);
@@ -138,9 +138,11 @@ function lobbyFuellen(hinweis = '') {
   }
   const r = REVIERE[mit.revier], leite = mit.leiter === mit.id, n = mit.spieler.size;
   const titel = leite ? `<button class="lbenennen" data-l="lobbyname" aria-expanded="${lobbyForm === 'lobby'}">${mit.name ? esc(mit.name) : 'Lobby benennen'}${ikone('stift')}</button>` : mit.name ? `<button class="lbenennen" data-l="lobbyname" aria-label="${esc(mit.name)}, Namen melden">${esc(mit.name)}${ikone('fahne')}</button>` : '<p>Euer Code</p>';
+  /* Die Gefahrenstufe stellt der Leiter ein, so hoch, wie er selbst schon gekommen ist */
+  const hoch = Math.max(frei(mit.revier), mit.stufe), stufeZeile = leite && hoch > 1 ? `<div class="gefahr"><button data-l="st-" aria-label="Eine Stufe leichter" ${mit.stufe <= 1 ? 'disabled' : ''}>−</button><p>Gefahrenstufe <b>${mit.stufe}</b> von ${hoch}</p><button data-l="st+" aria-label="Eine Stufe schwerer" ${mit.stufe >= hoch ? 'disabled' : ''}>+</button></div>` : mit.stufe > 1 ? `<p class="lstufe">Gefahrenstufe <b>${mit.stufe}</b>, Prämie ${dollar(jagdWesen(r, mit.stufe).lohn)}</p>` : '';
   const zeile = m => { const ich = m.id === mit.id, kann = ich || leite || m.eigen; return `<li class="${m.weg ? 'weg' : ''}${kann ? ' tipp' : ''}${lobbyForm === (ich ? 'ich' : m.id) ? ' an' : ''}" ${kann ? `data-l="${ich ? 'eigen' : 'wer'}" data-id="${m.id}" role="button" tabindex="0"` : ''}><i style="background:${m.farbe}"></i><span><b>${esc(nameVon(m))}${ich ? ' (du)' : ''}${kann ? ikone(ich ? 'stift' : 'mehr') : ''}</b>${m.weg ? 'Verbindung weg' : `${FIGUREN[m.figur].name}, ${FIGUREN[m.figur].kann}`}</span></li>`; };
   e.innerHTML = `<div class="lkopf"><div>${titel}<h2 class="lcode">${mit.code}</h2></div><button class="lladen" data-l="einladen">${ikone('teilen')}<span>Einladen</span></button><button data-l="raus" aria-label="Lobby verlassen">${ikone('zu')}</button></div><p id="lHinweis" class="lhinweis" role="status" ${hinweis ? '' : 'hidden'}>${hinweis}</p>
-    ${leite ? wahlZeile('r', r.name, r.wesen, mit.revier === 0, mit.revier === REVIERE.length - 1 || !offen(mit.revier + 1)) : `<div class="wahl einzeln"><div><h2>${r.name}</h2><p>${r.wesen}</p></div></div>`}
+    ${leite ? wahlZeile('r', r.name, r.wesen, mit.revier === 0, mit.revier === REVIERE.length - 1 || !offen(mit.revier + 1)) : `<div class="wahl einzeln"><div><h2>${r.name}</h2><p>${r.wesen}</p></div></div>`}${stufeZeile}
     <ul class="lteam">${[...mit.spieler.values()].map(zeile).join('')}${n < TEAM_MAX ? `<li class="frei"><i></i><span>${TEAM_MAX - n === 1 ? 'Ein Platz' : TEAM_MAX - n + ' Plätze'} frei</span></li>` : ''}</ul>${lobbyAktion()}
     <div class="lzwei"><button class="zweit" data-l="figur">Figur wechseln</button><button class="zweit" data-l="offen" aria-pressed="${mit.offen}" ${leite ? '' : 'disabled'}>Offen für alle: ${mit.offen ? 'Ja' : 'Nein'}</button></div>
     <button class="haupt" data-l="los" ${leite || mit.laeuft ? '' : 'disabled'}>${mit.laeuft ? 'Zur Jagd dazustoßen' : leite ? (n > 1 ? `Zu ${['', '', 'zweit', 'dritt', 'viert'][n]} losjagen` : 'Allein losjagen') : 'Gleich geht es los …'}</button>`;
@@ -168,6 +170,7 @@ $('#pLobby').addEventListener('click', async e => {
   else if (t === 'listmelden') { senden('melden', b.dataset.code); b.disabled = true; lobbyHinweis('Danke fürs Melden. Melden ihn zwei Leute, verschwindet der Name.'); }
   else if (t === 'weg') { senden('weg', +b.dataset.id); lobbyForm = null; lobbyFuellen(); }
   else if (t === 'neu') { const i = offen(wahl) ? wahl : 0; verbinden('neu', i, steckbrief()); } else if (t === 'dazu') verbinden('rein', b.dataset.code, steckbrief());
+  else if (t === 'st-' || t === 'st+') senden('stufe', klemm(mit.stufe + (t === 'st+' ? 1 : -1), 1, Math.max(frei(mit.revier), mit.stufe)));
   else if (t === 'r-' || t === 'r+') { const i = mit.revier + (t === 'r+' ? 1 : -1); if (REVIERE[i] && offen(i)) senden('revier', i); } else if (t === 'offen') senden('offen', !mit.offen);
   else if (t === 'figur') { figurZurueck = 'lobby'; bildWechseln('figur'); } else if (t === 'los') { b.disabled = true; senden('los'); }
   else if (t === 'einladen') { const u = `${location.origin}${location.pathname}?lobby=${mit.code}`, d = { title: 'Bigfoot-Jagd', text: `Jag mit mir Bigfoot! Code: ${mit.code}`, url: u }; try { if (navigator.share) await navigator.share(d); else { await navigator.clipboard.writeText(u); lobbyHinweis('Link kopiert. Schick ihn deinen Freunden.'); } } catch (f) { if (f?.name !== 'AbortError') lobbyHinweis(`Sag deinen Freunden den Code ${mit.code}.`); } }

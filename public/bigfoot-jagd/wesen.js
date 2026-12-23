@@ -207,7 +207,7 @@ function neuesWesen(t, welt, jaeger, aus) {
       if (t.naechsterRuf < 0) { t.naechsterRuf = 24 + zufall() * 18; ton(zufall() < 0.5 ? 'klopfen' : 'heulen', t.x, t.z, 0.8); marke(t.x + streu(14), t.z + streu(14), 6); }
     }
     for (const f of j.fallen) if (f.offen && t.zustand !== 'betaeubt' && t.zustand !== 'packen' && Math.hypot(f.x - t.x, f.z - t.z) < 1.5) {
-      f.offen = false; aus('fallZu', null, f.id); wechsel('falle', 9 - o.leben * 0.35); t.v = 0;
+      f.offen = false; aus('fallZu', null, f.id); wechsel('falle', Math.max(1.3, 9 - o.leben * 0.35)); t.v = 0;
       ton('netz', f.x, f.z, 1); ton('bruellen', t.x, t.z, 0.9); marke(t.x, t.z, 9); aus('melden', null, 'Er hängt im Netz! Schnell hin!'); return;
     }
     const p = t.opfer, d = weit(p);
@@ -491,7 +491,7 @@ function neuesWesen(t, welt, jaeger, aus) {
     if (!drin.length) { const n = naechster(); t.opfer = n; return weit(n) < 30 ? drohen() : genug(); } if (!drin.includes(p)) p = t.opfer = drin[0];
     if (!tr.zu) return angreifen();
     /* Irgendwann gibt er auf. Kommt er nicht ans Fenster heran, nimmt er wieder die Tür. */
-    if (t.zt < 0 || (t.fest > 1.6 && t.bel === 'tuer')) { t.belPause = j.zeit + 26; for (const q of drin) aus('melden', q.id, 'Er gibt auf. Aber er wartet irgendwo da draußen …'); t.ziel = welt.freierPunkt(zufall, h.x, h.z, 24, 40); t.aufmerk = 0.3; t.pirschUhr = Math.min(t.pirschUhr, 12); return wechsel('wandern'); }
+    if (t.zt < 0 || (t.fest > 1.6 && t.bel === 'tuer')) { t.belPause = j.zeit + 26; for (const q of drin) { aus('melden', q.id, 'Er gibt auf. Aber er wartet irgendwo da draußen …'); aus('gehalten', q.id); } t.ziel = welt.freierPunkt(zufall, h.x, h.z, 24, 40); t.aufmerk = 0.3; t.pirschUhr = Math.min(t.pirschUhr, 12); return wechsel('wandern'); }
     if (t.fest > 1.2) { t.fest = 0; t.bel = 'tuer'; t.amFenster = false; t.schlagUhr = 1; }
     if (t.bel === 'tuer') {
       if (hin(tr.ax, tr.az, 4.8) > 1.1) return; stehen(dt, 8); drehen(Math.atan2(tr.x - t.x, tr.z - t.z), dt, 6); t.schlagUhr -= dt; if (t.schlagUhr > 0) return;
@@ -534,10 +534,10 @@ function neuesWesen(t, welt, jaeger, aus) {
     const n = punkte.length, takt = Math.min(1.1, 210 / n), spuren = punkte.map(([x, z, q], i) => { seite = -seite; return [x, z, q, seite, (n - i) * takt]; }).filter((q, i) => i < 24 || i > n - 18 || i % 52 < 34); t.x = p.x; t.z = p.z; t.w = w;
     if (o.eigen === 'faehrte') for (const a of [0.24, 0.52, 0.8]) { const i = Math.floor(n * a), [x, z, q] = punkte[i]; spuren.push(...falscheFaehrte(x, z, q + (zufall() < 0.5 ? -1 : 1) * (0.8 + zufall() * 0.4), 24 + Math.floor(zufall() * 8), (n - i) * takt)); }
     const arten = ['haar', 'fisch', 'nest', 'haar', 'fisch'], fund = (art, q) => j.funde.push({ id: j.nr++, art, x: q.x, z: q.z, w: zufall() * TAU, da: true });
-    [0.3, 0.68].forEach((a, i) => { const [x, z] = punkte[Math.floor(n * a)]; fund(arten[i], welt.stossen({ x: x + 1.2, z: z + 0.8 }, 0.4)); });
+    const viele = o.funde > 1; (viele ? [0.3, 0.68, 0.16, 0.5, 0.86] : [0.3, 0.68]).forEach((a, i) => { const [x, z] = punkte[Math.floor(n * a)]; fund(arten[i % 5], welt.stossen({ x: x + 1.2, z: z + 0.8 }, 0.4)); });
     /* Die übrigen Fundstücke liegen bei verschiedenen Orten: Umsehen lohnt sich */
     const orte = welt.orte.filter(q => q.name).sort(() => zufall() - 0.5);
-    for (let i = 2; i < 5; i++) { const q = orte[i % orte.length]; fund(arten[i], welt.freierPunkt(zufall, q.x, q.z, Math.max(2, q.r * 0.4), q.r + 7, 2)); }
+    for (let i = 2; i < (viele ? 8 : 5); i++) { const q = orte[i % orte.length]; fund(arten[i % 5], welt.freierPunkt(zufall, q.x, q.z, Math.max(2, q.r * 0.4), q.r + 7, 2)); }
     aus('spuren', null, spuren); aus('funde', null, j.funde.map(f => [f.id, f.art, f.x, f.z, f.w])); waehlen();
   }
   /* Kommt jemand dazu oder geht jemand, wird er im gleichen Verhältnis zäher oder schwächer */

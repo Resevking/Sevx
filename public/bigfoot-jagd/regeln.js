@@ -4,14 +4,40 @@
 const JAGDZEIT = 1200, PFEILE = 8, PFEIL_TEMPO = 95;
 
 const AUSRUESTUNG = [
-  { id: 'pfeil', bild: 'schuss', name: 'Stärkere Pfeile', text: 'Machen das Wesen schneller müde.', preis: [250, 600, 1200], wert: [1, 1.4, 1.8, 2.4] },
-  { id: 'lader', bild: 'magazin', name: 'Schnelllader', text: 'Weniger Wartezeit zwischen zwei Schüssen.', preis: [150, 400, 800], wert: [2.6, 2, 1.5, 1] },
-  { id: 'stiefel', bild: 'stiefel', name: 'Leise Stiefel', text: 'Das Wesen hört dich erst später.', preis: [150, 400, 800], wert: [1, 0.8, 0.62, 0.46] },
-  { id: 'akku', bild: 'waerme', name: 'Größerer Akku', text: 'Die Wärmebildkamera hält länger durch.', preis: [120, 300, 650], wert: [14, 22, 32, 48] },
-  { id: 'netz', bild: 'netz', name: 'Mehr Netzfallen', text: 'Eine Falle mehr pro Jagd.', preis: [200, 450, 900], wert: [1, 2, 3, 4] },
-  { id: 'koeder', bild: 'koeder', name: 'Mehr Köder', text: 'Ein Fischkorb mehr pro Jagd.', preis: [100, 250, 500], wert: [1, 2, 3, 4] },
+  { id: 'pfeil', bild: 'schuss', name: 'Stärkere Pfeile', text: 'Machen das Wesen schneller müde.', preis: [250, 600, 1200, 2400, 4800], wert: [1, 1.4, 1.8, 2.4, 3, 3.7] },
+  { id: 'lader', bild: 'magazin', name: 'Schnelllader', text: 'Weniger Wartezeit zwischen zwei Schüssen.', preis: [150, 400, 800, 1800, 3600], wert: [2.6, 2, 1.5, 1, 0.82, 0.68] },
+  { id: 'stiefel', bild: 'stiefel', name: 'Leise Stiefel', text: 'Das Wesen hört dich erst später.', preis: [150, 400, 800, 1600, 3200], wert: [1, 0.8, 0.62, 0.46, 0.36, 0.28] },
+  { id: 'akku', bild: 'waerme', name: 'Größerer Akku', text: 'Die Wärmebildkamera hält länger durch.', preis: [120, 300, 650, 1300, 2600], wert: [14, 22, 32, 48, 66, 90] },
+  { id: 'netz', bild: 'netz', name: 'Mehr Netzfallen', text: 'Eine Falle mehr pro Jagd.', preis: [200, 450, 900, 1800, 3600], wert: [1, 2, 3, 4, 5, 6] },
+  { id: 'koeder', bild: 'koeder', name: 'Mehr Köder', text: 'Ein Fischkorb mehr pro Jagd.', preis: [100, 250, 500, 1000, 2000], wert: [1, 2, 3, 4, 5, 6] },
   { id: 'weste', bild: 'weste', name: 'Schutzweste', text: 'Ein Herz mehr.', preis: [300, 700, 1400], wert: [3, 4, 5, 6] },
 ];
+
+/* ---------- Gefahrenstufen und Umstände ----------
+   Jedes gefangene Wesen kommt eine Stufe gefährlicher zurück: zäher, schlauer, schneller, mit mehr Prämie. Das geht bis Stufe 10.
+   Dazu hat eine Jagd oft einen Umstand, der etwas anders macht als sonst. Beides rechnet jagdWesen in die Werte des Wesens ein,
+   im Einzelspiel im Browser und beim Zusammenspielen auf dem Server. */
+const STUFE_MAX = 10;
+const UMSTAENDE = [
+  { id: 'nebel', name: 'Dichter Nebel', text: 'Du siehst kaum dreißig Meter weit. Er dich aber auch nicht.', sicht: 0.3, sinne: 0.75, lohn: 1.15 },
+  { id: 'wut', name: 'Schlechte Laune', text: 'Er ist gereizt und greift schneller an.', mut: 0.3, tempo: 1.07, lohn: 1.3 },
+  { id: 'riese', name: 'Ein Riese', text: 'Dieser hier ist viel größer. Er hält mehr aus, ist aber langsamer.', groesse: 1.3, leben: 1.4, tempo: 0.93, lohn: 1.4 },
+  { id: 'knapp', name: 'Knappe Pfeile', text: 'Nur fünf Pfeile passen heute in den Köcher. Merk dir, wo die Kisten stehen.', pfeile: 5, lohn: 1.25 },
+  { id: 'spuren', name: 'Frische Spuren', text: 'Er hat überall etwas liegen lassen. Jede Spur bringt Geld.', funde: 2 },
+  { id: 'eile', name: 'Er zieht weiter', text: 'In zehn Minuten ist er über alle Berge.', zeit: 600, lohn: 1.3 },
+  { id: 'wach', name: 'Hellwach', text: 'Er hört heute jeden Schritt. Schleich dich an!', sinne: 1.35, lohn: 1.25 },
+  { id: 'lampe', name: 'Schwache Lampe', text: 'Deine Lampe leuchtet nur halb so weit.', lampe: 0.55, lohn: 1.2 },
+  { id: 'glueck', name: 'Glückstag', text: 'Ein Forscher zahlt heute das Doppelte.', lohn: 2 },
+];
+function jagdWesen(r, stufe = 1, umstand = '') {
+  const s = klemm(Math.round(Number(stufe) || 1), 1, STUFE_MAX) - 1, u = UMSTAENDE.find(q => q.id === umstand) || {};
+  return { ...r, stufe: s + 1, umstand: u.id || '', umName: u.name || '', umText: u.text || '',
+    leben: r.leben * (1 + 0.45 * s) * (u.leben || 1), schlau: Math.min(5, r.schlau + s), tempo: r.tempo * Math.min(1.18, 1 + 0.025 * s) * (u.tempo || 1), mut: Math.min(1, r.mut + 0.1 * s + (u.mut || 0)),
+    sinne: r.sinne * Math.min(1.4, 1 + 0.05 * s) * (u.sinne || 1), groesse: r.groesse * (u.groesse || 1), lohn: Math.round(r.lohn * (1 + 0.5 * s) * (u.lohn || 1) / 10) * 10,
+    zeit: u.zeit || JAGDZEIT, pfeile: u.pfeile || 0, funde: u.funde || 1, sichtMal: u.sicht || 1, lampeMal: u.lampe || 1 };
+}
+/* Ab Stufe 2 hat jede Jagd einen Umstand, auf Stufe 1 jede zweite */
+const umstandWuerfeln = (stufe, zufall = Math.random) => (stufe >= 2 || zufall() < 0.5 ? UMSTAENDE[Math.floor(zufall() * UMSTAENDE.length)].id : '');
 
 /* Jede Figur kann eine Sache besser als die anderen. mal = vervielfacht, plus = zusätzlich */
 const FIGUREN = [
@@ -28,7 +54,7 @@ const FIGUREN = [
 /* Was am Ende zählt: Ausrüstung und Figur zusammen */
 function werteVon(stufen, figur) {
   const w = { tempo: 1, puste: 1, helfen: 1, heilen: 0, lampe: 1 }, f = FIGUREN[figur] || FIGUREN[0];
-  for (const a of AUSRUESTUNG) w[a.id] = a.wert[klemm(Math.round(Number(stufen?.[a.id]) || 0), 0, 3)];
+  for (const a of AUSRUESTUNG) w[a.id] = a.wert[klemm(Math.round(Number(stufen?.[a.id]) || 0), 0, a.preis.length)];
   for (const k in f.mal) w[k] *= f.mal[k];
   for (const k in f.plus) w[k] += f.plus[k];
   return w;

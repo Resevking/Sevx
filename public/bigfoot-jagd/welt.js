@@ -340,7 +340,7 @@ function baueWelt(revier, seed, fein) {
   };
 
   /* Alle Farben hängen von zwei Dingen ab: Wie dunkel ist es (0 bis 1), und läuft das Wärmebild? */
-  let heiss = false, dunkel = 0, dunst = 0;
+  let heiss = false, dunkel = 0, dunst = 0, dicht = 1;
   const weiss = F('#ffffff'), nachtF = F(revier.nacht), ton = new T.Color(), lichtTon = new T.Color(), tiefF = wu.tief.value.clone(), hellF = wu.hell.value.clone(), leuchtet = art === 'gluehwurm' || art === 'asche';
   const farben = () => {
     const an = heiss, k = dunkel;
@@ -349,7 +349,7 @@ function baueWelt(revier, seed, fein) {
     hu.warm.value = an ? 1 : 0;
     s(hu.oben, revier.himmel[0], '#0a0620'); s(hu.mitte, revier.himmel[1], '#150b38'); s(hu.unten, revier.himmel[2], '#241255'); s(hu.nebel, revier.nebel, '#1d1048'); s(hu.wf, revier.wolke, '#150b38');
     if (so.mond) hu.hof.value.set(so.hof).multiplyScalar(1 - k * 0.55); else { hu.hof.value.set(so.hof).multiply(ton); hu.sf.value.set(so.farbe).multiply(ton); }
-    szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * (1 - k * 0.6) * (1 - dunst * 0.6); szene.fog.far = an ? 90 : misch(misch(revier.sicht[1], Math.min(revier.sicht[1], 64), k), 34, dunst); wu.sicht.value.set(szene.fog.near, szene.fog.far);
+    szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * dicht * (1 - k * 0.6) * (1 - dunst * 0.6); szene.fog.far = an ? 90 : misch(misch(revier.sicht[1] * dicht, Math.min(revier.sicht[1] * dicht, 64), k), 34 * Math.min(1, dicht * 1.4), dunst); wu.sicht.value.set(szene.fog.near, szene.fog.far);
     bergStoff.color.copy(an ? F('#2a1f66') : ton);
     wu.tief.value.copy(tiefF).multiply(ton); wu.hell.value.copy(hellF).multiply(ton);
     if (an) {
@@ -363,6 +363,8 @@ function baueWelt(revier, seed, fein) {
   };
   w.waerme = an => { heiss = an; farben(); };
   w.dunkelheit = k => { if (Math.abs(k - dunkel) > 0.004) { dunkel = k; farben(); } };
+  /* Umstand „Dichter Nebel“: Die Sicht reicht nur noch einen Teil so weit */
+  w.dicht = k => { if (k !== dicht) { dicht = k; farben(); } };
   /* Zieht der Nebel zu? 0 = normal, 1 = ganz dicht */
   w.nebel = k => { if (Math.abs(k - dunst) > 0.01 || (k !== dunst && (k === 0 || k === 1))) { dunst = k; farben(); } };
   w.istDunkel = () => dunkel;

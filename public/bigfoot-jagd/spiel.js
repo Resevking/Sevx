@@ -6,13 +6,14 @@ const grob = matchMedia('(pointer:coarse)').matches;
 
 /* ---------- Speicherstand ---------- */
 const SCHLUESSEL = 'bigfoot-jagd-v1';
-const neu = () => ({ v: 1, n: 0, seit: Date.now(), geld: 0, reviere: {}, stufen: {}, tipps: 0, figur: 0, name: nameWuerfeln(), eigen: '', set: { empf: 1, ton: 0.8, hilfe: true, fein: true } });
+const neu = () => ({ v: 1, n: 0, seit: Date.now(), geld: 0, reviere: {}, stufen: {}, tipps: 0, figur: 0, name: nameWuerfeln(), eigen: '', auftraege: [], erledigt: 0, letzter: '', set: { empf: 1, ton: 0.8, hilfe: true, fein: true } });
 function sauber(d) {
   const b = neu(); if (!d || typeof d !== 'object') return b;
   const z = (x, s, a = 0, e = 1e9) => (Number.isFinite(x) ? klemm(x, a, e) : s);
   b.n = z(d.n, 0); b.seit = z(d.seit, b.seit, 0, 1e15); b.geld = Math.round(z(d.geld, 0)); b.tipps = z(d.tipps, 0);
-  for (const r of REVIERE) { const q = d.reviere?.[r.id]; if (q) b.reviere[r.id] = { fang: z(q.fang, 0), zeit: z(q.zeit, 0), sterne: z(q.sterne, 0, 0, 3), foto: typeof q.foto === 'string' && q.foto.startsWith('data:image/jpeg') ? q.foto : '' }; }
-  for (const a of AUSRUESTUNG) b.stufen[a.id] = Math.round(z(d.stufen?.[a.id], 0, 0, 3));
+  for (const r of REVIERE) { const q = d.reviere?.[r.id]; if (q) b.reviere[r.id] = { fang: z(q.fang, 0), stufe: Math.round(z(q.stufe, q.fang > 0 ? 1 : 0, q.fang > 0 ? 1 : 0, STUFE_MAX)), zeit: z(q.zeit, 0), sterne: z(q.sterne, 0, 0, 3), foto: typeof q.foto === 'string' && q.foto.startsWith('data:image/jpeg') ? q.foto : '' }; }
+  for (const a of AUSRUESTUNG) b.stufen[a.id] = Math.round(z(d.stufen?.[a.id], 0, 0, a.preis.length));
+  if (Array.isArray(d.auftraege)) b.auftraege = d.auftraege.filter(q => q && typeof q.id === 'string').slice(0, 3).map(q => ({ id: q.id, n: z(q.n, 0, 0, 99) })); b.erledigt = Math.round(z(d.erledigt, 0)); if (typeof d.letzter === 'string') b.letzter = d.letzter.slice(0, 12);
   b.figur = Math.round(z(d.figur, 0, 0, FIGUREN.length - 1)); if (Array.isArray(d.name) && NAME_A[d.name[0]] && NAME_B[d.name[1]]) b.name = [d.name[0], d.name[1]]; b.eigen = eigenName(d.eigen, NAME_LANG);
   if (d.set) b.set = { empf: z(d.set.empf, 1, 0.3, 2.5), ton: z(d.set.ton, 0.8, 0, 1), hilfe: d.set.hilfe !== false, fein: d.set.fein !== false };
   return b;
@@ -53,6 +54,41 @@ const stufe = id => S.stufen[id] || 0;
 const wert = id => (werte ||= werteVon(S.stufen, S.figur))[id];
 const gefangen = i => (S.reviere[REVIERE[i].id]?.fang || 0) > 0;
 const offen = i => i === 0 || gefangen(i - 1) || gefangen(i);
+/* Gefahrenstufen: Nach jedem Fang ist die nächste Stufe offen. Gejagt wird die höchste, außer man stellt sie herunter. */
+const stufenWahl = {}, frei = i => { const q = S.reviere[REVIERE[i].id]; return q?.fang ? Math.min(STUFE_MAX, (q.stufe || 1) + 1) : 1; }, gewaehlt = i => klemm(stufenWahl[i] ?? frei(i), 1, frei(i));
+
+/* ---------- Aufträge ----------
+   Immer drei kleine Ziele. Ist eines geschafft, gibt es Geld, und ein neues rückt nach. z bekommt, was in der Jagd geschah,
+   und sagt, wie viel davon zählt. wenn: Den Auftrag gibt es erst, wenn er auch zu schaffen ist. */
+const AUFTRAEGE = [
+  { id: 'fang', g: 'fang', text: 'Fang ein Wesen', ziel: 1, lohn: 80, z: e => e.sieg },
+  { id: 'fang3', g: 'fang', text: 'Fang drei Wesen', ziel: 3, lohn: 240, z: e => e.sieg },
+  { id: 'heil', text: 'Fang eines, ohne ein Herz zu verlieren', ziel: 1, lohn: 160, z: e => e.sieg && !e.verletzt },
+  { id: 'flink', text: 'Fang eines in unter sechs Minuten', ziel: 1, lohn: 160, z: e => e.sieg && e.zeit < 360 },
+  { id: 'sparsam', text: 'Fang eines mit höchstens zehn Schüssen', ziel: 1, lohn: 180, z: e => e.sieg && e.schuesse <= 10 },
+  { id: 'spuren', text: 'Finde acht Spuren', ziel: 8, lohn: 140, z: e => e.funde },
+  { id: 'doppelt', text: 'Lande drei Treffer, die doppelt zählen', ziel: 3, lohn: 180, z: e => e.doppelt },
+  { id: 'bretter', text: 'Verrammle zwei Türen', ziel: 2, lohn: 100, z: e => e.bretter },
+  { id: 'halten', text: 'Halte in einem Haus durch, bis er aufgibt', ziel: 1, lohn: 220, z: e => e.belagert },
+  { id: 'stufe', text: 'Fang eines auf Gefahrenstufe 3 oder höher', ziel: 1, lohn: 300, z: e => e.sieg && e.stufe >= 3, wenn: () => REVIERE.some((_, i) => frei(i) >= 3) },
+  { id: 'umstand', text: 'Fang zwei bei einem besonderen Umstand', ziel: 2, lohn: 220, z: e => e.sieg && !!e.umstand, wenn: () => REVIERE.some((_, i) => gefangen(i)) },
+  { id: 'team', text: 'Fang eines zusammen mit anderen', ziel: 1, lohn: 150, z: e => e.sieg && e.team > 1, wenn: () => SERVER },
+  { id: 'helfen', text: 'Hilf zwei Mitspielern wieder auf', ziel: 2, lohn: 150, z: e => e.geholfen, wenn: () => SERVER },
+  ...REVIERE.map((q, i) => ({ id: 'w' + i, text: `Fang ${q.wen}`, ziel: 1, lohn: 80 + i * 50, z: e => e.sieg && e.nr === i, wenn: () => offen(i) })),
+];
+const auftrag = id => AUFTRAEGE.find(a => a.id === id);
+function auftraegeFuellen() {
+  S.auftraege = (S.auftraege || []).filter(q => auftrag(q.id));
+  while (S.auftraege.length < 3) { const l = AUFTRAEGE.filter(a => (!a.wenn || a.wenn()) && a.id !== S.letzter && !S.auftraege.some(q => q.id === a.id || (a.g && auftrag(q.id).g === a.g))); if (!l.length) break; S.auftraege.push({ id: l[Math.floor(Math.random() * l.length)].id, n: 0 }); }
+}
+function auftraegeWerten(e) {
+  auftraegeFuellen(); const fertig = []; for (const q of S.auftraege) { const a = auftrag(q.id); q.n = Math.min(a.ziel, q.n + Number(a.z(e) || 0)); if (q.n >= a.ziel) fertig.push(a); }
+  if (fertig.length) { S.auftraege = S.auftraege.filter(q => !fertig.includes(auftrag(q.id))); S.erledigt = (S.erledigt || 0) + fertig.length; S.letzter = fertig[0].id; auftraegeFuellen(); } return fertig;
+}
+const auftragListe = () => { auftraegeFuellen(); return `<ul class="auftraege">${S.auftraege.map(q => { const a = auftrag(q.id); return `<li><span>${a.text}</span><b>${dollar(a.lohn)}</b>${a.ziel > 1 ? `<i style="--n:${q.n / a.ziel}"></i><small>${q.n} von ${a.ziel}</small>` : ''}</li>`; }).join('')}</ul>`; };
+/* Der Rang wächst mit jeder neuen Gefahrenstufe und mit erledigten Aufträgen */
+const RAENGE = [[0, 'Neuling'], [3, 'Spurensucher'], [6, 'Fährtenleser'], [10, 'Waldläufer'], [15, 'Jäger'], [22, 'Meisterjäger'], [32, 'Waldlegende']];
+const rang = () => { const p = REVIERE.reduce((n, q) => n + (S.reviere[q.id]?.fang ? S.reviere[q.id].stufe || 1 : 0), 0) + Math.floor((S.erledigt || 0) / 2); let i = 0; while (RAENGE[i + 1] && p >= RAENGE[i + 1][0]) i++; return { name: RAENGE[i][1], p, dann: RAENGE[i + 1] }; };
 const dollar = n => '$' + Math.round(n).toLocaleString('de-CH');
 const uhrzeit = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
@@ -219,8 +255,8 @@ const EREIGNIS = {
   steinWeg(id, art) { const s = jagd.steine.find(q => q.id === id); if (!s) return; const q = s.m.position; if (art) { funken(q, welt.revier.boden[0], 10); ortTon('stampf', q.x, q.z, 0.8); } welt.szene.remove(s.m); jagd.steine = jagd.steine.filter(k => k !== s); },
   koeder(id, x, z) { const m = baueKoeder(); jagd.koeder.push({ id, m, x, z, rest: 1 }); hinlegen(m, x, z); }, koederLeer(id) { const k = jagd.koeder.find(q => q.id === id); if (k) { k.rest = 0; k.m.visible = false; } },
   falle(id, x, z) { const m = baueFalle(); jagd.fallen.push({ id, m, x, z, offen: true }); hinlegen(m, x, z); }, fallZu(id) { const f = jagd.fallen.find(q => q.id === id); if (f) { f.offen = false; f.m.visible = false; } },
-  gefunden(id, id_, n) { const f = jagd.funde.find(q => q.id === id); jagd.gefunden = n; if (!f) return; f.da = false; f.m.visible = f.g.visible = false; Ton.fund(); melden(`${id_ === sp.id ? FUNDE[f.art] : `${wer(id_)} hat eine Spur gefunden`}: $40. Der Kompass zeigt, wohin er ging.`, 3.2); },
-  getroffen(id, doppelt, n) { jagd.treffer = n; $('#wach').hidden = false; wachBalken(); melden(id !== sp.id ? `${wer(id)} hat getroffen!` : doppelt === 2 ? 'Kaum Wirkung! Warte kurz, oder triff ihn von hinten.' : doppelt ? 'Überraschungstreffer, zählt doppelt!' : ['Getroffen!', 'Der sitzt!', 'Volltreffer!'][n % 3]); },
+  gefunden(id, id_, n) { const f = jagd.funde.find(q => q.id === id); jagd.gefunden = n; if (id_ === sp.id) jagd.meineFunde++; if (!f) return; f.da = false; f.m.visible = f.g.visible = false; Ton.fund(); melden(`${id_ === sp.id ? FUNDE[f.art] : `${wer(id_)} hat eine Spur gefunden`}: $40. Der Kompass zeigt, wohin er ging.`, 3.2); },
+  getroffen(id, doppelt, n) { jagd.treffer = n; if (id === sp.id && doppelt === 1) jagd.doppelt++; $('#wach').hidden = false; wachBalken(); melden(id !== sp.id ? `${wer(id)} hat getroffen!` : doppelt === 2 ? 'Kaum Wirkung! Warte kurz, oder triff ihn von hinten.' : doppelt ? 'Überraschungstreffer, zählt doppelt!' : ['Getroffen!', 'Der sitzt!', 'Volltreffer!'][n % 3]); },
   schlaeft() { $('#wach').hidden = false; tier.leben = 0; wachBalken(); jagd.fangZeit = jagd.dauer; Ton.sieg(); melden(`Er schläft! ${mit ? 'Geht hin und legt' : 'Geh hin und leg'} ihm den Peilsender an.`, 5); },
   packen(id, a) { if (id === sp.id) gepackt(a); else { melden(`Er hat ${wen(id)} gepackt! Schieß ihn weg!`, 3); ortTon('bruellen', tier.x, tier.z, 1.2, tiefe()); } },
   befreit(id, von) { if (id === sp.id) { $('#hud').classList.remove('pack'); melden(`${wer(von)} hat dich befreit!`, 3); } else if (von === sp.id) melden(`Du hast ${wen(id)} befreit!`, 3); },
@@ -228,9 +264,11 @@ const EREIGNIS = {
   tuer(id, zu, hp, kaputt, bretter) {
     const h = welt.haeuser[id]; if (!h) return; const tr = h.tuer, vorher = tr.gemeldet || 0, nah = Math.hypot(tr.x - sp.x, tr.z - sp.z) < 7;
     Object.assign(tr, { zu: !!zu, hp, kaputt: !!kaputt, gemeldet: zu ? hp : 0 }); tr.block.aus = !zu; h.bretter = bretter; if (!nah || !zu || hp <= vorher) return;
+    if (hp > 2 && jagd.dauer - jagd.brettZeit < 2) { jagd.bretter++; jagd.brettZeit = -9; }
     /* Rückmeldung für alle, die an der Tür stehen */
     melden(hp > 2 ? `Verrammelt! Die Tür hält jetzt ${hp} Schläge.` : bretter > 0 ? 'Tür zu. Sie hält 2 Schläge. Mit Brettern hält sie 6.' : 'Tür zu. Sie hält 2 Schläge.', 3);
   },
+  gehalten() { jagd.belagert++; },
   tuerHaelt(hp) { melden(hp > 1 ? `Die Tür hält noch ${hp} Schläge!` : 'Noch ein Schlag, dann ist die Tür hin!', 2); },
   erholt() { wachBalken(); if (!jagd.erholtGesagt) { jagd.erholtGesagt = true; melden('Er erholt sich! Bleib ihm auf den Fersen.', 3.2); } },
   sprung() { Ton.schreck(0.6); hinweis('Er springt! Renn zur Seite!'); },
@@ -421,19 +459,22 @@ function fund(id, art, x, z, w) {
 
 /* ---------- Jagd: Anfang und Ende ---------- */
 function jagdStart(alt, netz) {
+  /* Gefahrenstufe und Umstand: zusammen sagt sie der Server, allein gilt die Wahl aus dem Menü. Beim allerersten Fang bleibt alles wie gewohnt. */
+  const st = netz ? netz.stufe : alt ? alt.jagd.stufe : gewaehlt(welt.nr), o = jagdWesen(REVIERE[welt.nr], st, netz ? netz.umstand : alt ? alt.jagd.umstand : gefangen(welt.nr) ? umstandWuerfeln(st) : '');
+  tier.o = o; tier.leben = tier.max = o.leben; tier.k.wurzel.scale.setScalar(o.groesse / REVIERE[welt.nr].groesse);
   Ton.start(); zustand = 'jagd'; regie = netz ? MIT : ALLEIN; werte = null; $('#menu').hidden = true; $('#hud').hidden = false; $('#blatt').hidden = true;
   kamera.clearViewOffset(); kamera.updateMatrixWorld();
-  jagd = { pfeile: PFEILE, schuesse: 0, treffer: 0, dauer: 0, zeit: JAGDZEIT, strafe: 0, gefunden: 0, verletzt: false, fliegend: [], steine: [], funken: [], marken: [], koeder: [], fallen: [], funde: [], tiere: [], kraehen: { uhr: 12, aktiv: 0, voegel: [] }, netzN: wert('netz'), koederN: wert('koeder'),
+  jagd = { stufe: o.stufe, umstand: o.umstand, umSagen: o.stufe > 1 || !!o.umstand, meineFunde: 0, doppelt: 0, bretter: 0, belagert: 0, brettZeit: -9, pfeile: o.pfeile || PFEILE, schuesse: 0, treffer: 0, dauer: 0, zeit: o.zeit, strafe: 0, gefunden: 0, verletzt: false, fliegend: [], steine: [], funken: [], marken: [], koeder: [], fallen: [], funde: [], tiere: [], kraehen: { uhr: 12, aktiv: 0, voegel: [] }, netzN: wert('netz'), koederN: wert('koeder'),
     tipp: S.tipps ? 9 : 0, tippUhr: 0, grusel: S.tipps ? 22 : 40, tag: 0, schritte: 0, schrittUhr: 0, phantom: null, augen: null, hinweise: new Set(), lampeUhr: 0, dunst: 0, vonPos: kamera.position.clone(), vonQ: kamera.quaternion.clone(), warn: 0, herzUhr: 0 };
   Object.assign(sp, { x: LAGER.start[0], z: LAGER.start[1], blick: Math.PI / 2, nick: 0, herzen: wert('weste'), schleicht: false, puste: 1, laerm: 0, weg: 0, schonung: 0, stossX: 0, stossZ: 0, vx: 0, vz: 0, lade: 1, akku: 1, ruf: 1, erschoepft: false, gesamt: 0, da: true, liegt: false, gesehen: 0 });
   zoom = false; thermo = false; hitze(false); schleichen(false); fahrt = 1; ruettel = 0;
-  angst = 0.1; flackerBis = dunkelBis = 0; $('#hud').classList.remove('pack'); welt.nebel(0); welt.lampe.distance = 46 * wert('lampe'); lagerRaeumen(); $('#hud').classList.toggle('mit', !!netz);
+  angst = 0.1; flackerBis = dunkelBis = 0; $('#hud').classList.remove('pack'); welt.nebel(0); welt.dicht(o.sichtMal); welt.lampe.distance = 46 * wert('lampe') * o.lampeMal; lagerRaeumen(); $('#hud').classList.toggle('mit', !!netz);
   regie.anfang(!S.tipps, netz); if (wild) tiereSetzen(wild.liste); for (let i = 0; i < 6; i++) { const v = baueKraehe(); v.visible = false; welt.szene.add(v); jagd.kraehen.voegel.push(v); }
   if (alt) {
     fahrt = 0; Object.assign(jagd, alt.jagd); Object.assign(sp, alt.sp); tier.leben = alt.leben; if (tier.leben < tier.max) { $('#wach').hidden = false; wachBalken(); }
   } else $('#wach').hidden = !(netz && tier.leben < tier.max);
   /* Mit guter Ausrüstung passt mehr in die Tasche; zusammen zählt der Server die Pfeile */
-  if (!netz && stufe('pfeil') + stufe('lader') >= 4) jagd.pfeile = Math.max(jagd.pfeile, 10);
+  if (!netz && !o.pfeile && stufe('pfeil') + stufe('lader') >= 4) jagd.pfeile = Math.max(jagd.pfeile, 10);
   kamera.fov = W < H ? 76 : 62; $('#rohr').hidden = true; $('#hud').classList.remove('zoom'); $('#waerme').hidden = true; $('#kreuz').hidden = false; $('#ziel').classList.remove('an'); $('#wWaerme').classList.remove('an'); $('#hilfe').hidden = true;
   herzen(); anzeigePfeile(); stickRuhe(); groesse();
   if (!alt) melden(`${welt.revier.name}: ${netz ? 'Findet' : 'Finde'} ${tier.o.wen}!`, 3.5);
@@ -451,25 +492,28 @@ function schnappschuss() {
 const teamTafel = () => `<ul class="lteam tafel">${(jagd.liste || []).map(([id, treffer, , geholfen]) => { const m = spielerVon(id); return m ? `<li><i style="background:${m.farbe}"></i><span><b>${esc(nameVon(m))}${id === mit.id ? ' (du)' : ''}</b>${treffer} Treffer${geholfen ? `, ${geholfen}× aufgeholfen` : ''}</span></li>` : ''; }).join('')}</ul>`;
 function jagdEnde(grund) {
   if (zustand !== 'jagd') return;
-  const r = tier.o, nr = welt.nr, sieg = grund === 'sieg', q = S.reviere[r.id] ||= { fang: 0, zeit: 0, sterne: 0, foto: '' }, zeilen = []; let foto = '', sterne = 0, geld = 0;
+  const r = tier.o, nr = welt.nr, sieg = grund === 'sieg', q = S.reviere[r.id] ||= { fang: 0, stufe: 0, zeit: 0, sterne: 0, foto: '' }, zeilen = [], warFrei = frei(nr); let foto = '', sterne = 0, geld = 0;
   if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); $('#hud').classList.remove('pack'); flackerBis = dunkelBis = 0; welt.flacker = 1; angst = 0; Ton.angst(0); $('#duester').style.opacity = 0.5; $('#hud').classList.remove('liegt', 'mit'); $('#zurufe').hidden = true; document.exitPointerLock?.();
   const plus = (t, n) => { if (n) { zeilen.push([t, (n < 0 ? '−' : '') + dollar(Math.abs(n))]); geld += n; } };
   if (sieg) {
     foto = schnappschuss(); const b = $('#blitz'); b.classList.add('an'); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('an'))); Ton.foto();
-    const schnell = jagd.fangZeit < 480; sterne = 1 + !jagd.verletzt + schnell; plus('Prämie', r.lohn); if (!jagd.verletzt) plus('Kein Kratzer', r.lohn * 0.3); if (schnell) plus('Unter 8 Minuten', r.lohn * 0.3);
-    q.fang++; q.zeit = q.zeit ? Math.min(q.zeit, jagd.fangZeit) : jagd.fangZeit; q.sterne = Math.max(q.sterne, sterne); q.foto = foto || q.foto; S.tipps = 1;
+    const schnell = jagd.fangZeit < 480; sterne = 1 + !jagd.verletzt + schnell; plus(r.stufe > 1 ? `Prämie Stufe ${r.stufe}` : 'Prämie', r.lohn); if (!jagd.verletzt) plus('Kein Kratzer', r.lohn * 0.3); if (schnell) plus('Unter 8 Minuten', r.lohn * 0.3);
+    q.fang++; q.stufe = Math.max(q.stufe || 0, r.stufe); delete stufenWahl[nr]; q.zeit = q.zeit ? Math.min(q.zeit, jagd.fangZeit) : jagd.fangZeit; q.sterne = Math.max(q.sterne, sterne); q.foto = foto || q.foto; S.tipps = 1;
   }
   plus(`Spuren (${jagd.gefunden})`, jagd.gefunden * 40); plus('Falsches Tier', -Math.min(jagd.strafe, geld + S.geld));
+  /* Aufträge: was in dieser Jagd dazukam */
+  const ich = mit && (jagd.liste || []).find(l => l[0] === mit.id), geschafft = auftraegeWerten({ sieg, nr, verletzt: jagd.verletzt, zeit: jagd.fangZeit, schuesse: jagd.schuesse, funde: jagd.meineFunde, doppelt: jagd.doppelt, bretter: jagd.bretter, belagert: jagd.belagert, stufe: r.stufe, umstand: r.umstand, team: mit ? mit.spieler.size : 1, geholfen: ich ? ich[3] : 0 });
+  for (const a of geschafft) plus(`Auftrag: ${a.text}`, a.lohn);
   S.geld = Math.max(0, S.geld + geld); sichern();
   zustand = 'ende'; $('#hud').hidden = true; if (sieg) Ton.sieg(); else Ton.verloren();
-  const neuFrei = sieg && q.fang === 1 && REVIERE[nr + 1], titel = sieg ? `${r.wesen} hat jetzt einen Peilsender` : grund === 'zeit' ? 'Die Spur ist kalt' : mit ? 'Er hat euch alle erwischt' : 'Er hat dich erwischt';
-  const text = sieg ? (neuFrei ? `Er schläft sich aus und darf weiterlaufen. Neues Revier offen: ${neuFrei.name}.` : 'Er schläft sich aus und darf weiterlaufen.') : grund === 'zeit' ? 'Zwölf Minuten sind um und er ist weg. Folge den Abdrücken und lausche auf sein Klopfen.' : mit ? 'Ihr wacht in der Hütte auf. Draußen kratzt etwas an der Tür. Bleibt zusammen und helft euch schnell auf.' : 'Du wachst in der Hütte auf. Draußen kratzt etwas an der Tür. ' + r.tipp;
+  const neuFrei = sieg && q.fang === 1 && REVIERE[nr + 1], neueStufe = sieg && frei(nr) > warFrei ? frei(nr) : 0, titel = sieg ? `${r.wesen} hat jetzt einen Peilsender` : grund === 'zeit' ? 'Die Spur ist kalt' : mit ? 'Er hat euch alle erwischt' : 'Er hat dich erwischt';
+  const text = sieg ? `Er schläft sich aus und darf weiterlaufen.${neuFrei ? ` Neues Revier offen: ${neuFrei.name}.` : ''}${neueStufe ? ` Beim nächsten Mal ist er gefährlicher: Stufe ${neueStufe} ist offen, mit mehr Prämie.` : ''}` : grund === 'zeit' ? 'Die Zeit ist um und er ist weg. Folge den Abdrücken und lausche auf sein Klopfen.' : mit ? 'Ihr wacht in der Hütte auf. Draußen kratzt etwas an der Tür. Bleibt zusammen und helft euch schnell auf.' : 'Du wachst in der Hütte auf. Draußen kratzt etwas an der Tür. ' + r.tipp;
   if (grund === 'ko') { $('#schwarz').classList.add('an'); Ton.atmen(0, 0.9); }
   setTimeout(() => {
     $('#schwarz').classList.remove('an'); if (zustand !== 'ende') return;
     blatt(titel, `${foto ? `<div class="schluss"><div class="foto"><span><img alt="Foto von ${r.wesen}" src="${foto}"></span><b>${r.wesen}</b>${r.name}, nach ${uhrzeit(jagd.fangZeit)}${sternReihe(sterne)}</div>` : '<div class="schluss" style="grid-template-columns:1fr">'}
       <dl>${zeilen.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}<dt class="summe">Verdient</dt><dd class="summe">${geld < 0 ? '−' : ''}${dollar(Math.abs(geld))}</dd></dl></div>
-      ${mit ? teamTafel() : ''}<p style="margin-bottom:18px;color:var(--matt)">${text}</p>${mit ? '<div class="knoepfe"><button class="haupt" data-tu="lobby">Zurück zur Lobby</button><button class="zweit" data-tu="laden">Ausrüstung kaufen</button></div>' : `<div class="knoepfe"><button class="haupt" data-tu="${neuFrei ? 'weiter' : 'nochmal'}">${neuFrei ? 'Weiter nach ' + neuFrei.name : 'Nochmal jagen'}</button><button class="zweit" data-tu="laden">Ausrüstung kaufen</button><button class="zweit" data-tu="menu">Zum Lager</button></div>`}`, false);
+      ${mit ? teamTafel() : ''}<p style="margin-bottom:14px;color:var(--matt)">${text}</p><h3 class="akopf">Deine Aufträge</h3>${auftragListe()}${mit ? '<div class="knoepfe"><button class="haupt" data-tu="lobby">Zurück zur Lobby</button><button class="zweit" data-tu="laden">Ausrüstung kaufen</button></div>' : `<div class="knoepfe"><button class="haupt" data-tu="${neuFrei ? 'weiter' : 'nochmal'}">${neuFrei ? 'Weiter nach ' + neuFrei.name : frei(nr) > 1 ? `Stufe ${gewaehlt(nr)} jagen` : 'Nochmal jagen'}</button><button class="zweit" data-tu="laden">Ausrüstung kaufen</button><button class="zweit" data-tu="menu">Zum Lager</button></div>`}`, false);
   }, sieg ? 1500 : grund === 'ko' ? 2600 : 900);
 }
 
@@ -488,7 +532,7 @@ function rufen() { if (sp.ruf < 1 || sp.liegt) return; sp.ruf = 0; Ton.ruf(); re
 function tuerAktion() {
   const h = welt.haeuser.find(q => Math.hypot(q.tuer.x - sp.x, q.tuer.z - sp.z) < 2.3); if (!h) return null; const tr = h.tuer, drin = h.innen(sp.x, sp.z), noch = ` (noch ${h.bretter}×)`;
   /* Der zweite Knopf ist für die Bretter: verrammeln geht nur von drinnen, solange noch ein Stapel da ist */
-  const bretter = drin && h.bretter > 0 && (tr.kaputt || tr.hp < 5) ? [(tr.kaputt ? 'Tür flicken' : 'Tür verrammeln') + noch, () => regie.tuer(h.id, 1)] : null;
+  const bretter = drin && h.bretter > 0 && (tr.kaputt || tr.hp < 5) ? [(tr.kaputt ? 'Tür flicken' : 'Tür verrammeln') + noch, () => { jagd.brettZeit = jagd.dauer; regie.tuer(h.id, 1); }] : null;
   return [tr.kaputt ? null : tr.zu ? [tr.hp > 2 ? 'Tür öffnen (Bretter weg)' : 'Tür öffnen', () => regie.tuer(h.id, 0)] : ['Tür schließen', () => regie.tuer(h.id, 0)], bretter];
 }
 function aktionSuchen() {
@@ -498,7 +542,7 @@ function aktionSuchen() {
   else if (tier.zustand === 'betaeubt' && !tier.ufer && nah(tier.x, tier.z, 3.1 * tier.o.groesse)) aktion = ['Peilsender anlegen', () => regie.anlegen()];
   else { const f = jagd.funde.find(q => q.da && nah(q.x, q.z, 2.4)), tr = tuerAktion();
     if (tr) [aktion, aktion2] = tr; else if (f) aktion = ['Spur untersuchen', () => regie.finden(f.id)];
-    else if (nah(...naechsteKiste(), 3) && jagd.pfeile < PFEILE) aktion = ['Pfeile auffüllen', () => { jagd.pfeile = PFEILE; regie.auffuellen(); Ton.laden(); anzeigePfeile(); melden('Wieder acht Pfeile.'); }]; }
+    else if (nah(...naechsteKiste(), 3) && jagd.pfeile < (tier.o.pfeile || PFEILE)) aktion = ['Pfeile auffüllen', () => { jagd.pfeile = tier.o.pfeile || PFEILE; regie.auffuellen(); Ton.laden(); anzeigePfeile(); melden('Der Köcher ist wieder voll.'); }]; }
   for (const [b, a] of [[$('#aktion'), aktion], [$('#aktion2'), aktion2]]) { const t = a ? a[0] : ''; if (b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; } b.hidden = !a; }
 }
 
@@ -660,8 +704,9 @@ const sternReihe = n => `<div class="sterne" role="img" aria-label="${n} von 3 S
 function menuFuellen() {
   $('#bFigurName').textContent = FIGUREN[S.figur].name;   const r = REVIERE[wahl], auf = offen(wahl); $('#geld').textContent = dollar(S.geld); $('#rName').textContent = r.name; $('#rZeit').textContent = `${r.zeit}, ${auf ? r.wesen : 'noch gesperrt'}`;
   $('#rText').textContent = auf ? r.text : `Von hier ist noch niemand zurückgekommen. Fang zuerst ${REVIERE[wahl - 1].wen} (${REVIERE[wahl - 1].name}).`;
-  $('#rLeben').innerHTML = stufenReihe(wahl + 1, 5); $('#rMut').innerHTML = stufenReihe(Math.round(r.mut * 6), 5); $('#rLohn').textContent = dollar(r.lohn);
-  $('#zurueck').disabled = wahl === 0; $('#vor').disabled = wahl === REVIERE.length - 1; const l = $('#los'); l.disabled = !auf; l.textContent = auf ? (gefangen(wahl) ? 'Nochmal jagen' : 'Jagd starten') : 'Gesperrt';
+  const st = gewaehlt(wahl), o = jagdWesen(r, st), hoch = frei(wahl); $('#rLeben').innerHTML = stufenReihe(Math.min(5, wahl + 1 + Math.floor(st / 3)), 5); $('#rMut').innerHTML = stufenReihe(Math.min(5, Math.round(o.mut * 6)), 5); $('#rLohn').textContent = dollar(o.lohn);
+  $('#rGefahr').hidden = !auf || hoch < 2; $('#stZahl').textContent = st; $('#stVon').textContent = ` von ${hoch}`; $('#stMinus').disabled = st <= 1; $('#stPlus').disabled = st >= hoch;
+  $('#zurueck').disabled = wahl === 0; $('#vor').disabled = wahl === REVIERE.length - 1; const l = $('#los'); l.disabled = !auf; l.textContent = auf ? (gefangen(wahl) ? `Stufe ${st} jagen` : 'Jagd starten') : 'Gesperrt';
 }
 let blendUhr = 0;
 function blenden(f, text = '') { $('#ladetext').textContent = text; $('#blende').classList.remove('weg'); clearTimeout(blendUhr); blendUhr = setTimeout(() => { f(); requestAnimationFrame(() => requestAnimationFrame(() => $('#blende').classList.add('weg'))); }, 460); }
@@ -687,10 +732,10 @@ function blatt(titel, inhalt, zu = true, geld = false) {
   const d = $('#blatt>div'); d.innerHTML = `<header><h2>${titel}</h2>${geld ? `<div class="geld">${dollar(S.geld)}</div>` : ''}${zu ? `<button data-tu="zu" aria-label="Schließen">${ikone('zu')}</button>` : ''}</header>${inhalt}`; const neuAuf = $('#blatt').hidden; $('#blatt').hidden = false; if (neuAuf) d.scrollTop = 0;
 }
 function ladenZeigen() {
-  blatt('Ausrüstung', AUSRUESTUNG.map(a => { const s = stufe(a.id), p = a.preis[s]; return `<div class="ding">${ikone(a.bild)}<div><h3>${a.name}</h3><p>${a.text}</p></div><div class="stufen" role="img" aria-label="Stufe ${s} von 3">${stufenReihe(s, 3)}</div><button data-kauf="${a.id}" ${p === undefined || p > S.geld ? 'disabled' : ''}>${p === undefined ? 'Voll' : dollar(p)}</button></div>`; }).join(''), true, true);
+  blatt('Ausrüstung', AUSRUESTUNG.map(a => { const s = stufe(a.id), p = a.preis[s]; return `<div class="ding">${ikone(a.bild)}<div><h3>${a.name}</h3><p>${a.text}</p></div><div class="stufen" role="img" aria-label="Stufe ${s} von ${a.preis.length}">${stufenReihe(s, a.preis.length)}</div><button data-kauf="${a.id}" ${p === undefined || p > S.geld ? 'disabled' : ''}>${p === undefined ? 'Voll' : dollar(p)}</button></div>`; }).join(''), true, true);
 }
 function aktenZeigen() {
-  blatt('Akten', `<div class="akten">${REVIERE.map((r, i) => { const q = S.reviere[r.id], f = q?.fang; return `<div class="foto"><span>${f && q.foto ? `<img alt="Foto von ${r.wesen}" src="${q.foto}">` : '<svg><use href="#i-fuss"/></svg>'}</span><b>${f || offen(i) ? r.wesen : 'Unbekannt'}</b>${f ? `${r.art}, ${f}× gefangen<br>Bestzeit ${uhrzeit(q.zeit)}` : `${r.name}<br>Noch nicht gefangen`}${sternReihe(q?.sterne || 0)}</div>`; }).join('')}</div><p class="tasten" style="margin-top:14px">Sterne gibt es fürs Fangen, für keinen Kratzer und für unter 5 Minuten.</p>`);
+  const g = rang(); blatt('Aufträge', `<p class="rang">Dein Rang: <b>${g.name}</b>${g.dann ? `<span>Noch ${g.dann[0] - g.p} ${g.dann[0] - g.p === 1 ? 'Punkt' : 'Punkte'} bis ${g.dann[1]}</span>` : ''}</p>${auftragListe()}<p class="tasten" style="margin:10px 0 18px">Punkte gibt es für jede neue Gefahrenstufe und für erledigte Aufträge.</p><h3 class="akopf">Akten</h3><div class="akten">${REVIERE.map((r, i) => { const q = S.reviere[r.id], f = q?.fang; return `<div class="foto"><span>${f && q.foto ? `<img alt="Foto von ${r.wesen}" src="${q.foto}">` : '<svg><use href="#i-fuss"/></svg>'}</span><b>${f || offen(i) ? r.wesen : 'Unbekannt'}</b>${f ? `${r.art}, ${f}× gefangen<br>${(q.stufe || 1) > 1 ? `Höchste Stufe ${q.stufe}<br>` : ''}Bestzeit ${uhrzeit(q.zeit)}` : `${r.name}<br>Noch nicht gefangen`}${sternReihe(q?.sterne || 0)}</div>`; }).join('')}</div><p class="tasten" style="margin-top:14px">Sterne gibt es fürs Fangen, für keinen Kratzer und für unter 8 Minuten.</p>`);
 }
 const regler = (id, t, a, b, s, v) => `<label class="reihe" for="${id}">${t}<input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}"></label>`;
 const schalter = (id, t, v) => `<div class="reihe"><span id="${id}L">${t}</span><button class="schalter" id="${id}" role="switch" aria-checked="${v}" aria-labelledby="${id}L"></button></div>`;
@@ -699,8 +744,9 @@ let loeschen = false;
 function einstellungenZeigen() { loeschen = false; blatt('Einstellungen', `${einstellungen()}<div class="knoepfe" style="margin-top:14px"><button class="zweit" data-tu="mitnehmen">Spielstand mitnehmen</button><button class="zweit" data-tu="loeschen">Spielstand löschen</button></div><p style="margin-top:16px;text-align:center"><button data-tu="datenschutz" style="color:var(--matt);text-decoration:underline;min-height:44px;padding:0 12px">Datenschutz</button></p>`); }
 function pausieren() {
   if (zustand !== 'jagd') return;
-  if (mit) { if (!$('#blatt').hidden) return; loslassen(); $('#zurufe').hidden = true; blatt('Kurze Pause', `${karteFeld}<p style="color:var(--matt);margin-bottom:14px">Die anderen jagen weiter, und er auch. Pass auf dich auf!</p><div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd und Lobby verlassen</button></div>${einstellungen()}`, false); karteFuellen(); document.exitPointerLock?.(); return; }
-  zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `${karteFeld}<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); karteFuellen(); }
+  const o = tier.o, lage = o.stufe > 1 || o.umstand ? `<p class="umstand">${o.stufe > 1 ? `<b>Gefahrenstufe ${o.stufe}</b>` : ''}${o.umstand ? `<b>${o.umName}</b>${o.umText}` : ''}</p>` : '';
+  if (mit) { if (!$('#blatt').hidden) return; loslassen(); $('#zurufe').hidden = true; blatt('Kurze Pause', `${lage}${karteFeld}<p style="color:var(--matt);margin-bottom:14px">Die anderen jagen weiter, und er auch. Pass auf dich auf!</p><div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd und Lobby verlassen</button></div>${einstellungen()}`, false); karteFuellen(); document.exitPointerLock?.(); return; }
+  zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `${lage}${karteFeld}<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); karteFuellen(); }
 $('#blatt').addEventListener('click', e => {
   const k = e.target.closest('[data-kauf]'); if (k) { const a = AUSRUESTUNG.find(q => q.id === k.dataset.kauf), s = stufe(a.id), p = a.preis[s]; if (p !== undefined && S.geld >= p) { S.geld -= p; S.stufen[a.id] = s + 1; Ton.start(); Ton.kauf(); sichern(); if (mit) ichMelden(); ladenZeigen(); $('#geld').textContent = dollar(S.geld); } return; }
   const w = e.target.closest('.schalter'); if (w) { const an = w.getAttribute('aria-checked') !== 'true'; w.setAttribute('aria-checked', an); S.set[w.id === 'eHilfe' ? 'hilfe' : 'fein'] = an; if (w.id === 'eFein') { dichte = dichteMax(); groesse(); } sichern(); return; }
@@ -712,6 +758,7 @@ $('#blatt').addEventListener('click', e => {
 });
 $('#blatt').addEventListener('input', e => { if (e.target.id === 'eEmpf') S.set.empf = +e.target.value; if (e.target.id === 'eTon') { S.set.ton = +e.target.value; Ton.lautstaerke(S.set.ton); } });
 $('#blatt').addEventListener('change', e => { if (e.target.type === 'range') { sichern(); Ton.klick(); } });
+for (const [id, d] of [['#stMinus', -1], ['#stPlus', 1]]) $(id).onclick = () => { if (zustand !== 'menu' || menuBild !== 'revier') return; stufenWahl[wahl] = klemm(gewaehlt(wahl) + d, 1, frei(wahl)); Ton.klick(); menuFuellen(); };
 $('#zurueck').onclick = () => blaettern(-1); $('#vor').onclick = () => blaettern(1); $('#los').onclick = () => { if (zustand === 'menu' && offen(wahl) && menuBild === 'revier' && $('#blende').classList.contains('weg')) { if (mit) trennen(); jagdStart(); } };
 $('#bKarte').onclick = () => { if (zustand !== 'menu' || !offen(wahl)) return; Ton.start(); Ton.klick(); karteZeigen(); }; $('#kompass').addEventListener('pointerdown', e => { e.preventDefault(); if (zustand === 'jagd') { Ton.klick(); pausieren(); } });
 $('#bAusr').onclick = () => { Ton.start(); Ton.klick(); ladenZeigen(); }; $('#bAkten').onclick = () => { Ton.start(); Ton.klick(); aktenZeigen(); }; $('#bEinst').onclick = () => { Ton.start(); Ton.klick(); einstellungenZeigen(); };
@@ -722,6 +769,7 @@ function schritt(dt) {
   zeit += dt; welt.abdruecke.u.zeit.value = zeit;
   if (zustand === 'menu') { menuKamera(dt); tierZeigen(dt); Ton.umwelt(zeit, welt.revier.id); Ton.angst(0.3); }
   else if (zustand === 'jagd') {
+    if (jagd.umSagen && jagd.dauer > 4.5 && fahrt < 0.05) { jagd.umSagen = false; const o = tier.o; melden(`${o.stufe > 1 ? `Gefahrenstufe ${o.stufe}. ` : ''}${o.umstand ? `${o.umName}: ${o.umText}` : 'Er ist stärker und schlauer als beim letzten Mal.'}`, 7); }
     jagd.dauer += dt;
     if (jagd.zeit < 60 && !jagd.warn) { jagd.warn = 1; melden('Nur noch eine Minute!'); }
     spielerSchritt(dt); kameraSetzen(dt); regie.schritt(dt); if (zustand !== 'jagd') return; pfeileFliegen(dt); if (zustand !== 'jagd') return; tiereZeigen(dt); kraehenSchritt(dt); tierZeigen(dt);
@@ -768,7 +816,7 @@ function los(d) {
 }
 /* Wird die Seite aktualisiert, geht eine laufende Jagd weiter */
 window.claude?.hot?.snapshot?.(() => (jagd && !mit && (zustand === 'jagd' || zustand === 'pause') && tier.zustand !== 'betaeubt' ? { revier: welt.nr, seed: welt.seed, leben: tier.leben,
-  jagd: { pfeile: jagd.pfeile, zeit: jagd.zeit, dauer: jagd.dauer, strafe: jagd.strafe, gefunden: jagd.gefunden, verletzt: jagd.verletzt, netzN: jagd.netzN, koederN: jagd.koederN, treffer: jagd.treffer }, sp: { x: sp.x, z: sp.z, blick: sp.blick, nick: sp.nick, herzen: sp.herzen } } : {}));
+  jagd: { stufe: jagd.stufe, umstand: jagd.umstand, meineFunde: jagd.meineFunde, doppelt: jagd.doppelt, bretter: jagd.bretter, belagert: jagd.belagert, schuesse: jagd.schuesse, pfeile: jagd.pfeile, zeit: jagd.zeit, dauer: jagd.dauer, strafe: jagd.strafe, gefunden: jagd.gefunden, verletzt: jagd.verletzt, netzN: jagd.netzN, koederN: jagd.koederN, treffer: jagd.treffer }, sp: { x: sp.x, z: sp.z, blick: sp.blick, nick: sp.nick, herzen: sp.herzen } } : {}));
 const beginn = d => { let ab = false; const f = () => { if (!ab) { ab = true; los(d); } }; (document.fonts?.load ? Promise.race([document.fonts.load('800 40px "National Park"'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve()).then(f, f); };
 if (window.claude?.hot?.ready) claude.hot.ready(beginn); else beginn(window.claude?.hot?.data ?? {});
 

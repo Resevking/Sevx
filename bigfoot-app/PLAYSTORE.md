@@ -152,6 +152,9 @@ FÜNF WESEN, JEDES DENKT ANDERS
 
 Sie weichen aus, wenn du zielst. Sie greifen an, wenn du nachlädst. Wer nur draufhält, verliert.
 
+JEDE JAGD IST ANDERS
+Jedes gefangene Wesen kommt eine Gefahrenstufe stärker zurück, bis Stufe 10. Dazu kommen Überraschungen: dichter Nebel, ein Riese, knappe Pfeile oder ein Glückstag mit doppelter Prämie. Aufträge bringen Extra-Geld und einen höheren Rang, vom Neuling bis zur Waldlegende.
+
 FÜNF GROSSE REVIERE
 Tannental, Nebelsee, Schwarzmoor, Frostkamm und Blutmondschlucht. Jede Karte ist anders gebaut, mit Sägewerk, Insel, Pfahlhaus, Flugzeugwrack, Höhlen und Stollen. Unterwegs findest du Kisten mit Pfeilen.
 
@@ -184,7 +187,7 @@ Das Spiel ist auf Deutsch.
 Jede neue Fassung braucht eine höhere Nummer und muss mit demselben Schlüssel unterschrieben sein wie die erste:
 
 ```
-ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=8 VERSION=1.7 ./bauen.sh
+ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=9 VERSION=1.8 ./bauen.sh
 ```
 
 Das Bundle liegt danach in `bau/bigfoot-jagd.aab`. Die Schlüsseldatei gehört nie in dieses Projekt. Geht sie verloren, kann man bei Google einen neuen Upload-Schlüssel beantragen.

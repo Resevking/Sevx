@@ -14,7 +14,7 @@ const tiefRund = x => (Array.isArray(x) ? x.map(tiefRund) : rund(x));
 
 class Lobby {
   constructor(code, revier) {
-    Object.assign(this, { code, revier, offen: false, name: '', nameZu: false, fremdGemeldet: new Set(), verbannt: new Map(), leiter: 0, zustand: 'lager', spieler: new Map(), naechste: 0, leerSeit: 0, geaendert: true, seit: Date.now() });
+    Object.assign(this, { code, revier, stufe: 1, offen: false, name: '', nameZu: false, fremdGemeldet: new Set(), verbannt: new Map(), leiter: 0, zustand: 'lager', spieler: new Map(), naechste: 0, leerSeit: 0, geaendert: true, seit: Date.now() });
   }
 
   /* ---------- Kommen und Gehen ---------- */
@@ -41,7 +41,7 @@ class Lobby {
   leiterSuchen() { const p = [...this.spieler.values()].find(q => q.ws) || [...this.spieler.values()][0]; this.leiter = p ? p.id : 0; }
   pruefeBrief(b) {
     const s = {}, n = Array.isArray(b?.name) ? b.name : []; s.name = [eintrag(G.NAME_A, n[0]) ? n[0] : 0, eintrag(G.NAME_B, n[1]) ? n[1] : 0]; s.eigen = G.eigenName(b?.eigen, G.NAME_LANG); s.figur = eintrag(G.FIGUREN, b?.figur) ? b.figur : 0;
-    s.stufen = {}; G.AUSRUESTUNG.forEach((a, i) => { const q = b?.stufen?.[i]; s.stufen[a.id] = Number.isInteger(q) ? G.klemm(q, 0, 3) : 0; }); s.werte = G.werteVon(s.stufen, s.figur); return s;
+    s.stufen = {}; G.AUSRUESTUNG.forEach((a, i) => { const q = b?.stufen?.[i]; s.stufen[a.id] = Number.isInteger(q) ? G.klemm(q, 0, a.preis.length) : 0; }); s.werte = G.werteVon(s.stufen, s.figur); return s;
   }
 
   /* ---------- Senden ---------- */
@@ -51,7 +51,7 @@ class Lobby {
   nameWeg() { if (!this.name) return; this.name = ''; this.nameZu = true; this.rundruf(); this.an(this.spieler.get(this.leiter), 'fehler', 'lgemeldet'); }
   /* Meldet jemand von außen den Namen einer offenen Lobby, braucht es zwei verschiedene Melder */
   fremdMelden(ip) { if (!this.name || !this.offen) return; this.fremdGemeldet.add(ip); if (this.fremdGemeldet.size >= 2) this.nameWeg(); }
-  rundruf() { this.geaendert = true; const d = { code: this.code, name: this.name, offen: this.offen, leiter: this.leiter, revier: this.revier, laeuft: this.zustand === 'jagd', spieler: [...this.spieler.values()].map(p => [p.id, ...p.name, p.figur, p.ws ? 0 : 1, this.zeigName(p)]) }; for (const p of this.spieler.values()) this.an(p, 'lobby', d); }
+  rundruf() { this.geaendert = true; const d = { code: this.code, name: this.name, offen: this.offen, leiter: this.leiter, revier: this.revier, stufe: this.stufe, laeuft: this.zustand === 'jagd', spieler: [...this.spieler.values()].map(p => [p.id, ...p.name, p.figur, p.ws ? 0 : 1, this.zeigName(p)]) }; for (const p of this.spieler.values()) this.an(p, 'lobby', d); }
   /* Ereignisse sammeln sich und gehen mit dem nächsten Bild hinaus */
   allen(e, ausser = -1) { for (const p of this.spieler.values()) if (p.bereit && p.id !== ausser && p.aus.length < 200) p.aus.push(e); }
   ereignis(was, an, ...w) {
@@ -63,18 +63,20 @@ class Lobby {
   /* ---------- Jagd ---------- */
   start() {
     if (this.zustand === 'jagd') return; const r = G.REVIERE[this.revier]; this.zustand = 'jagd'; this.seed = Math.floor(Math.random() * 1e9); this.welt = G.baueGelaende(r, this.seed);
-    Object.assign(this, { zeit: G.JAGDZEIT, dauer: 0, fang: 0, spuren: [], takt: 0, laeuft: false, warteUhr: 0, bilder: [], t: { o: r, x: 0, z: 0, w: 0, sink: 0 }, jaegerListe: [] });
+    /* Gefahrenstufe und Umstand gelten für alle in der Lobby */
+    this.umstand = this.umstandFest ?? G.umstandWuerfeln(this.stufe); const o = G.jagdWesen(r, this.stufe, this.umstand);
+    Object.assign(this, { zeit: o.zeit, dauer: 0, fang: 0, spuren: [], takt: 0, laeuft: false, warteUhr: 0, bilder: [], t: { o, x: 0, z: 0, w: 0, sink: 0 }, jaegerListe: [] });
     this.jaeger = [...this.spieler.values()]; for (const p of this.jaeger) this.anfangen(p, true);
     this.wesen = G.neuesWesen(this.t, this.welt, this.jaegerListe, (...e) => this.ereignis(...e)); this.wesen.menge(this.spieler.size); this.tiere = G.neueTiere(this.welt, this.jaegerListe); this.wesen.anfang(false); this.rundruf(); for (const p of this.jaeger) this.schickeWelt(p);
   }
   anfangen(p, amStart) {
     const i = p.id, w = p.werte; Object.assign(p, { x: G.LAGER.start[0] + (i % 2) * 1.6, z: G.LAGER.start[1] + (i - 1.5) * 1.5, blick: Math.PI / 2, nick: 0, hoch: 1.68, v: 0, laerm: 0, halb: 0.6, schleicht: false, dunkel: false, herzen: w.weste, schonung: 0, liegt: false, liegtUhr: 0, hilfe: 0, hilft: -1,
-      pfeile: p.stufen.pfeil + p.stufen.lader >= 4 ? 10 : G.PFEILE, koeder: w.koeder, netz: w.netz, nr: 0, schuesse: new Map(), letzterSchuss: 0, letzterRuf: 0, letzterZuruf: 0, strafe: 0, treffer: 0, geholfen: 0, verletzt: false, heilUhr: 0, letztes: Date.now(), da: false, bereit: false, aus: [] });
+      pfeile: this.t.o.pfeile || (p.stufen.pfeil + p.stufen.lader >= 4 ? 10 : G.PFEILE), koeder: w.koeder, netz: w.netz, nr: 0, schuesse: new Map(), letzterSchuss: 0, letzterRuf: 0, letzterZuruf: 0, strafe: 0, treffer: 0, geholfen: 0, verletzt: false, heilUhr: 0, letztes: Date.now(), da: false, bereit: false, aus: [] });
     if (!this.jaeger.includes(p)) this.jaeger.push(p); this.jaegerListe.push(p); if (!amStart) p.schonung = 3;
   }
   tierBild() { const t = this.t; return tiefRund([t.x, t.z, t.w, t.v, G.ZUSTAENDE.indexOf(t.zustand), Math.min(99, t.zt), t.sink, t.leben, t.max, t.aufmerk, (t.starr > 0 ? 1 : 0) | (t.guckt ? 2 : 0) | (t.erkannt ? 4 : 0) | (t.frisch ? 8 : 0) | (t.nass ? 16 : 0) | (t.ufer ? 32 : 0) | (t.frisst ? 64 : 0), t.opfer?.id ?? -1]); }
   schickeWelt(p) {
-    this.an(p, 'los', { revier: this.revier, seed: this.seed, zeit: rund(this.zeit), dauer: rund(this.dauer), w: this.tierBild(), gefunden: this.wesen.gefunden, spuren: this.spuren.map(([x, z, w, s, t]) => tiefRund([x, z, w, s, this.dauer - t])), funde: this.wesen.funde.filter(f => f.da).map(f => tiefRund([f.id, f.art, f.x, f.z, f.w])),
+    this.an(p, 'los', { revier: this.revier, stufe: this.stufe, umstand: this.umstand, seed: this.seed, zeit: rund(this.zeit), dauer: rund(this.dauer), w: this.tierBild(), gefunden: this.wesen.gefunden, spuren: this.spuren.map(([x, z, w, s, t]) => tiefRund([x, z, w, s, this.dauer - t])), funde: this.wesen.funde.filter(f => f.da).map(f => tiefRund([f.id, f.art, f.x, f.z, f.w])),
       haeuser: this.welt.haeuser.map(h => [h.tuer.zu ? 1 : 0, h.tuer.hp, h.tuer.kaputt ? 1 : 0, h.bretter]), koeder: this.wesen.koeder.filter(k => k.rest > 0).map(k => tiefRund([k.id, k.x, k.z])), fallen: this.wesen.fallen.filter(f => f.offen).map(f => tiefRund([f.id, f.x, f.z])), tiere: this.tiere.liste.map(q => tiefRund([q.art === 'hase' ? 1 : 0, q.x, q.z, q.w])),
       du: { x: rund(p.x), z: rund(p.z), blick: rund(p.blick), herzen: p.herzen, pfeile: p.pfeile, koeder: p.koeder, netz: p.netz, nr: p.nr } });
   }
@@ -107,7 +109,7 @@ class Lobby {
     for (const p of this.jaeger) if (p.bereit && p.ws?.readyState === 1 && p.ws.bufferedAmount < 65536) { p.ws.send(kopf + (p.aus.length ? JSON.stringify(p.aus) : '0') + ']'); p.aus = []; }
   }
   ende(grund) {
-    if (this.zustand !== 'jagd') return; this.schickeBilder(); const d = { fang: rund(this.fang || this.dauer), gefunden: this.wesen.gefunden, x: rund(this.t.x), z: rund(this.t.z), spieler: this.jaeger.map(p => [p.id, p.treffer, p.verletzt ? 1 : 0, p.geholfen, p.strafe]) };
+    if (this.zustand !== 'jagd') return; this.schickeBilder(); const d = { stufe: this.t.o.stufe, fang: rund(this.fang || this.dauer), gefunden: this.wesen.gefunden, x: rund(this.t.x), z: rund(this.t.z), spieler: this.jaeger.map(p => [p.id, p.treffer, p.verletzt ? 1 : 0, p.geholfen, p.strafe]) };
     this.zustand = 'lager'; for (const p of this.spieler.values()) { this.an(p, 'ende', grund, d); p.bereit = p.da = false; } this.welt = this.wesen = this.tiere = null; this.jaeger = []; this.jaegerListe = []; this.bilder = []; this.spuren = []; this.koUhr = 0; for (const p of this.spieler.values()) if (p.spaeter) { Object.assign(p, p.spaeter); p.spaeter = null; } this.rundruf();
   }
 
@@ -125,7 +127,8 @@ class Lobby {
     /* Der Leiter kann jemanden hinausbitten. Zehn Minuten lang kommt von dort niemand neu herein. */
     if (art === 'weg' && p.id === this.leiter) { const q = this.spieler.get(n[1]); if (!q || q === p) return; if (q.ip) this.verbannt.set(q.ip, Date.now() + 600000); const ws = q.ws; this.an(q, 'fehler', 'raus'); this.raus(q); if (ws) ws.spieler = ws.lobby = null; return; }
     if (p.id === this.leiter && this.zustand === 'lager') {
-      if (art === 'revier' && eintrag(G.REVIERE, n[1])) { this.revier = n[1]; return this.rundruf(); }
+      if (art === 'revier' && eintrag(G.REVIERE, n[1])) { if (this.revier !== n[1]) this.stufe = 1; this.revier = n[1]; return this.rundruf(); }
+      if (art === 'stufe' && Number.isInteger(n[1]) && n[1] >= 1 && n[1] <= G.STUFE_MAX) { this.stufe = n[1]; return this.rundruf(); }
       if (art === 'offen') { this.offen = n[1] === true; return this.rundruf(); } if (art === 'los') return this.start();
       if (art === 'name') { if (this.nameZu) return this.an(p, 'fehler', 'lgemeldet'); this.name = G.eigenName(n[1], G.LOBBY_LANG); this.fremdGemeldet.clear(); return this.rundruf(); }
     }
@@ -167,7 +170,7 @@ Lobby.prototype.befehle = {
   n(p, [, x, z]) { if (p.netz > 0 && this.vorne(p, x, z)) { p.netz--; this.wesen.netzLegen(x, z); } },
   r(p) { const jetzt = Date.now(); if (jetzt - p.letzterRuf < 20000) return; p.letzterRuf = jetzt; this.wesen.rufen(p); },
   f(p, [, id]) { const f = this.wesen.funde.find(q => q.id === id); if (f && Math.hypot(f.x - p.x, f.z - p.z) < 4) this.wesen.finden(p, id); },
-  a(p) { if (this.welt.kisten.some(k => Math.hypot(p.x - k[0], p.z - k[1]) < 4.5)) p.pfeile = Math.max(p.pfeile, G.PFEILE); },
+  a(p) { if (this.welt.kisten.some(k => Math.hypot(p.x - k[0], p.z - k[1]) < 4.5)) p.pfeile = Math.max(p.pfeile, this.t.o.pfeile || G.PFEILE); },
   d(p, [, id, was]) { if (eintrag(this.welt.haeuser, id) && (was === 0 || was === 1)) this.wesen.tuer(p, id, was); },
   h(p, [, id]) { const q = this.spieler.get(id); if (q?.liegt && q !== p && Math.hypot(q.x - p.x, q.z - p.z) < 3.4) p.hilft = id; },
   x(p) { const t = this.t; if (t.zustand === 'betaeubt' && !t.ufer && Math.hypot(t.x - p.x, t.z - p.z) < 3.1 * t.o.groesse + 1.5) this.ende('sieg'); },

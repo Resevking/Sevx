@@ -8,6 +8,6 @@ for (const f of ['rechnen.js', 'karten.js', 'gelaende.js', 'regeln.js', 'wesen.j
 
 module.exports = {
   ORDNER,
-  ...vm.runInThisContext(`({ klemm, misch, winkelDiff, REVIERE, KARTEN, HAUSFORM, WASSER, LAGER, baueGelaende, AUSRUESTUNG, FIGUREN, JAGDZEIT, PFEILE, PFEIL_TEMPO, TEAM_MAX,
+  ...vm.runInThisContext(`({ klemm, misch, winkelDiff, REVIERE, KARTEN, HAUSFORM, WASSER, LAGER, baueGelaende, AUSRUESTUNG, FIGUREN, STUFE_MAX, UMSTAENDE, jagdWesen, umstandWuerfeln, JAGDZEIT, PFEILE, PFEIL_TEMPO, TEAM_MAX,
     NAME_A, NAME_B, NAME_LANG, LOBBY_LANG, eigenName, ZURUFE, LOBBY_WORTE, werteVon, neuesWesen, neueTiere, ZUSTAENDE, VERBORGEN, RUHIG, AUGE_H })`),
 };

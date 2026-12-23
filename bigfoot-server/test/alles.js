@@ -3,6 +3,8 @@
 process.env.PORT = '0'; process.env.PRO_ADRESSE = '200'; process.env.NEU_PRO_MINUTE = '500';
 const assert = require('node:assert'), WebSocket = require('ws');
 const { server, lobbys, status } = require('../server'), { Spieler, G } = require('./spieler');
+/* Die Prüfungen laufen ohne zufällige Umstände, damit jede Jagd gleich anfängt */
+G.umstandWuerfeln = () => '';
 const brief = (i = 0, stufen = []) => ({ name: [i, i], figur: i, stufen }), warte = ms => new Promise(r => setTimeout(r, ms));
 let u; const neuer = opt => new Spieler(u, opt), faelle = [];
 const fall = (name, f) => faelle.push([name, f]);
@@ -59,6 +61,18 @@ fall('Rauswerfen: nur der Leiter, der Platz wird frei, zehn Minuten kein Zurück
   assert.deepEqual((await (c.senden('rein', a.code, brief(2)), c.warteAuf('fehler', 'du'))), ['fehler', 'raus']); l.verbannt.clear(); assert.equal((await (c.senden('rein', a.code, brief(2)), c.warteAuf('fehler', 'du')))[0], 'du');
   /* auch mitten in der Jagd */
   a.senden('los'); await Promise.all([a, b, c].map(s => s.bis(() => s.ich, 6000, 'erstes Bild'))); const sagt3 = c.warteAuf('fehler'); a.senden('weg', c.id); assert.deepEqual(await sagt3, ['fehler', 'raus']); await a.bis(() => a.hat('raus')); assert.equal(l.jaeger.length, 2); zu([a, b, c]);
+});
+fall('Gefahrenstufe und Umstand: der Leiter stellt ein, das Wesen wird stärker, alle erfahren es', async () => {
+  const [a, b] = await gruppe(2), l = lobbys.get(a.code); b.senden('stufe', 4); a.senden('stufe', 99); a.senden('stufe', 2.5); a.senden('stufe', 'x'); a.senden('stufe', 0); await warte(60); assert.equal(a.stand.stufe, 1);
+  a.senden('stufe', 4); await b.bis(() => b.stand.stufe === 4); a.senden('revier', 2); await b.bis(() => b.stand.revier === 2 && b.stand.stufe === 1, 6000, 'neues Revier fängt bei Stufe 1 an'); a.senden('stufe', 3); await b.bis(() => b.stand.stufe === 3);
+  l.umstandFest = 'riese'; a.senden('los'); await Promise.all([a, b].map(s => s.bis(() => s.ich, 6000, 'erstes Bild'))); const r = G.REVIERE[2], o = l.t.o;
+  assert.equal(b.anfang.stufe, 3); assert.equal(b.anfang.umstand, 'riese'); assert.equal(o.schlau, Math.min(5, r.schlau + 2)); assert(Math.abs(o.groesse - r.groesse * 1.3) < 1e-9); assert(Math.abs(o.leben - r.leben * 1.9 * 1.4) < 1e-9); assert(l.t.max >= o.leben && o.lohn > r.lohn * 2);
+  l.ende('sieg'); await a.bis(() => a.zustand === 'ende'); assert.equal(a.ergebnis.stufe, 3); zu([a, b]);
+  const [c] = await gruppe(1), m = lobbys.get(c.code); m.umstandFest = 'knapp'; c.senden('los'); await c.bis(() => c.ich); assert.equal(c.anfang.du.pfeile, 5); assert.equal(c.anfang.umstand, 'knapp'); const p = m.spieler.get(c.id), k = m.welt.kisten[0]; p.pfeile = 1; p.x = k[0]; p.z = k[1]; c.senden('a'); await warte(60); assert.equal(p.pfeile, 5, 'auch an der Kiste nur fünf');
+  m.ende('zeit'); await c.bis(() => c.zustand === 'ende'); m.umstandFest = 'eile'; c.senden('los'); await c.bis(() => c.anfang.umstand === 'eile'); assert(c.anfang.zeit <= 600 && c.anfang.zeit > 590); m.ende('zeit'); await warte(40);
+  m.umstandFest = 'spuren'; c.zustand = 'lager'; c.senden('los'); await c.bis(() => c.anfang.umstand === 'spuren'); assert.equal(c.anfang.funde.length, 11); m.umstandFest = undefined; zu([c]);
+  /* gewürfelt wird nur aus der Liste; ab Stufe 2 immer */
+  const echt = require('../spielteile'), wuerfeln = (st, z) => { let i = 0; return echt.jagdWesen(G.REVIERE[0], st, G.UMSTAENDE[Math.floor(z * G.UMSTAENDE.length)].id); }; for (const u of G.UMSTAENDE) { const o2 = G.jagdWesen(G.REVIERE[4], 10, u.id); for (const w of ['leben', 'tempo', 'mut', 'sinne', 'groesse', 'lohn', 'zeit']) assert(Number.isFinite(o2[w]) && o2[w] > 0, u.id + ' ' + w); assert(o2.mut <= 1); } assert.equal(wuerfeln(1, 0.99).umstand, 'glueck'); assert.equal(G.jagdWesen(G.REVIERE[0], 'x', 'gibtsnicht').stufe, 1);
 });
 fall('Unsinn im Steckbrief schadet nicht', async () => { const a = neuer(); await a.rein('neu', -5, { name: ['<b>', 1e9], eigen: { toString: 1 }, figur: 'x', stufen: [99, -1, null, 'a', {}, [], 2.5] }); await a.bis(() => a.stand); assert.deepEqual(a.stand.spieler, [[a.id, 0, 0, 0, 0, '']]); const p = lobbys.get(a.code).spieler.get(a.id); for (const k in p.werte) assert(p.werte[k] === undefined || Number.isFinite(p.werte[k]), k); a.senden('ich', null); a.senden('ich', brief(7)); await a.bis(() => a.stand.spieler[0][3] === 7); a.schluss(); });
 fall('Eigenschaften statt Nummern bringen nichts durcheinander, zwei Fenster streiten nicht', async () => {
