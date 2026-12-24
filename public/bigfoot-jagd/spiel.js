@@ -99,7 +99,10 @@ const uhrzeit = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) 
 const leinwand = $('#bild');
 const maler = new T.WebGLRenderer({ canvas: leinwand, antialias: true, powerPreference: 'high-performance' });
 /* Schatten gibt es nur von der Taschenlampe. Reicht die Kraft des Geräts nicht, schalten sie sich später von selbst ab. */
-maler.shadowMap.enabled = true; maler.shadowMap.type = T.BasicShadowMap;
+maler.shadowMap.enabled = true; maler.shadowMap.type = T.PCFShadowMap;
+/* Sehr helle Stellen (dicht vor der Lampe) laufen weich aus, statt hart weiß zu werden */
+T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', 'vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure; vec3 rest = max(color - .72, 0.); return min(color, vec3(.72)) + .28 * (1. - exp(-rest / .28)); }');
+maler.toneMapping = T.CustomToneMapping;
 maler.autoClear = false;
 const kamera = new T.PerspectiveCamera(60, 1, 0.08, 900); kamera.rotation.order = 'YXZ';
 const waffenSzene = new T.Scene(), waffenKamera = new T.PerspectiveCamera(50, 1, 0.01, 10);

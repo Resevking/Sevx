@@ -246,7 +246,8 @@ function netzSchritt(dt) {
 }
 const kurz = (x, n = 100) => Math.round(x * n) / n;
 function ichSenden() {
-  if (mit.seit < 0.066) return; const n = ['p', kurz(sp.x), kurz(sp.z), kurz(winkelDiff(sp.blick, 0), 1000), kurz(sp.nick), kurz(sp.hoch), kurz(sp.v), kurz(sp.laerm, 10), (sp.schleicht ? 1 : 0) | (thermo ? 16 : 0), kurz(halbBild())], s = n.join(); if (s === mit.zuletzt && mit.seit < 0.4) return; mit.seit = 0; mit.zuletzt = s; senden(...n);
+  /* Nach der echten Uhr, nicht nach der Spielzeit: Auch wenn das Bild stockt, hört der Server alle 0,4 Sekunden von uns */
+  const jetzt = performance.now(); if (jetzt - (mit.gesendet || 0) < 66) return; const n = ['p', kurz(sp.x), kurz(sp.z), kurz(winkelDiff(sp.blick, 0), 1000), kurz(sp.nick), kurz(sp.hoch), kurz(sp.v), kurz(sp.laerm, 10), (sp.schleicht ? 1 : 0) | (thermo ? 16 : 0), kurz(halbBild())], s = n.join(); if (s === mit.zuletzt && jetzt - (mit.gesendet || 0) < 400) return; mit.gesendet = jetzt; mit.zuletzt = s; senden(...n);
 }
 /* Spielregie für mehrere: Alles geht an den Server, der entscheidet */
 const MIT = {
@@ -326,7 +327,7 @@ function bestieLaufen(dt) {
 }
 /* Hängt die Kamera in einer Baumkrone, sieht man nur Grün. Darum merkt sie sich die Bäume ringsum und rückt näher heran. */
 function inKrone(x, y, z) {
-  for (const [bx, bz, s, by, laub] of BEST.baeume) { const h = (y - by) / s, d = Math.hypot(x - bx, z - bz) / s; if (laub ? h > 3.4 && h < 7.7 && d < 2.6 : h > 1.5 && h < 10.6 && d < 2.6 * (1 - (h - 1.6) / 9) + 0.3) return true; }
+  for (const [bx, bz, s, by, laub] of BEST.baeume) { const h = (y - by) / s, d = Math.hypot(x - bx, z - bz) / s; if (laub ? h > 3.4 && h < 7.9 && d < 2.7 : h > 1.6 && h < 10.8 && d < 2.9 * (1 - (h - 1.6) / 9.2) + 0.3) return true; }
   return false;
 }
 /* Die Kamera schwebt hinter ihm. Im Haus und im dichten Wald ist dafür kein Platz: Dort schaut man durch seine Augen. */

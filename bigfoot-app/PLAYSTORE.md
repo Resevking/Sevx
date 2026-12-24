@@ -191,7 +191,7 @@ Das Spiel ist auf Deutsch.
 Jede neue Fassung braucht eine höhere Nummer und muss mit demselben Schlüssel unterschrieben sein wie die erste:
 
 ```
-ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=14 VERSION=1.13 ./bauen.sh
+ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=15 VERSION=1.14 ./bauen.sh
 ```
 
 Das Bundle liegt danach in `bau/bigfoot-jagd.aab`. Die Schlüsseldatei gehört nie in dieses Projekt. Geht sie verloren, kann man bei Google einen neuen Upload-Schlüssel beantragen.
