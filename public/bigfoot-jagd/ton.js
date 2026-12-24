@@ -143,7 +143,8 @@ const Ton = (() => {
       if (zeit < naechstesTier) return;
       naechstesTier = zeit + 2.5 + Math.random() * 6; if (angst > 0.36 || nass > 0.3 || sturm > 0.4) return;
       const t = ac.currentTime, pan = Math.random() * 2 - 1;
-      if (art === 'frostkamm' || art === 'blutmond') { if (Math.random() < 0.3) S.ast(pan, 0.05); return; }
+      /* Im Geisterdorf ist es still. Ab und zu knarrt etwas. */
+      if (art === 'frostkamm' || art === 'blutmond' || art === 'geisterdorf') { if (Math.random() < 0.3) S.ast(pan, 0.05); else if (art === 'geisterdorf' && Math.random() < 0.25) S.tuer(pan, 0.12); return; }
       if (art === 'nebelsee') { const z = weg(pan, 0.05, 0.6); for (let i = 0; i < 4; i++) ton(z, t + i * 0.13, 'sine', 2300 + Math.random() * 900, 2900, 0.09, 0.7, 0.01); return; }
       if (Math.random() < 0.3) { const z = weg(pan, 0.09, 1); for (const d of [0, 0.42, 0.62]) ton(z, t + d, 'sine', 390, 350, d ? 0.18 : 0.3, 1, 0.04); return; }
       const z = weg(pan, 0.018, 0.2); for (let i = 0; i < 14; i++) ton(z, t + i * 0.055 + (i > 6 ? 0.25 : 0), 'sine', 4300, 4200, 0.03, 1, 0.004);

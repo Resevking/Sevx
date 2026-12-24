@@ -55,7 +55,7 @@ const WETTER = {
   schnee: { name: 'Schneetreiben', text: 'Schneetreiben! Man sieht kaum noch die Hand vor Augen.', taub: 0.4, sicht: 0.58, wind: 0.8 },
   asche: { name: 'Aschesturm', text: 'Ein Aschesturm fegt durch die Schlucht.', taub: 0.45, sicht: 0.55, wind: 0.9 },
 };
-const WETTERLAGE = { tannental: ['klar', 'klar', 'klar', 'regen', 'gewitter', 'sturm'], nebelsee: ['klar', 'klar', 'regen', 'gewitter'], schwarzmoor: ['klar', 'klar', 'regen', 'gewitter', 'gewitter'], frostkamm: ['klar', 'klar', 'schnee', 'sturm'], blutmond: ['klar', 'klar', 'asche', 'gewitter'] };
+const WETTERLAGE = { tannental: ['klar', 'klar', 'klar', 'regen', 'gewitter', 'sturm'], nebelsee: ['klar', 'klar', 'regen', 'gewitter'], schwarzmoor: ['klar', 'klar', 'regen', 'gewitter', 'gewitter'], frostkamm: ['klar', 'klar', 'schnee', 'sturm'], blutmond: ['klar', 'klar', 'asche', 'gewitter'], geisterdorf: ['klar', 'klar', 'regen', 'gewitter', 'gewitter', 'sturm'] };
 const WETTER_DAUER = 80, streu = (a, b) => { let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul((b | 0) + 0x7f4a7c15, 0x85ebca6b)) >>> 0; h = Math.imul(h ^ (h >>> 15), 0xc2b2ae35); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 function wetterBei(seed, t, id) {
   const L = WETTERLAGE[id] || WETTERLAGE.tannental, n = Math.max(0, Math.floor(t / WETTER_DAUER)), wahl = k => (k < 1 ? 'klar' : L[Math.floor(streu(seed, k) * L.length)]);

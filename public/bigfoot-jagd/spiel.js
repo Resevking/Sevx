@@ -239,7 +239,8 @@ function wellenZeigen() {
   const an = tier.zustand === 'tauchen' && tier.nass; if (an && !tier.wellen) tier.wellen = [0, 1, 2].map(() => { const m = new T.Mesh(new T.RingGeometry(0.86, 1, 30).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#a9d3c6', transparent: true, depthWrite: false })); m.renderOrder = 1; welt.szene.add(m); return m; });
   tier.wellen?.forEach((m, i) => { m.visible = an; if (!an) return; const p = (zeit * 0.42 + i / 3) % 1; m.position.set(tier.x, WASSER + 0.03, tier.z); m.scale.setScalar(0.35 + p * 2.4); m.material.opacity = (1 - p) * 0.38; });
 }
-function lampeAus(s) { if (wert('lampe') > 1 || welt.istDunkel() < 0.55 || thermo || zeit < jagd.lampeUhr) return; const j = jagd; j.lampeUhr = zeit + 18; dunkelBis = zeit + s; Ton.lampe(); setTimeout(() => zustand === 'jagd' && jagd === j && Ton.lampe(), s * 1000); }
+/* stark: der Schattenläufer. Bei ihm hilft keine Pause, nur die helle Lampe von Lumi. */
+function lampeAus(s, stark) { if (wert('lampe') > 1 || welt.istDunkel() < 0.55 || thermo || (!stark && zeit < jagd.lampeUhr)) return; const j = jagd; j.lampeUhr = zeit + 18; dunkelBis = zeit + s; Ton.lampe(); setTimeout(() => zustand === 'jagd' && jagd === j && Ton.lampe(), s * 1000); }
 
 /* ---------- Was das Wesen tut, kommt als Ereignis: im Einzelspiel aus wesen.js, zusammen vom Server ---------- */
 const WEIT_HOERBAR = ['heulen', 'klopfen', 'bruellen'];
@@ -247,7 +248,7 @@ const EREIGNIS = {
   ton(name, x, z, v) { if (typeof Ton[name] === 'function' && (WEIT_HOERBAR.includes(name) || Math.hypot(x - sp.x, z - sp.z) < 75)) ortTon(name, x, z, v, tiefe()); },
   marke(x, z, dauer) { marke(dauer > 1e8 ? 'ziel' : 'laut', x, z, dauer); }, melden(t) { melden(t); }, hinweis(t) { hinweis(t); },
   schreck(v) { Ton.schreck(v); }, husch(x, z, k) { Ton.husch(vonOrt(x, z).pan * k); }, atmen(x, z, v) { Ton.atmen(vonOrt(x, z).pan, v); },
-  beben(v, x, z) { if (x === undefined || Math.hypot(x - sp.x, z - sp.z) < 45) ruettel = Math.max(ruettel, v); }, flackern(s) { flackern(s); }, lampeAus(s) { lampeAus(s); },
+  beben(v, x, z) { if (x === undefined || Math.hypot(x - sp.x, z - sp.z) < 45) ruettel = Math.max(ruettel, v); }, flackern(s) { flackern(s); }, lampeAus(s, stark) { lampeAus(s, stark); },
   tritt(x, z, w, seite, v) { abdruck(x, z, w, seite); const d = Math.hypot(x - sp.x, z - sp.z); if (d < 40) ortTon('stampf', x, z, (v > 4 ? 0.7 : 0.26) * tier.o.groesse); if (v > 4 && d < 14) ruettel = Math.max(ruettel, 0.16 * (1 - d / 14)); },
   spuren(l) { for (const q of l) abdruck(...q); }, funde(l) { for (const q of l) fund(...q); },
   spritzt(x, z, n) { for (let i = 0; i < 3; i++) funken(v3.set(x + Math.random() - 0.5, WASSER + 0.3 + i * 0.5, z + Math.random() - 0.5), i ? '#d6ece4' : '#7fb0a4', n / 3); },
@@ -635,7 +636,8 @@ function aktionSuchen() {
 
 /* ---------- Anzeige ---------- */
 let meldeUhr = 0;
-function melden(t, s = 2.4) { const m = $('#meldung'); m.textContent = t; m.classList.add('an'); clearTimeout(meldeUhr); meldeUhr = setTimeout(() => m.classList.remove('an'), s * 1000); }
+/* Meldung und Ortsname stehen an derselben Stelle: Die Meldung geht vor, der Ortsname wartet */
+function melden(t, s = 2.4) { const m = $('#meldung'); m.textContent = t; m.classList.add('an'); $('#ort').classList.remove('an'); clearTimeout(meldeUhr); meldeUhr = setTimeout(() => m.classList.remove('an'), s * 1000); }
 function herzen() { $('#herzen').innerHTML = Array.from({ length: wert('weste') }, (_, i) => `<svg class="${i < sp.herzen ? '' : 'leer'}"><use href="#i-herz"/></svg>`).join(''); }
 function anzeigePfeile() { $('#pfeile').textContent = jagd.pfeile; $('#schuss').classList.toggle('leer', !jagd.pfeile); for (const [id, n] of [['#wKoeder', jagd.koederN], ['#wNetz', jagd.netzN], ['#wFoto', jagd.fotoN], ['#wFackel', jagd.fackelN]]) { $(id + ' .zahl').textContent = n; $(id).style.opacity = n ? 1 : 0.45; } }
 $('#laerm').insertAdjacentHTML('beforeend', [6, 9, 12, 15, 18].map((h, i) => `<i style="height:${h}px" class="${i > 2 ? 'viel' : ''}"></i>`).join(''));
@@ -872,7 +874,7 @@ function schritt(dt) {
     for (const f of jagd.funde) if (f.da) f.g.scale.setScalar(1.1 + Math.sin(zeit * 3) * 0.25);
     const d = zumSpieler(); jagd.herzUhr -= dt; if (d < 30 && tier.zustand !== 'betaeubt' && jagd.herzUhr < 0) { jagd.herzUhr = misch(0.55, 1.3, d / 30); Ton.herz(misch(0.5, 0.05, d / 30)); }
     /* Kommt man an einen besonderen Ort, steht sein Name da */
-    jagd.ortUhr = (jagd.ortUhr || 0) - dt; if (jagd.ortUhr < 0) { jagd.ortUhr = 0.5; const o = welt.ortBei(sp.x, sp.z); if (o && o !== jagd.ort && !['angriff', 'packen', 'drohen'].includes(tier.zustand)) { jagd.ort = o; const e = $('#ort'); e.textContent = o.name; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); } else if (!o && jagd.ort && Math.hypot(jagd.ort.x - sp.x, jagd.ort.z - sp.z) > jagd.ort.r + 25) jagd.ort = null; }
+    jagd.ortUhr = (jagd.ortUhr || 0) - dt; if (jagd.ortUhr < 0) { jagd.ortUhr = 0.5; const o = welt.ortBei(sp.x, sp.z); if (o && o !== jagd.ort && !['angriff', 'packen', 'drohen'].includes(tier.zustand) && !$('#meldung').classList.contains('an')) { jagd.ort = o; const e = $('#ort'); e.textContent = o.name; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); } else if (!o && jagd.ort && Math.hypot(jagd.ort.x - sp.x, jagd.ort.z - sp.z) > jagd.ort.r + 25) jagd.ort = null; }
     if (!jagd.hausTipp && jagd.ortUhr === 0.5 && welt.imHaus(sp.x, sp.z)) { jagd.hausTipp = true; melden('Hier kannst du dich verschanzen: Tür und Fenster verrammeln, Licht aus, oder ab in den Schrank!', 4); }
     gruseln(dt); Ton.umwelt(zeit, welt.revier.id, angst); anzeigen(dt);
   } else if (zustand === 'ende') {
@@ -881,6 +883,7 @@ function schritt(dt) {
   }
 }
 function malen(dt) {
+  welt.scheu = jagd && tier && welt.revier.eigen === 'licht' && !['betaeubt', 'falle'].includes(tier.zustand) ? tier : null;
   kamera.updateMatrixWorld(); welt.schritt(zeit, kamera, H * dichte * (62 / Math.max(kamera.fov, 30))); maler.clear(); maler.render(welt.szene, kamera);
   if (zustand === 'jagd' || zustand === 'pause') { waffeSetzen(dt); if (!zoom && !inKlauen() && !sp.liegt && !sp.versteck) { maler.clearDepth(); maler.render(waffenSzene, waffenKamera); } }
 }

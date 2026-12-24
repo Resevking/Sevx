@@ -28,10 +28,10 @@ function bodenStruktur() {
   x.putImageData(aus, 0, 0); return kachelTextur(c);
 }
 /* Wie stark Körnung, Steinchen und Relief in jedem Revier sind. Schnee ist glatt und glitzert, Fels ist rau. */
-const BODENART = { tannental: [0.66, 0.32, 0.008, 0.85], nebelsee: [0.58, 0.26, 0.007, 0.8], schwarzmoor: [0.68, 0.3, 0.008, 0.85], frostkamm: [0.2, 0.1, 0.003, 0.5], blutmond: [0.74, 0.42, 0.011, 0.9] };
+const BODENART = { tannental: [0.66, 0.32, 0.008, 0.85], nebelsee: [0.58, 0.26, 0.007, 0.8], schwarzmoor: [0.68, 0.3, 0.008, 0.85], frostkamm: [0.2, 0.1, 0.003, 0.5], blutmond: [0.74, 0.42, 0.011, 0.9], geisterdorf: [0.64, 0.3, 0.008, 0.85] };
 
 function baueWelt(revier, seed, fein) {
-  FEIN.an = fein; FEIN.stark.value = BODENART[revier.id][3];
+  FEIN.an = fein; FEIN.stark.value = (BODENART[revier.id] || BODENART.tannental)[3];
   const w = baueGelaende(revier, seed), { zu, r1, r2, r3, H, hoehe, grund, liste, wegAbstand, x0, z0, nx, nz, breite, tiefe } = w;
   const szene = new T.Scene(), g = new T.Group(); szene.add(g);
   Object.assign(w, { szene, fein, zeit: { value: 0 } });

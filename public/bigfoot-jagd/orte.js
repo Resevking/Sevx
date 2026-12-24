@@ -86,6 +86,35 @@ function baueOrt(o, w, revier) {
       for (const q of [-1, 1]) d(q * 0.6, 0.5, 0, 0.08, 0.5, 3.4, '#8c3b2c', q * -0.28); d(0, 0.24, 0, 0.9, 0.08, 3.6, holz2); for (const q of [-0.8, 0.9]) d(0, 0.6, q, 1.2, 0.07, 0.3, brett);
       stab([-3.6, 0, 3.6], [-3.6, 2.3, 3.6], 0.07, 0.06, holz2); laterne(-3.6, 2.4, 3.6); stab([3.2, 0, 4.6], [3.9, 2.4, 4.3], 0.04, 0.04, brett, 5); k(3.92, 2.5, 4.3, 0.24, 0.6, 0.05, brett); break;
     }
+    case 'brunnen': {
+      /* Gemauerter Ring, zwei Pfosten, ein kleines Dach und der Eimer am Seil */
+      n.form(new T.CylinderGeometry(1.2, 1.3, 0.95, 10, 1, true), (x, y) => FM(st.unten, st.stein, klemm(y + 0.6 + (z() - 0.5) * 0.4, 0, 1)), matrix(0, 0.47, 0));
+      n.form(new T.TorusGeometry(1.2, 0.13, 5, 10), F(st.stein), matrix(0, 0.95, 0, Math.PI / 2, 0, 0)); n.form(new T.CylinderGeometry(1.08, 1.08, 0.05, 10), schwarz, matrix(0, 0.42, 0));
+      for (const q of [-1, 1]) { stab([q * 1.15, 0.9, 0], [q * 1.15, 2.5, 0], 0.09, 0.08, holz2); k(0, 2.72, q * 0.4, 2.9, 0.07, 0.98, q > 0 ? holz : holz2, 0, q * 0.6); }
+      stab([-1.3, 2.3, 0], [1.3, 2.3, 0], 0.07, 0.07, holz, 6); stab([0.2, 2.3, 0], [0.2, 1.35, 0], 0.016, 0.016, brett, 4); n.form(walze(0.2, 0.16, 0.3, 8), holz2, matrix(0.2, 1.2, 0)); break;
+    }
+    case 'ruine': {
+      /* Vier Mauerreste mit ausgebrochenen Kanten, ein gestürzter Balken und Schutt */
+      const mauer = (x, q, a, b, hoch) => { k(x, hoch / 2, q, a * 2, hoch, b * 2, FM(st.unten, st.stein, 0.55)); for (let i = 0; i < 3; i++) { const l = Math.max(a, b) * 2, u = (z() - 0.5) * l * 0.8, e = 0.3 + z() * 0.5; if (a > b) k(x + u, hoch + e / 2, q, l * 0.24, e, b * 2, FM(st.unten, st.stein, 0.4 + z() * 0.3)); else k(x, hoch + e / 2, q + u, a * 2, e, l * 0.24, FM(st.unten, st.stein, 0.4 + z() * 0.3)); } };
+      mauer(0, -2.4, 3, 0.3, 2.5); mauer(-3, -0.3, 0.3, 2.4, 2); mauer(3, -1.2, 0.3, 1.5, 1.5); mauer(-2, 2.1, 1.3, 0.3, 1.1); k(1.2, 1.35, -2.42, 1, 1.1, 0.7, schwarz);
+      stab([-2.8, 1.9, -0.6], [1.9, 0.2, 1.2], 0.13, 0.13, holz2, 6); stab([2.6, 1.4, -1.6], [0.2, 0.18, -0.4], 0.11, 0.11, holz, 6);
+      for (let i = 0; i < 7; i++) brocken((z() - 0.5) * 5, 0.12, (z() - 0.5) * 3.4, 0.3 + z() * 0.3, 0.2 + z() * 0.2, 0.3 + z() * 0.3); break;
+    }
+    case 'laterne': {
+      /* Straßenlaterne. Ist der Schattenläufer nah, flackert sie und geht aus. */
+      stab([0, 0, 0], [0, 2.8, 0], 0.08, 0.055, eisen, 6); stab([0, 2.7, 0], [0, 2.95, 0.5], 0.035, 0.03, eisen, 5); k(0, 2.62, 0.5, 0.3, 0.42, 0.3, schwarz); k(0, 2.6, 0.5, 0.24, 0.3, 0.24, '#8a6a34'); k(0, 2.86, 0.5, 0.42, 0.06, 0.42, eisen);
+      let hell = 1; licht(0, 2.6, 0.5, '#ffb04a', 3, t => { const s = w.scheu, soll = s && Math.hypot(s.x - o.x, s.z - o.z) < 24 ? 0 : 1; hell += klemm(soll - hell, -0.06, 0.015); const mitte = hell > 0.04 && hell < 0.96; return hell * (0.82 + 0.18 * Math.sin(t * 7 + o.x)) * (mitte && Math.sin(t * 43 + o.z) < 0 ? 0.25 : 1); }); break;
+    }
+    case 'schmiede': {
+      /* Amboss auf einem Klotz, daneben ein altes Wagenrad */
+      n.form(walze(0.42, 0.48, 0.55, 8), holz2, matrix(-4.2, 0.28, 1.6)); k(-4.2, 0.68, 1.6, 0.7, 0.22, 0.26, eisen); k(-4.2, 0.86, 1.6, 0.92, 0.14, 0.3, eisen);
+      n.form(new T.TorusGeometry(0.6, 0.06, 5, 12), rost, matrix(-3.4, 0.62, -2.7, 0.25, 0.3, 0)); break;
+    }
+    case 'muehle': {
+      /* Das Mühlrad an der Seitenwand: Es dreht sich nicht mehr */
+      n.form(new T.TorusGeometry(1.6, 0.12, 5, 14), holz2, matrix(3.6, 1.75, 0, 0, Math.PI / 2, 0));
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, y = 1.75 + Math.sin(a) * 1.6, q = Math.cos(a) * 1.6; stab([3.6, 1.75, 0], [3.6, y, q], 0.05, 0.05, holz, 5); k(3.6, y, q, 0.62, 0.06, 0.42, brett, 0, -a); } break;
+    }
     case 'huette': {
       /* Holzstoß und Hackklotz neben der Hütte */
       for (let i = 0; i < 4; i++) for (let q = 0; q < 7 - i; q++) stab([-4.9, 0.14 + i * 0.26, -0.4 + (q + i * 0.5) * 0.42], [-3.9, 0.14 + i * 0.26, -0.3 + (q + i * 0.5) * 0.42], 0.13, 0.13, z() < 0.5 ? holz : holz2, 7);

@@ -39,12 +39,12 @@ fall('Im Haus: Licht aus, Fenster vernageln, im Schrank verstecken, er sucht das
   a.senden('i', 0, 1, 0); await a.bis(() => f.zu); assert(f.hp === 3 && h.bretter === 3 && !frei()); a.senden('i', 0, 1, 0); await warte(60); assert.equal(h.bretter, 3, 'nicht doppelt');
   /* Er rüttelt an den Brettern, bis sie ab sind */
   a.senden('d', 0, 0); await a.bis(() => h.tuer.zu); t.x = f.ax; t.z = f.az; t.opferUhr = 99; assert(W.belagernOderLassen(pa)); Object.assign(t, { bel: 'fenster', fen: f, guckUhr: 30, schlagUhr: 0 });
-  await a.bis(() => f.hp < 3, 4000, 'er rüttelt'); assert(f.zu); f.hp = 1; t.schlagUhr = 0; await a.bis(() => !f.zu, 4000, 'Bretter ab'); assert(frei()); assert(a.ereignisse.some(q => q[0] === 'hinweis' && /Bretter/.test(q[1])));
+  await a.bis(() => f.hp < 3, 4000, 'er rüttelt'); assert(f.zu); f.hp = 1; t.schlagUhr = 0; await a.bis(() => !f.zu, 4000, 'Bretter ab'); assert(frei()); await a.bis(() => a.ereignisse.some(q => q[0] === 'hinweis' && /Bretter/.test(q[1])), 2000, 'Hinweis Bretter');
   a.senden('i', 0, 1, 0); await a.bis(() => f.zu); a.senden('i', 0, 2, 0); await a.bis(() => !f.zu); assert.equal(h.bretter, 2);
   /* Schrank: hinein, niemand sonst passt hinein, man bleibt stehen. Er sucht und findet nichts. */
   weg(); a.senden('i', 0, 3); await a.bis(() => s.wer === a.id); assert(pa.schrank === h && Math.hypot(pa.x - s.vor[0], pa.z - s.vor[1]) < 0.01 && !s.gesehen); a.steh(h.x + 1, h.z + 1); a.senden('s', 99, 1, 0, 0); await warte(80); assert(Math.hypot(pa.x - s.vor[0], pa.z - s.vor[1]) < 0.01 && pa.pfeile === 8);
   W.tuer(pa, 0, 0); h.tuer.zu = false; h.tuer.block.aus = true; t.x = h.x; t.z = h.z; t.opfer = pa; t.opferUhr = 99; W.wechsel('jagen', 9); await a.bis(() => t.zustand === 'suchen', 3000, 'er sucht'); t.findet = false; t.zt = 0.05;
-  await a.bis(() => a.hat('gehalten') && t.zustand === 'wandern', 3000, 'nicht gefunden'); assert(pa.schrank === h); assert(a.ereignisse.some(q => q[0] === 'hinweis' && /nicht gefunden/.test(q[1])));
+  await a.bis(() => a.hat('gehalten') && t.zustand === 'wandern', 3000, 'nicht gefunden'); assert(pa.schrank === h); await a.bis(() => a.ereignisse.some(q => q[0] === 'hinweis' && /nicht gefunden/.test(q[1])), 2000, 'Hinweis nicht gefunden');
   /* Hat er gesehen, wie man hineinsteigt, holt er einen heraus */
   t.x = h.x; t.z = h.z; t.opfer = pa; t.opferUhr = 99; t.belPause = 0; W.wechsel('jagen', 9); await a.bis(() => t.zustand === 'suchen', 3000, 'er sucht wieder'); t.findet = true; t.zt = 0.05;
   await b.bis(() => b.hat('packen'), 5000, 'gefunden'); assert(pa.schrank === null && s.wer === -1);
@@ -117,6 +117,19 @@ fall('Hinterhältig: Köder klauen, Netz zerreißen, Fotofalle zertrümmern, Sti
   /* Stimme: aus der Ferne, mit dem Namen des anderen Jägers */
   t.x = pa.x - 60; t.z = pa.z; t.aufmerk = 0; W.wechsel('rast', 30); t.nachUhr = 0; await b.bis(() => b.hat('nachruf'), 3000, 'Nachruf'); const n = b.ereignisse.find(q => q[0] === 'nachruf'); assert([a.id, b.id].includes(n[1])); assert([1, 2].includes(n[2])); assert(t.nachUhr > 60); zu(l);
 });
+fall('Der Schattenläufer im Geisterdorf: Lampen gehen aus, Licht blendet ihn, dann zählt der Treffer doppelt', async () => {
+  const l = await jagd(2, 5), [a, b] = l, L = l.lobby, t = L.t, W = L.wesen, pa = L.spieler.get(a.id), pb = L.spieler.get(b.id); assert.equal(t.o.eigen, 'licht'); assert.equal(L.welt.haeuser.length, 6); assert.equal(L.welt.orte.filter(o => o.art === 'laterne').length, 7);
+  /* Kommt er nah, geht die Lampe aus – aber nicht dauernd */
+  pb.x += 80; t.x = pa.x - 10; t.z = pa.z; t.opfer = pa; W.wechsel('drohen', 9); await a.bis(() => a.hat('lampeAus'), 3000, 'Lampe aus'); await warte(400); assert.equal(a.ereignisse.filter(q => q[0] === 'lampeAus').length, 1); assert(!b.hat('lampeAus'), 'nur der Jäger in der Nähe');
+  /* Die Fackel blendet ihn erst, dann flieht er weiter als die anderen Wesen */
+  const leben = t.leben; a.senden('l', pa.x - 2, pa.z); await a.bis(() => t.zustand === 'taumeln', 3000, 'geblendet'); 
+  assert(W.getroffen(pa, 1, false)); assert.equal(t.leben, leben - 2, 'geblendet zählt doppelt'); await a.bis(() => a.ereignisse.some(q => q[0] === 'melden' && /blendet/.test(q[1])), 2000, 'Meldung'); await a.bis(() => t.zustand === 'flucht', 4000, 'flieht danach');
+  /* Auch der Blitz der Fotofalle blendet */
+  t.geblendet = 0; t.x = pa.x - 80; a.senden('o', pa.x - 2, pa.z + 1); await b.bis(() => b.hat('fotofalle')); const f = W.fotos[0]; f.kaputt = false; W.wechsel('pirschen', 20); t.x = f.x - 5; t.z = f.z; t.sink = 0; await a.bis(() => b.hat('ausgeloest') && t.zustand === 'taumeln', 3000, 'Fotofalle blendet');
+  /* Belagert er ein Haus, geht drinnen das Licht aus */
+  const h = L.welt.haeuser[1], tr = h.tuer; assert(h.licht); pa.x = h.x; pa.z = h.z; pa.liegt = false; tr.zu = true; tr.hp = 6; tr.block.aus = false; t.geblendet = 0; t.x = tr.ax; t.z = tr.az + 0.5; t.opfer = pa; t.opferUhr = 99; assert(W.belagernOderLassen(pa)); t.schlagUhr = 0.2;
+  await a.bis(() => a.ereignisse.some(q => q[0] === 'haus' && q[1] === 1 && q[2] === 0), 4000, 'Licht im Haus aus'); assert.equal(h.licht, false); zu(l);
+});
 fall('Unsinn im Steckbrief schadet nicht', async () => { const a = neuer(); await a.rein('neu', -5, { name: ['<b>', 1e9], eigen: { toString: 1 }, figur: 'x', stufen: [99, -1, null, 'a', {}, [], 2.5] }); await a.bis(() => a.stand); assert.deepEqual(a.stand.spieler, [[a.id, 0, 0, 0, 0, '']]); const p = lobbys.get(a.code).spieler.get(a.id); for (const k in p.werte) assert(p.werte[k] === undefined || Number.isFinite(p.werte[k]), k); a.senden('ich', null); a.senden('ich', brief(7)); await a.bis(() => a.stand.spieler[0][3] === 7); a.schluss(); });
 fall('Eigenschaften statt Nummern bringen nichts durcheinander, zwei Fenster streiten nicht', async () => {
   const a = neuer(); await a.rein('neu', 'length', { name: ['length', 'map'], figur: 'constructor', stufen: 'ab' }); await a.bis(() => a.stand); assert.deepEqual([a.stand.revier, ...a.stand.spieler[0]], [0, a.id, 0, 0, 0, 0, '']); a.senden('revier', 'map'); a.senden('los'); await a.bis(() => a.ich); for (const m of [['z', 'map'], ['w', 'length'], ['constructor', 1], ['hasOwnProperty', 'x'], ['f', {}], ['h', 'x']]) a.senden(...m); await warte(80); assert.equal(a.zustand, 'jagd'); assert(!a.hat('zuruf'));
@@ -149,7 +162,7 @@ fall('Verbindung weg: zurück in dieselbe Jagd, und mittendrin dazustoßen', asy
   const max = l.lobby.t.max, d = neuer(); await d.rein('rein', a.code, brief(4)); await d.bis(() => d.ich, 6000, 'dazugestoßen'); assert(l.lobby.t.max > max); await b.bis(() => b.hat('rein')); d.senden('raus'); await b.bis(() => b.hat('raus')); assert(Math.abs(l.lobby.t.max - max) < 0.01); zu([b, c, d, f]);
 });
 fall('Wer zu viel schickt, wird gebremst; der Server läuft weiter', async () => { const l = await jagd(1), [a] = l; for (let i = 0; i < 2000; i++) a.senden('z', 1); await a.bis(() => a.zuCode, 4000, 'getrennt'); assert.equal(a.zuCode, 4008); assert.equal((await fetch(u + '/status')).status, 200); });
-fall('Alle fünf Reviere: künstliche Jäger spielen 12 Sekunden ohne Fehler', async () => { await Promise.all([0, 1, 2, 3, 4].map(async r => { const l = await jagd(4, r, { jagt: true }); await warte(12000); for (const s of l) { assert(s.empfangen > 120, 'zu wenig Bilder ' + s.empfangen); assert((s.zurueck || 0) < 3, 'zurückgesetzt ' + s.zurueck); assert(s.tier.every(Number.isFinite)); } zu(l); })); });
+fall('Alle sechs Reviere: künstliche Jäger spielen 12 Sekunden ohne Fehler', async () => { await Promise.all([0, 1, 2, 3, 4, 5].map(async r => { const l = await jagd(4, r, { jagt: true }); await warte(12000); for (const s of l) { assert(s.empfangen > 120, 'zu wenig Bilder ' + s.empfangen); assert((s.zurueck || 0) < 3, 'zurückgesetzt ' + s.zurueck); assert(s.tier.every(Number.isFinite)); } zu(l); })); });
 
 /* Muss zuletzt laufen: Danach ist diese Adresse eine Minute gesperrt */
 fall('Falsche Codes raten geht nicht lange', async () => { const s = neuer(); await s.auf(); let r; for (let i = 0; i < 20; i++) { s.senden('rein', 'WALD-' + (100 + i), brief()); r = await s.warteAuf('fehler', 'du'); if (r[1] === 'zuviel') break; await warte(20); } assert.equal(r[1], 'zuviel'); s.schluss(); });

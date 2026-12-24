@@ -161,7 +161,10 @@ function neuesWesen(t, welt, jaeger, aus) {
   function schritt(dt) {
     j.zeit += dt; for (const p of jaeger) p.schonung = (p.schonung || 0) - dt;
     /* Bei Regen und Sturm hört er schlechter, im Schneetreiben sieht er weniger weit */
-    j.wetterUhr -= dt; if (j.wetterUhr < 0) { j.wetterUhr = 1; const W = wetterBei(welt.seed, j.zeit, o.id); j.hoert = 1 - W.taub; j.trueb = 0.4 + 0.6 * W.sicht; }
+    j.wetterUhr -= dt; if (j.wetterUhr < 0) {
+      j.wetterUhr = 1; const W = wetterBei(welt.seed, j.zeit, o.id); j.hoert = 1 - W.taub; j.trueb = 0.4 + 0.6 * W.sicht;
+      if (scheu && WETTER[W.art].blitz && blitzZeiten(welt.seed, W.phase).some(b => b > j.zeit - 1 && b <= j.zeit) && ['angriff', 'sprung', 'kreisen', 'jagen', 'pirschen', 'drohen', 'belagern'].includes(t.zustand)) blenden(1.8, 'Der Blitz blendet ihn! Jetzt schießen!');
+    }
     steineFliegen(dt); if (!jaeger.some(p => p.da)) return;
     if (!t.opfer?.da) { waehlen(); if (['angriff', 'packen', 'drohen', 'werfen'].includes(t.zustand)) fliehen(7); }
     rufAntwort(dt); sackgassen();
@@ -229,6 +232,8 @@ function neuesWesen(t, welt, jaeger, aus) {
       ton('netz', f.x, f.z, 1); ton('bruellen', t.x, t.z, 0.9); marke(t.x, t.z, 9); aus('melden', null, 'Er hängt im Netz! Schnell hin!'); return;
     }
     if (zumVersteck(dt)) return;
+    /* Kommt der Schattenläufer nah heran, geht die Lampe aus */
+    if (scheu && dn < 15 && j.zeit > (t.lampeUhr || 0) && !['betaeubt', 'falle', 'taumeln', 'flucht', 'wandern', 'rast'].includes(t.zustand)) { t.lampeUhr = j.zeit + 9; aus('lampeAus', p0.id, 3.5, 1); }
     const p = t.opfer, d = weit(p);
     switch (t.zustand) {
       case 'wandern':
@@ -318,7 +323,12 @@ function neuesWesen(t, welt, jaeger, aus) {
   }
 
   /* ---------- Jeder auf seine Art ---------- */
-  const EIGEN = { versteck: versteckenAn, nebel: starrenAn, taucher: tauchenAn, faehrte: lauernAn, jaeger: jagenAn };
+  /* ---------- Der Schattenläufer hasst Licht: Er macht Lampen aus, und helles Licht blendet ihn ---------- */
+  const scheu = o.eigen === 'licht';
+  function blenden(dauer, text) { if (!scheu || ['betaeubt', 'falle', 'packen', 'taumeln'].includes(t.zustand)) return false; wechsel('taumeln', dauer); t.geblendet = j.zeit + dauer + 0.4; t.v = 0; ton('schrei', t.x, t.z, 0.6); aus('melden', null, text); return true; }
+  /* Seine Art anzugreifen: Erst geht die Lampe aus, dann kommt er aus dem Dunkeln */
+  function lichtAus() { const p = t.opfer; if (weit(p) > 70) return false; aus('lampeAus', p.id, 7, 1); hinweis(p, 'Deine Lampe! Er ist ganz nah …'); t.starr = 0; t.atem = 1; t.gewarnt = false; wechsel('pirschen', 22); return true; }
+  const EIGEN = { versteck: versteckenAn, nebel: starrenAn, taucher: tauchenAn, faehrte: lauernAn, jaeger: jagenAn, licht: lichtAus };
   /* Setzt ihn dorthin, wo gerade niemand hinsieht. Nur erlaubt, wenn ihn auch jetzt niemand sehen kann. */
   function umsetzen(p, w, breite, frei, richtung, faecher, hoch = 1.8) {
     if (sichtbar(t.x, t.z, hoch, 0.1)) return false;
@@ -457,7 +467,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   }
   function getroffen(p, kraft, ueberrascht) {
     if (t.zustand === 'betaeubt') return false; const vor = t.zustand, opfer = t.opfer;
-    const doppelt = (ueberrascht && j.zeit > (t.wachBis || 0)) || vor === 'verfehlt', vorn = !doppelt && panzer < 1 && Math.abs(winkelDiff(zu(p), t.w)) < 1 && ['angriff', 'drohen', 'jagen', 'sprung', 'belagern', 'werfen', 'kreisen'].includes(vor);
+    const doppelt = (ueberrascht && j.zeit > (t.wachBis || 0)) || vor === 'verfehlt' || j.zeit < (t.geblendet || 0), vorn = !doppelt && panzer < 1 && Math.abs(winkelDiff(zu(p), t.w)) < 1 && ['angriff', 'drohen', 'jagen', 'sprung', 'belagern', 'werfen', 'kreisen'].includes(vor);
     /* Nach jedem Treffer ist er ein paar Sekunden abgehärtet: Dauerfeuer bringt dann fast nichts. Im Netz gilt das nicht. */
     const hart = !doppelt && vor !== 'falle' && j.zeit < (t.hartBis || 0), schwach = hart || vorn;
     t.trefferZeit = j.zeit; t.ruheUhr = 0; t.wachBis = j.zeit + 30 + LV * 4; if (!schwach) t.hartBis = j.zeit + haerte;
@@ -553,7 +563,9 @@ function neuesWesen(t, welt, jaeger, aus) {
     if (t.zt < 0 || (t.fest > 1.6 && t.bel === 'tuer')) { t.belPause = j.zeit + 26; for (const q of drin) { aus('melden', q.id, 'Er gibt auf. Aber er wartet irgendwo da draußen …'); aus('gehalten', q.id); } t.ziel = welt.freierPunkt(zufall, h.x, h.z, 24, 40); t.aufmerk = 0.3; t.pirschUhr = Math.min(t.pirschUhr, 12); return wechsel('wandern'); }
     if (t.fest > 1.2) { t.fest = 0; t.bel = 'tuer'; t.amFenster = false; t.schlagUhr = 1; }
     if (t.bel === 'tuer') {
-      if (hin(tr.ax, tr.az, 4.8) > 1.1) return; stehen(dt, 8); drehen(Math.atan2(tr.x - t.x, tr.z - t.z), dt, 6); t.schlagUhr -= dt; if (t.schlagUhr > 0) return;
+      if (hin(tr.ax, tr.az, 4.8) > 1.1) return; stehen(dt, 8); drehen(Math.atan2(tr.x - t.x, tr.z - t.z), dt, 6);
+      if (scheu && h.licht) { h.licht = false; hausMelden(h); for (const q of drin) hinweis(q, 'Das Licht im Haus geht aus …'); t.schlagUhr = Math.max(t.schlagUhr, 2.5); }
+      t.schlagUhr -= dt; if (t.schlagUhr > 0) return;
       t.schlagUhr = 3.8 - LV * 0.35 + zufall() * 0.7; tr.hp--; t.schlaege++; ton('rumms', tr.x, tr.z, 1.3); for (const q of drin) aus('beben', q.id, 0.55);
       if (tr.hp <= 0) { tuerEin(h); for (const q of drin) hinweis(q, 'Die Tür ist kaputt! Er kommt rein!'); return angreifen(); }
       tuerMelden(h); for (const q of drin) aus('tuerHaelt', q.id, tr.hp);
@@ -581,13 +593,13 @@ function neuesWesen(t, welt, jaeger, aus) {
   function fotoLegen(x, z) { const f = { id: j.nr++, x, z, bereit: 0 }; j.fotos.push(f); aus('fotofalle', null, f.id, x, z); return f; }
   function fackelAn(x, z) { const f = { id: j.nr++, x, z, bis: j.zeit + FACKEL_DAUER }; j.fackeln.push(f); aus('fackel', null, f.id, x, z, FACKEL_DAUER); return f; }
   function werkzeuge() {
-    for (const f of j.fotos) if (j.zeit > f.bereit && t.sink < 0.8 && Math.hypot(f.x - t.x, f.z - t.z) < FOTO_WEIT) { f.bereit = j.zeit + FOTO_PAUSE; aus('ausgeloest', null, f.id, t.x, t.z); }
+    for (const f of j.fotos) if (j.zeit > f.bereit && t.sink < 0.8 && Math.hypot(f.x - t.x, f.z - t.z) < FOTO_WEIT) { f.bereit = j.zeit + FOTO_PAUSE; aus('ausgeloest', null, f.id, t.x, t.z); if (Math.hypot(f.x - t.x, f.z - t.z) < 10) blenden(2.4, 'Der Blitz der Fotofalle blendet ihn! Jetzt schießen!'); }
     /* Die Schlauesten zertrümmern eine Fotofalle, wenn sie in Ruhe direkt daran vorbeikommen */
     if (LV >= 4 && ['wandern', 'rast', 'pirschen'].includes(t.zustand)) { const f = j.fotos.find(q => Math.hypot(q.x - t.x, q.z - t.z) < 3 && (q.kaputt ??= zufall() < 0.55)); if (f) { j.fotos.splice(j.fotos.indexOf(f), 1); aus('fotoKaputt', null, f.id); ton('holzbruch', f.x, f.z, 0.8); aus('melden', null, 'Er hat deine Fotofalle zertrümmert!'); } }
     if (j.fackeln.length && j.fackeln[0].bis < j.zeit) j.fackeln.shift();
-    const f = j.fackeln.find(q => q.bis > j.zeit && Math.hypot(q.x - t.x, q.z - t.z) < FACKEL_WEIT); if (!f || ['betaeubt', 'falle', 'packen', 'taumeln', 'tauchen'].includes(t.zustand) || (t.zustand === 'flucht' && t.scheut === f.id)) return;
+    const f = j.fackeln.find(q => q.bis > j.zeit && Math.hypot(q.x - t.x, q.z - t.z) < FACKEL_WEIT * (scheu ? 1.5 : 1)); if (f && t.blendet !== f.id) { t.blendet = f.id; if (blenden(1.6, 'Das Licht der Fackel blendet ihn!')) return; } if (!f || ['betaeubt', 'falle', 'packen', 'taumeln', 'tauchen'].includes(t.zustand) || (t.zustand === 'flucht' && t.scheut === f.id)) return;
     /* Weg vom Licht: geradewegs in die andere Richtung, so weit es geht */
-    wechsel('flucht', 5 + zufall() * 2); const a = Math.atan2(t.x - f.x, t.z - f.z); let ziel = null;
+    wechsel('flucht', (scheu ? 9 : 5) + zufall() * 2); const a = Math.atan2(t.x - f.x, t.z - f.z); let ziel = null;
     for (const [b, l] of [[0, 36], [0.5, 34], [-0.5, 34], [1, 30], [-1, 30], [1.6, 26], [-1.6, 26]]) { const x = t.x + Math.sin(a + b) * l, z = t.z + Math.cos(a + b) * l; if (welt.aussen(x, z) < -6 && welt.tief(x, z) < 0.3) { ziel = { x, z }; break; } }
     t.ziel = ziel || weitWeg(); t.scheut = f.id; t.schub = 2.6; t.aufmerk = 0.8; aus('scheu', null, f.id);
   }

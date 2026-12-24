@@ -1,5 +1,5 @@
 'use strict';
-/* Bigfoot-Jagd – die fünf Karten: Form, Berge, Wasser, Wege und Orte. Jede ist für ihr Wesen gebaut und bleibt immer gleich,
+/* Bigfoot-Jagd – die sechs Karten: Form, Berge, Wasser, Wege und Orte. Jede ist für ihr Wesen gebaut und bleibt immer gleich,
    nur Bäume, Tiere und Spuren sind bei jeder Jagd anders. Maße in Metern, Westen ist -x, Norden ist -z.
    Das Lager liegt überall bei (80, 0), der erste Weg führt von dort nach Westen.
 
@@ -85,6 +85,27 @@ const KARTEN = {
     glut: [[[-150, 8], [-164, 14], [-176, 8], [-190, 22], [-206, 26], [-222, 36]], [[-206, 26], [-214, 6], [-228, -8]], [[-54, -112], [-66, -128], [-86, -132]], [[-44, 112], [-30, 124], [-24, 140]]],
     dichte: 0.0105, wald: [[-96, -128, 30, 1.3], [40, 0, 40, 1.3]], beginn: [-100, 6, 22],
   },
+
+  /* Ein verlassenes Dorf an einer Straße: fünf Häuser, Kirche, Brunnen, dahinter die Mühle am Teich. Hier kann man sich überall verschanzen. */
+  geisterdorf: {
+    same: 9606, gebiet: [[66, 0, 20, 0, 44], [20, 0, -40, 0, 56], [-40, 0, -100, 4, 54], [-40, 0, -46, -84, 38], [-40, 0, -28, 82, 40], [-100, 4, -150, 8, 44]],
+    rand: [22, -12, 20], berge: [2.8, 1.1], huegel: [[-80, -52, 26, 4]],
+    wasser: [[-56, -100, 10]],
+    wege: [[[74, 0], [40, 2], [14, -1], [-14, 1], [-40, 0], [-70, 3], [-100, 4], [-150, 8]], [[-40, 0], [-42, -30], [-45, -60], [-46, -84]], [[-40, 0], [-36, 30], [-30, 60], [-28, 82]]],
+    stege: [],
+    strasse: 3.2,
+    orte: [
+      { art: 'gasthof', name: 'Der Gasthof zum Hirschen', kurz: 'Gasthof', x: -12, z: -6.6, w: 0 }, { art: 'schmiede', name: 'Die Schmiede', kurz: 'Schmiede', x: -24, z: 7.6, w: Math.PI },
+      { art: 'brunnen', name: 'Der Dorfbrunnen', kurz: 'Brunnen', x: -37, z: 6.5, w: 0 }, { art: 'schule', name: 'Das Schulhaus', kurz: 'Schule', x: -48, z: -6.4, w: 0 },
+      { art: 'kapelle', name: 'Die Dorfkirche', kurz: 'Kirche', x: -62, z: 15, w: Math.PI }, { art: 'pfarrhaus', name: 'Das Pfarrhaus', kurz: 'Pfarrhaus', x: -76, z: -3.6, w: 0 },
+      { art: 'muehle', name: 'Die alte Mühle', kurz: 'Mühle', x: -42, z: -82, w: 1.35 }, { art: 'kahlschlag', name: 'Der Holzplatz', kurz: 'Holzplatz', x: -28, z: 72, w: 0 },
+      { art: 'hochsitz', name: 'Der Hochsitz am Waldrand', kurz: 'Hochsitz', x: -112, z: 12, w: 1 },
+      { art: 'ruine', x: -30, z: -7.2, w: 0.06 }, { art: 'ruine', x: -50, z: 8.6, w: Math.PI - 0.08 }, { art: 'ruine', x: -90, z: -4.5, w: 0.2 },
+      /* Laternen an der Dorfstraße: Sie gehen aus, wenn er in der Nähe ist */
+      { art: 'laterne', x: -6, z: -2.3, w: 0 }, { art: 'laterne', x: -18, z: 3.6, w: Math.PI }, { art: 'laterne', x: -30, z: -2.3, w: 0 }, { art: 'laterne', x: -42, z: 2.9, w: Math.PI }, { art: 'laterne', x: -54, z: -1.3, w: 0 }, { art: 'laterne', x: -66, z: 5.3, w: Math.PI }, { art: 'laterne', x: -80, z: 0.6, w: 0 },
+    ],
+    dichte: 0.0068, wald: [[-150, 8, 38, 1.7], [-46, -84, 24, 1.3], [-28, 82, 20, 0.5], [60, 0, 30, 1.3]], beginn: [-100, 4, 24],
+  },
 };
 
 /* ---------- Häuser zum Verschanzen ----------
@@ -98,6 +119,7 @@ const KARTENTEXT = {
   nebelsee: 'Ein großer See mit einer Insel, dazu 13 Steinmänner. Zähl sie gut: Einer davon ist vielleicht keiner. Im Bootshaus kannst du dich verschanzen.',
   schwarzmoor: 'Ein Labyrinth aus Tümpeln. Auf den Bretterwegen kommst du schnell voran, aber darunter schwimmt etwas. Das Pfahlhaus hat eine Tür, die hält.',
   frostkamm: 'Zwei Hochebenen, verbunden durch einen engen Pass. In der Station kannst du dich verschanzen, dort und beim Flugzeug liegen Pfeile.',
+  geisterdorf: 'Ein verlassenes Dorf an einer Straße. In jedem Haus kannst du dich verschanzen, in jedem steht eine Laterne. Lass sie brennen, solange du kannst.',
   blutmond: 'Eine Schlucht mit Seitenarmen. Raus kommst du nur, wie du hineingekommen bist. Ganz im Westen liegt seine Höhle, auf halbem Weg die letzte Hütte.',
 };
 
@@ -114,6 +136,17 @@ const ORTFORM = {
   teich: { r: 6, flach: 0, teile: [] },
   bootshaus: { r: 10, flach: 1, haus: { stil: 'bretter' }, teile: [['b', 6.8, 3.6, 0.75, 1.9, 0.5, 0.8]] },
   huette: { r: 9, flach: 1, haus: {}, teile: [['b', -4.4, 1, 0.7, 1.6, 0.1, 1.2]] },
+  /* Die Häuser im Geisterdorf */
+  gasthof: { r: 11, flach: 1, haus: { hx: 3.6, hz: 2.6, hoch: 2.9, tuer: [0, -1.7, 1.5], fenster_: [[0, 0.4, 1.2], [0, 2.4, 1.2], [1, 0.2, 1.3], [3, -0.2, 1.3]], kiste: [2.9, -1.9] }, teile: [] },
+  schmiede: { r: 9, flach: 1, haus: { stil: 'bretter' }, teile: [['r', -4.2, 1.6, 0.55, 0.9]] },
+  schule: { r: 10, flach: 1, haus: { hx: 3.2, hz: 2.3, fenster_: [[0, 1.6, 1.2], [1, 0.2, 1.3], [3, -0.2, 1.3], [2, 2.1, 1.1]], kiste: [2.4, -1.6] }, teile: [] },
+  pfarrhaus: { r: 9, flach: 1, haus: {}, teile: [] },
+  muehle: { r: 10, flach: 1, haus: { stil: 'bretter', hoch: 3.1 }, teile: [['b', 3.6, 0, 0.4, 1.7, 0, 3.2]] },
+  brunnen: { r: 5, flach: 1, teile: [['r', 0, 0, 1.2, 1]] },
+  /* Eingestürztes Haus: nur noch Mauern, kein Dach */
+  ruine: { r: 7, flach: 1, teile: [['b', 0, -2.4, 3, 0.3, 0, 2.5], ['b', -3, -0.3, 0.3, 2.4, 0, 2], ['b', 3, -1.2, 0.3, 1.5, 0, 1.5], ['b', -2, 2.1, 1.3, 0.3, 0, 1.1]] },
+  /* r hält die Dorfstraße von Bäumen frei */
+  laterne: { r: 9, flach: 0, teile: [['r', 0, 0, 0.16, 3]] },
   steinkreis: { r: 14, flach: 1, teile: [...kreis(9, 9, (a, i, r) => ['b', Math.sin(a) * r, Math.cos(a) * r, 0.75, 0.38, a, 2.7 + (i % 3) * 0.5]), ['b', 0, 0, 1.5, 0.8, 0.4, 0.9]] },
   kapelle: { r: 13, flach: 1, kiste: [0, -3.4], teile: [['b', -3.2, 0, 0.35, 5, 0, 3.4], ['b', 3.2, -1.6, 0.35, 3.4, 0, 2.6], ['b', 0, -5, 3.2, 0.35, 0, 4.2], ['b', -2.2, 5, 1.1, 0.35, 0, 3.6], ['b', -4.6, 5.6, 1.4, 1.4, 0, 8]] },
   insel: { r: 7, flach: 0, kiste: [2.4, 2.6], teile: [['r', 0, -2, 0.7, 2.6]] },

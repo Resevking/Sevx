@@ -1,5 +1,5 @@
 'use strict';
-/* Bigfoot-Jagd – die fünf Reviere und das Gelände: Höhen, Bäume, Hindernisse, freie Sicht. Die Karten stehen in karten.js.
+/* Bigfoot-Jagd – die sechs Reviere und das Gelände: Höhen, Bäume, Hindernisse, freie Sicht. Die Karten stehen in karten.js.
    Ohne Bild, damit Spiel und Spielserver aus derselben Zahl (seed) denselben Wald bauen. Westen ist -x, Norden ist -z. */
 
 const REVIERE = [
@@ -82,6 +82,22 @@ const REVIERE = [
     stein: { stein: '#57403f', unten: '#241a1d', oben: '#6d3a34' }, busch: { innen: '#331a20', licht: '#8a3830' },
     mix: [0.5, 0.16, 0.34], luft: ['asche', '#ff9a4a', 1],
     nacht: '#3a1a22', dunkel: [0.5, 0.85],
+  },
+  {
+    id: 'geisterdorf', name: 'Geisterdorf', zeit: 'Mitternacht', wesen: 'Der Schattenläufer', wen: 'den Schattenläufer', art: 'Nachtwesen',
+    text: 'Seit Jahren wohnt hier niemand mehr. Nur er. Wo er hinkommt, gehen die Lichter aus.', eigen: 'licht',
+    tipp: 'Er hasst Licht. Fackel, Fotofalle und Blitz blenden ihn. Triff ihn dann, das zählt doppelt.',
+    leben: 26, schlau: 5, tempo: 1.14, mut: 0.72, sinne: 1.15, wirft: false, groesse: 1.2, lohn: 2200,
+    fell: ['#0c0c10', '#32323c'], haut: '#8f9299', auge: '#f4f8ff', bau: { schlank: 0.8, arme: 1.2, fell: 0.75, dicht: 1.15 },
+    himmel: ['#0a1224', '#1f3352', '#4a6a8c'], nebel: '#2c405a', sicht: [8, 82],
+    sonne: { a: 0.3, h: 0.34, farbe: '#e4ecf8', r: 0.9962, hof: '#6a86b0', mond: 1 }, wolke: '#2c4260', sterne: 1.2,
+    licht: ['#b8cdea', 1.1, '#6a86ac', '#2a3644', 1.05],
+    boden: ['#3a4038', '#55523f', '#2a2a26', '#454a48'], gras: ['#2a3328', '#8a8a5a'],
+    tanne: { stamm: '#241f1c', innen: '#0f1c1f', rand: '#1f3a3a', licht: '#3f5f58', unten: '#0a1416' },
+    laub: { stamm: '#5c5850', fleck: '#24221f', innen: '#3a3424', licht: '#7d7444' }, tot: { stamm: '#55504a', fleck: '#2a2724' },
+    stein: { stein: '#5d6268', unten: '#2c3035', oben: '#4f5a48' }, busch: { innen: '#232d24', licht: '#5a6a44' },
+    mix: [0.3, 0.26, 0.44], luft: ['pollen', '#c9d6e8', 0.6],
+    nacht: '#182840', dunkel: [0.4, 0.9],
   },
 ];
 
@@ -216,7 +232,7 @@ function baueGelaende(revier, seed) {
   /* ---------- Bäume verteilen ---------- */
   const amOrt = (x, z, mehr) => orte.some(o => o.r && Math.hypot(x - o.x, z - o.z) < o.r + mehr);
   const frei = (x, z, extra = 0) =>
-    Math.hypot(x - 82, z + 1) > 14 + extra && Math.hypot(x - 62, z) > 10.5 + extra && wegAbstand(x, z) > 2 && grund(x, z) > WASSER + 0.35 && !amOrt(x, z, extra) && aufSteg(x, z, 1.5) === null && !w.eis.some(e => Math.hypot(x - e[0], z - e[1]) < e[2] + 1) && !hausNah(x, z, 1.6);
+    Math.hypot(x - 82, z + 1) > 14 + extra && Math.hypot(x - 62, z) > 10.5 + extra && wegAbstand(x, z) > (K.strasse || 2) && grund(x, z) > WASSER + 0.35 && !amOrt(x, z, extra) && aufSteg(x, z, 1.5) === null && !w.eis.some(e => Math.hypot(x - e[0], z - e[1]) < e[2] + 1) && !hausNah(x, z, 1.6);
   const drauf = (typ, x, z, s, r, hoch) => {
     const ry = zu() * TAU; liste[typ].push({ x, z, s, ry, t: 0.84 + zu() * 0.28 });
     /* Büsche und liegende Stämme halten niemanden auf (r = -1), verdecken aber die Sicht */
