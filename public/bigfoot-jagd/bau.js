@@ -439,7 +439,7 @@ function baueBestie(o) {
   const schaedel = n.p.length / 3, gesicht = p => p[2] > 0.1 && Math.abs(p[0]) < 0.15 && p[1] < 0.15 && p[1] > -0.26;
   pelz(n, 0, { lang: 0.1, dicht: 360, breit: 0.032, ab: 0.2, wo: p => (gesicht(p) ? 0 : 1), laenger: p => (p[1] < -0.02 ? 1.7 : p[1] > 0.3 ? 0.7 : 1) });
   if (o.moos) fellAuf(n, z, 0, schaedel, { dunkel: F(o.moos).multiplyScalar(0.28), hell: F(o.moos).multiplyScalar(0.62), dicht: 22, lang: 0.28, breit: 0.035, ab: 0.1, wo: p => (gesicht(p) || p[1] < 0.1 ? 0 : 1) });
-  const tief = F(o.haut).multiplyScalar(0.3), rachen = F('#1a0608'), fleisch = F('#4a1719'), spitz = (x, l, y, zz, hoch, dick = 0.012) => n.form(new T.ConeGeometry(dick, l, 5), (a, c) => (c * hoch < -l * 0.2 ? zahn : zahnD), matrix(x, y + (hoch ? l / 2 : -l / 2), zz, hoch ? 0 : Math.PI, 0, x * (hoch ? -0.9 : 0.9)), false);
+  const tief = F(o.haut).multiplyScalar(0.3), rachen = F('#1a0608'), fleisch = F('#3c1215'), spitz = (x, l, y, zz, hoch, dick = 0.012) => n.form(new T.ConeGeometry(dick, l, 5), (a, c) => (c * hoch < -l * 0.2 ? zahn : zahnD), matrix(x, y + (hoch ? l / 2 : -l / 2), zz, hoch ? 0 : Math.PI, 0, x * (hoch ? -0.9 : 0.9)), false);
   kugel(n, (x, y) => (y > 0.2 || y < -0.5 ? hautD : haut), 0, -0.03, 0.15, 0.142, 0.215, 0.112);
   for (const q of [-1, 1]) {
     kugel(n, schwarz, q * 0.066, 0.045, 0.224, 0.05, 0.04, 0.042, 0, 1);
@@ -455,7 +455,7 @@ function baueBestie(o) {
   /* Der Mund ist ein schmaler Spalt. Reißt er ihn auf, sieht man den Rachen und lange, schiefe Zähne. */
   n.form(kasten(0.13, 0.012, 0.04), schwarz, matrix(0, -0.168, 0.272), false);
   n.form(kasten(0.15, 0.06, 0.13), rachen, matrix(0, -0.178, 0.185), false);
-  n.form(kasten(0.13, 0.018, 0.03), fleisch, matrix(0, -0.158, 0.262), false);
+  n.form(kasten(0.12, 0.016, 0.03), fleisch, matrix(0, -0.156, 0.24), false);
   for (const [x, l] of [[-0.058, 0.082], [-0.038, 0.036], [-0.02, 0.046], [-0.003, 0.034], [0.016, 0.044], [0.035, 0.03], [0.057, 0.086]]) spitz(x, l, -0.16, 0.272 - Math.abs(x) * 0.55, 0, Math.abs(x) > 0.05 ? 0.014 : 0.011);
   if (b.narbe) n.form(kasten(0.006, 0.22, 0.012), F(o.haut).lerp(F('#b08a80'), 0.3), matrix(-0.06, 0.04, 0.27, 0.22, 0, 0.4), false);
   k.kopf = teil(n, k.rumpf, 0, 1.12, 0.36);
