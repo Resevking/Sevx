@@ -112,7 +112,7 @@ function baueGelaende(revier, seed) {
   /* Häuser, in denen man sich verschanzen kann: die Jagdhütte am Lager und die Häuser an den Orten */
   const haeuser = w.haeuser = [{ ...HAUSFORM, x: LAGER.huette[0], z: LAGER.huette[1], w: -Math.PI / 2 + 0.25, kiste: null, grund: 1.2, name: 'Jagdhütte' }];
   for (const o of orte) if (o.haus) { const f = { ...HAUSFORM, ...o.haus }, [x, z] = vonOrt_(o, f.lx || 0, f.lz || 0); haeuser.push({ ...f, x, z, w: o.w, grund: o.h, ort: o }); }
-  haeuser.forEach((h, i) => { h.id = i; h.c = Math.cos(h.w); h.s = Math.sin(h.w); h.um = Math.hypot(h.hx, h.hz); h.bretter = 2; h.lokal = (x, z) => { const dx = x - h.x, dz = z - h.z; return [dx * h.c - dz * h.s, dx * h.s + dz * h.c]; }; h.innen = (x, z, mehr = 0) => { const [lx, lz] = h.lokal(x, z); return Math.abs(lx) < h.hx + mehr && Math.abs(lz) < h.hz + mehr; }; });
+  haeuser.forEach((h, i) => { h.id = i; h.c = Math.cos(h.w); h.s = Math.sin(h.w); h.um = Math.hypot(h.hx, h.hz); h.bretter = 4; h.licht = true; h.lokal = (x, z) => { const dx = x - h.x, dz = z - h.z; return [dx * h.c - dz * h.s, dx * h.s + dz * h.c]; }; h.innen = (x, z, mehr = 0) => { const [lx, lz] = h.lokal(x, z); return Math.abs(lx) < h.hx + mehr && Math.abs(lz) < h.hz + mehr; }; });
   w.imHaus = (x, z) => { for (const h of haeuser) if (Math.abs(x - h.x) < 6 && Math.abs(z - h.z) < 6 && h.innen(x, z)) return h; return null; };
   const roh = (x, z) => {
     let h = grundform(x, z);
@@ -195,10 +195,12 @@ function baueGelaende(revier, seed) {
       for (const [m, breit, art] of luecken) {
         stueck(von, m - breit / 2, h.hoch, 'wand'); von = m + breit / 2; const [x, z] = ort(m), [ax, az] = ort(m, art === 'tuer' ? 1.3 : 1.05), [ix, iz] = ort(m, -1.25);
         if (art === 'tuer') { h.tuer_ = h.tuer; h.tuer = { x, z, ax, az, ix, iz, k, m, breit, zu: false, hp: 0, kaputt: false, block: stueck(m - breit / 2, m + breit / 2, h.hoch, 'tuer') }; h.tuer.block.aus = true; }
-        else { stueck(m - breit / 2, m + breit / 2, 1.02, 'fenster'); h.fenster.push({ x, z, ax, az, k, m, breit }); }
+        else h.fenster.push({ x, z, ax, az, ix, iz, k, m, breit, zu: false, hp: 0, block: stueck(m - breit / 2, m + breit / 2, 1.02, 'fenster') });
       }
       stueck(von, lang + 0.15, h.hoch, 'wand');
     }
+    /* Der Schrank steht an der Rückwand. Wer sich darin versteckt, steht für das Spiel direkt davor (vor). */
+    { const lx = 0.3, lz = -h.hz + 0.5, [x, z] = drehung(h, lx, lz); h.schrank = { lx, lz, x, z, vor: drehung(h, lx, lz + 0.85), wer: -1, gesehen: false }; block(x, z, 0.52, 0.32, h.w, 2, h.y); }
     /* Führt außen um das Haus herum: der nächste Punkt auf dem Weg zum Ziel */
     const durch = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.5); for (let i = 1; i < n; i++) if (h.innen(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n, 0.75)) return true; return false; };
     h.ecken = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => drehung(h, a * (h.hx + 1.5), b * (h.hz + 1.5)));

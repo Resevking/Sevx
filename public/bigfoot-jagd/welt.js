@@ -353,7 +353,7 @@ function baueWelt(revier, seed, fein) {
     frust.setFromProjectionMatrix(pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
     for (const l of w.lichter) l(zeit, heiss ? 0 : dunkel, p);
     const schwung = klemm(zeit - (w.zuletzt ?? zeit), 0, 1) * 5.5; w.zuletzt = zeit;
-    for (const h of w.haeuser) { const b = h.bild, tr = h.tuer, soll = tr.zu ? 0 : 1.85; b.tuer.visible = !tr.kaputt; b.truemmer.visible = tr.kaputt; b.tuer.rotation.y += klemm(soll - b.tuer.rotation.y, -schwung, schwung); b.bretter.forEach((m, i) => { m.visible = tr.zu && tr.hp - 2 > i; }); b.vorrat.forEach((m, i) => { m.visible = h.bretter > i; }); } for (const [st, f] of glutStoffe) st.color.copy(f).multiplyScalar(0.75 + 0.25 * Math.sin(zeit * 1.3 + f.g * 9) * Math.sin(zeit * 0.7));
+    for (const h of w.haeuser) { const b = h.bild, tr = h.tuer, soll = tr.zu ? 0 : 1.85; b.tuer.visible = !tr.kaputt; b.truemmer.visible = tr.kaputt; b.tuer.rotation.y += klemm(soll - b.tuer.rotation.y, -schwung, schwung); b.bretter.forEach((m, i) => { m.visible = tr.zu && tr.hp - 2 > i; }); b.vorrat.forEach((m, i) => { m.visible = h.bretter > i; }); b.fenster.forEach((l, i) => l.forEach((m, q) => { m.visible = h.fenster[i].zu && h.fenster[i].hp > q; })); } for (const [st, f] of glutStoffe) st.color.copy(f).multiplyScalar(0.75 + 0.25 * Math.sin(zeit * 1.3 + f.g * 9) * Math.sin(zeit * 0.7));
     const weit = revier.sicht[1] + 30;
     for (const s of w.stuecke) s.m.visible = s.kugel.center.distanceTo(p) < weit && frust.intersectsSphere(s.kugel);
   };

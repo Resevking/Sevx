@@ -200,8 +200,16 @@ function baueHaus(h, w) {
   /* Drinnen: ein Tisch mit Laterne */
   const tx = -h.hx + 0.8, tz = -h.hz + 0.65; k(n, tx, 0.78, tz, 1.15, 0.07, 0.75, S.boden[0]); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k(n, tx + a * 0.48, 0.4, tz + b * 0.28, 0.08, 0.74, 0.08, S.rahmen);
   k(n, tx, 0.95, tz, 0.16, 0.26, 0.16, '#ffd889'); k(n, tx, 1.11, tz, 0.22, 0.05, 0.22, '#14100f');
-  const s = schein('#ffb04a', 2.1, 0.75); s.position.set(tx, 0.98, tz); gruppe.add(s); w.lichter.push(t => { s.material.opacity = 0.62 + 0.14 * Math.sin(t * 6 + h.id * 2); });
+  const s = schein('#ffb04a', 2.1, 0.75); s.position.set(tx, 0.98, tz); gruppe.add(s); w.lichter.push(t => { s.material.opacity = h.licht ? 0.62 + 0.14 * Math.sin(t * 6 + h.id * 2) : 0; });
+  /* Der Schrank an der Rückwand: Durch die Schlitze in den Türen sieht man hinaus */
+  { const sx = h.schrank.lx, sz = h.schrank.lz, holz = FM(S.tuer, '#000000', 0.35), hell = FM(S.tuer, '#000000', 0.15);
+    k(n, sx, 1.0, sz - 0.27, 1.04, 2.0, 0.06, holz); for (const q of [-1, 1]) k(n, sx + q * 0.5, 1.0, sz, 0.06, 2.0, 0.6, holz); k(n, sx, 2.03, sz, 1.12, 0.07, 0.68, holz); k(n, sx, 0.05, sz, 1.04, 0.1, 0.6, holz);
+    for (const q of [-1, 1]) { for (let i = 0; i < 9; i++) k(n, sx + q * 0.245, 0.3 + i * 0.19, sz + 0.3, 0.46, 0.13, 0.035, i % 2 ? hell : holz, 0, 0.35); k(n, sx + q * 0.04, 1.05, sz + 0.33, 0.035, 0.2, 0.04, '#c9a040'); }
+    k(n, sx, 1.0, sz + 0.3, 0.03, 1.9, 0.05, holz); }
   teil(n);
+  /* Bretter vor den Fenstern: innen quer davorgenagelt, eines für jeden Schlag, den sie aushalten */
+  const fenster = h.fenster.map(f => { const quer = f.k % 2 === 1, fest = (quer ? h.hx : h.hz) * (f.k < 2 ? 1 : -1), innen = fest - Math.sign(fest) * 0.24;
+    return [0, 1, 2].map(i => { const b = new Netz(), y = 1.18 + i * 0.36, f1 = i % 2 ? '#b98a4a' : '#a5794a', schief = (z() - 0.5) * 0.14; if (quer) k(b, innen, y, f.m, 0.06, 0.2, f.breit + 0.55, f1, 0, schief); else k(b, f.m, y, innen, f.breit + 0.55, 0.2, 0.06, f1, 0, 0, schief); return teil(b, false); }); });
   /* Tür: Der Drehpunkt liegt am Rahmen, offen schwingt sie nach innen */
   const tuer = new T.Group(), tn = new Netz(); tuer.position.set(tr.m - tr.breit / 2, 0.08, h.hz); tuer.rotation.y = 1.85;
   for (let i = 0; i < 4; i++) k(tn, ((i + 0.5) * tr.breit) / 4, 1, 0, tr.breit / 4 - 0.02, 2, 0.09, i % 2 ? S.tuer : FM(S.tuer, '#000000', 0.2));
@@ -211,7 +219,7 @@ function baueHaus(h, w) {
   const bretter = [0, 1, 2, 3].map(i => { const b = new Netz(); k(b, tr.m, 0.5 + i * 0.42, h.hz - 0.25, tr.breit + 0.75, 0.2, 0.06, i % 2 ? '#b98a4a' : '#a5794a', 0, 0, (z() - 0.5) * 0.18); return teil(b, false); });
   const kn = new Netz(); for (let i = 0; i < 6; i++) k(kn, tr.m + (z() - 0.5) * 1.6, 0.13 + z() * 0.08, h.hz - 0.6 - z() * 1.5, 0.2 + z() * 0.14, 0.06, 0.7 + z() * 0.8, S.tuer, z() * 3, 0, (z() - 0.5) * 0.25); k(kn, tr.m - tr.breit / 2 + 0.16, 0.5, h.hz, 0.3, 0.9, 0.09, S.tuer, 0, 0, 0.12);
   const truemmer = teil(kn, false);
-  /* Der Vorrat: zwei Stapel Bretter neben der Tür */
-  const vorrat = [0, 1].map(i => { const b = new Netz(); for (let q = 0; q < 4; q++) k(b, tr.m + tr.breit / 2 + 0.75 + i * 0.5, 0.14 + q * 0.07, h.hz - 0.75, 0.24, 0.06, 1.1, q % 2 ? '#b98a4a' : '#a5794a', 0.1 * (q % 2)); return teil(b); });
-  return { gruppe, tuer, bretter, truemmer, vorrat };
+  /* Der Vorrat: vier Stapel Bretter neben der Tür, für Tür und Fenster */
+  const vorrat = [0, 1, 2, 3].map(i => { const b = new Netz(); for (let q = 0; q < 4; q++) k(b, tr.m + tr.breit / 2 + 0.6 + i * 0.36, 0.14 + q * 0.07, h.hz - 0.75, 0.24, 0.06, 1.1, q % 2 ? '#b98a4a' : '#a5794a', 0.1 * (q % 2)); return teil(b); });
+  return { gruppe, tuer, bretter, truemmer, vorrat, fenster };
 }

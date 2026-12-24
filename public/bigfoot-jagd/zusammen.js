@@ -198,7 +198,7 @@ function kameradWeg(m) { if (!m.k) return; welt.szene.remove(m.k.wurzel, m.schat
 function kameradenZeigen(dt) {
   const nacht = glatt(0.35, 0.7, welt.istDunkel());
   for (const m of kameraden()) {
-    const y = Math.max(welt.hoehe(m.x, m.z), WASSER - 0.9), w = m.blick + Math.PI, d = Math.hypot(m.x - sp.x, m.z - sp.z); m.k.wurzel.position.set(m.x, y, m.z); m.k.wurzel.rotation.y = w;
+    const y = Math.max(welt.hoehe(m.x, m.z), WASSER - 0.9), w = m.blick + Math.PI, d = Math.hypot(m.x - sp.x, m.z - sp.z); m.k.wurzel.position.set(m.x, y, m.z); m.k.wurzel.rotation.y = w; m.k.wurzel.visible = m.schild.visible = !m.versteckt;
     const alt = Math.floor(m.k.stand.phase / Math.PI); bewegeFigur(m.k, zeit, dt, { v: m.v, schleicht: m.schleicht, liegt: m.liegt, nick: m.nick }); if (Math.floor(m.k.stand.phase / Math.PI) !== alt && d < 22) ortTon('stampf', m.x, m.z, m.v > 5 ? 0.16 : 0.07);
     schattenSetzen(m); m.schatten.visible = !thermo; m.schild.position.set(m.x, y + (m.liegt ? 1.35 : 2.2), m.z); const g = klemm(d / 6.5, 0.55, 3.4); m.schild.scale.set(1.28 * g, 0.24 * g, 1); m.schild.visible = !thermo && !inKlauen(); m.schild.material.opacity = m.weg ? 0.35 : klemm(1.6 - d / 70, 0.35, 1);
     /* Der Lichtkegel ist gemalt: Echte Lampen für alle wären für Handys zu teuer */
@@ -216,7 +216,7 @@ function schnappen(t, w, sl, uhr, tiere) {
   const jetzt = performance.now(), o = jetzt - t; mit.versatz = mit.versatz === undefined || o < mit.versatz ? o : mit.versatz + (o - mit.versatz) * 0.02; mit.snaps.push({ t, w, sl: new Map(sl.map(q => [q[0], q])) }); if (mit.snaps.length > 40) mit.snaps.splice(0, 20);
   jagd.zeit = uhr[0]; if (Math.abs(jagd.dauer - uhr[1]) > 0.5) jagd.dauer = uhr[1]; const ich = mit.snaps[mit.snaps.length - 1].sl.get(mit.id);
   if (ich) { sp.herzen !== ich[8] && ((sp.herzen = ich[8]), herzen()); mit.hilfe = ich[9]; mit.liegtUhr = ich[10]; const liegt = !!(ich[7] & 2); if (liegt !== sp.liegt) hinfallen(liegt); }
-  for (const m of kameraden()) { const q = mit.snaps[mit.snaps.length - 1].sl.get(m.id); if (q) { m.herzen = q[8]; m.liegt = !!(q[7] & 2); m.weg = !!(q[7] & 8); m.hilfe = q[9]; } }
+  for (const m of kameraden()) { const q = mit.snaps[mit.snaps.length - 1].sl.get(m.id); if (q) { m.herzen = q[8]; m.liegt = !!(q[7] & 2); m.weg = !!(q[7] & 8); m.versteckt = !!(q[7] & 32); m.hilfe = q[9]; } }
   if (w[7] !== tier.leben || w[8] !== tier.max) { tier.leben = w[7]; tier.max = w[8]; wachBalken(); } if (tiere) jagd.tiere.forEach((q, i) => { q.soll = tiere[i]; });
 }
 const zahlen = (a, b, f) => a + (b - a) * f, drehung = (a, b, f) => a + winkelDiff(b, a) * f;
@@ -248,11 +248,11 @@ function ichSenden() {
 const MIT = {
   anfang(neuling, d) {
     wesen = wild = null; const u = d.du; Object.assign(sp, { id: mit.id, x: u.x, z: u.z, blick: u.blick, herzen: u.herzen, liegt: false }); Object.assign(jagd, { zeit: d.zeit, dauer: d.dauer, pfeile: u.pfeile, koederN: u.koeder, netzN: u.netz, fotoN: u.foto ?? 0, fackelN: u.fackel ?? 0, schuesse: u.nr, gefunden: d.gefunden });
-    Object.assign(tier, { x: d.w[0], z: d.w[1], w: d.w[2], v: 0, zustand: 'wandern', leben: d.w[7], max: d.w[8], aufmerk: 0, opfer: null }); (d.haeuser || []).forEach((q, i) => EREIGNIS.tuer(i, ...q)); EREIGNIS.spuren(d.spuren); EREIGNIS.funde(d.funde); for (const q of d.koeder) EREIGNIS.koeder(...q); for (const q of d.fotos || []) EREIGNIS.fotofalle(...q); for (const q of d.fackeln || []) EREIGNIS.fackel(...q); for (const q of d.fallen) EREIGNIS.falle(...q);
+    Object.assign(tier, { x: d.w[0], z: d.w[1], w: d.w[2], v: 0, zustand: 'wandern', leben: d.w[7], max: d.w[8], aufmerk: 0, opfer: null }); (d.haeuser || []).forEach((q, i) => { EREIGNIS.tuer(i, ...q.slice(0, 4)); EREIGNIS.haus(i, q[4] ?? 1, q[3], q[5] || [], q[6] ?? -1); }); EREIGNIS.spuren(d.spuren); EREIGNIS.funde(d.funde); for (const q of d.koeder) EREIGNIS.koeder(...q); for (const q of d.fotos || []) EREIGNIS.fotofalle(...q); for (const q of d.fackeln || []) EREIGNIS.fackel(...q); for (const q of d.fallen) EREIGNIS.falle(...q);
     tiereSetzen(d.tiere.map(([art, x, z, w]) => ({ art: art ? 'hase' : 'hirsch', x, z, w }))); for (const m of mit.spieler.values()) { m.k = null; if (m.id !== mit.id) kameradDazu(m); } teamZeigen(); $('#zurufe').hidden = true;
   },
   schritt(dt) { netzSchritt(dt); }, schuss(nr, r) { senden('s', nr, kurz(r.x, 1e4), kurz(r.y, 1e4), kurz(r.z, 1e4)); }, treffer(p) { senden('t', p.nr); }, einschlag(x, z) { senden('e', kurz(x), kurz(z)); }, wild(i) { senden('w', i); },
-  tuer(id, was) { senden('d', id, was); }, koeder(x, z) { senden('k', kurz(x), kurz(z)); }, netz(x, z) { senden('n', kurz(x), kurz(z)); }, foto(x, z) { senden('o', kurz(x), kurz(z)); }, fackel(x, z) { senden('l', kurz(x), kurz(z)); }, rufen() { senden('r'); }, finden(id) { senden('f', id); }, auffuellen() { senden('a'); }, anlegen() { senden('x'); },
+  tuer(id, was) { senden('d', id, was); }, haus(id, art, nr) { if (nr === undefined) senden('i', id, art); else senden('i', id, art, nr); }, koeder(x, z) { senden('k', kurz(x), kurz(z)); }, netz(x, z) { senden('n', kurz(x), kurz(z)); }, foto(x, z) { senden('o', kurz(x), kurz(z)); }, fackel(x, z) { senden('l', kurz(x), kurz(z)); }, rufen() { senden('r'); }, finden(id) { senden('f', id); }, auffuellen() { senden('a'); }, anlegen() { senden('x'); },
 };
 const MIT_EREIGNIS = {
   packen(id, a) { if (id === sp.id) mit.sperre = mit.t; EREIGNIS.packen(id, a); },

@@ -292,6 +292,13 @@ const EREIGNIS = {
     melden(hp > 2 ? `Verrammelt! Die Tür hält jetzt ${hp} Schläge.` : bretter > 0 ? 'Tür zu. Sie hält 2 Schläge. Mit Brettern hält sie 6.' : 'Tür zu. Sie hält 2 Schläge.', 3);
   },
   gehalten() { jagd.belagert++; },
+  /* Stand eines Hauses: Licht, Vorrat an Brettern, Bretter vor jedem Fenster, wer im Schrank steckt */
+  haus(id, licht, bretter, fenster, wer) {
+    const h = welt.haeuser[id]; if (!h) return; const drin = welt.imHaus(sp.x, sp.z) === h, warLicht = h.licht;
+    h.licht = !!licht; h.bretter = bretter; (fenster || []).forEach((hp, i) => { const f = h.fenster[i]; if (!f) return; if (drin && hp > 0 && !f.zu) melden('Fenster vernagelt. Hier kommt er nicht mehr durch.', 3); f.zu = hp > 0; f.hp = hp; f.block.hoch = f.zu ? h.hoch : 1.02; });
+    if (drin && warLicht !== h.licht) melden(h.licht ? 'Licht an. Jetzt sieht er von weitem, dass jemand da ist.' : 'Licht aus. Im Dunkeln bemerkt er das Haus nicht so leicht.', 3.2);
+    h.schrank.wer = wer; if (wer === sp.id) schrankSetzen(h); else if (sp.versteck === h) schrankSetzen(null);
+  },
   tuerHaelt(hp) { melden(hp > 1 ? `Die Tür hält noch ${hp} Schläge!` : 'Noch ein Schlag, dann ist die Tür hin!', 2); },
   erholt() { wachBalken(); if (!jagd.erholtGesagt) { jagd.erholtGesagt = true; melden('Er erholt sich! Bleib ihm auf den Fersen.', 3.2); } },
   sprung() { Ton.schreck(0.6); hinweis('Er springt! Renn zur Seite!'); },
@@ -306,7 +313,7 @@ const ALLEIN = {
   anfang(neuling) { Object.assign(sp, { id: 0, da: true, liegt: false }); wesen = neuesWesen(tier, welt, [sp], ereignis); wild = neueTiere(welt, [sp]); wesen.anfang(neuling); },
   schritt(dt) { sp.halb = halbBild(); if (tier.zustand !== 'betaeubt') jagd.zeit -= dt; if (jagd.zeit <= 0) return jagdEnde('zeit'); if (fahrt < 0.5) { wesen.schritt(dt); wild.schritt(dt); } },
   schuss() { wesen.schuss(sp, wert('lader')); }, tuer(id, was) { wesen.tuer(sp, id, was); }, treffer(p) { wesen.getroffen(sp, wert('pfeil'), p.frei); }, einschlag(x, z) { wesen.einschlag(sp, x, z); }, wild(i) { wild.liste[i].schlaf = 25; },
-  koeder(x, z) { wesen.koederLegen(x, z); }, netz(x, z) { wesen.netzLegen(x, z); }, foto(x, z) { wesen.fotoLegen(x, z); }, fackel(x, z) { wesen.fackelAn(x, z); }, rufen() { wesen.rufen(sp); }, finden(id) { wesen.finden(sp, id); }, auffuellen() {}, anlegen() { jagdEnde('sieg'); },
+  haus(id, art, nr) { wesen.haus(sp, id, art, nr); }, koeder(x, z) { wesen.koederLegen(x, z); }, netz(x, z) { wesen.netzLegen(x, z); }, foto(x, z) { wesen.fotoLegen(x, z); }, fackel(x, z) { wesen.fackelAn(x, z); }, rufen() { wesen.rufen(sp); }, finden(id) { wesen.finden(sp, id); }, auffuellen() {}, anlegen() { jagdEnde('sieg'); },
 };
 
 /* Er hat dich: einen Moment lang ist nur noch sein Gesicht da */
@@ -396,7 +403,7 @@ function aufZiel() {
   return bester || false;
 }
 function schiessen() {
-  if (zustand !== 'jagd' || inKlauen() || sp.liegt || menuAuf()) return;
+  if (zustand !== 'jagd' || inKlauen() || sp.liegt || sp.versteck || menuAuf()) return;
   Ton.start();
   if (sp.lade < 1) return;
   if (jagd.pfeile <= 0) { Ton.leer(); melden('Keine Pfeile mehr! Der Kompass zeigt dir die nächste Kiste.', 3); marke('kiste', ...naechsteKiste(), 14); return; }
@@ -432,6 +439,8 @@ function funken(p, farbe, n) { for (let i = 0; i < n; i++) { const m = new T.Spr
 const eingabe = { x: 0, y: 0, tasten: {} };
 function spielerSchritt(dt) {
   if (inKlauen() || sp.liegt) { sp.v = 0; sp.rennt = false; sp.laerm = 0; if (sp.liegt) sp.hoch = misch(sp.hoch, 0.62, klemm(dt * 4, 0, 1)); return; }
+  /* Im Schrank: stillstehen, nur der Kopf dreht sich ein Stück */
+  if (sp.versteck) { sp.v = 0; sp.vx = sp.vz = 0; sp.rennt = false; sp.laerm = 0; sp.hoch = misch(sp.hoch, 1.5, klemm(dt * 6, 0, 1)); sp.blick = sp.mitte + klemm(winkelDiff(sp.blick, sp.mitte), -0.75, 0.75); sp.nick = klemm(sp.nick, -0.4, 0.4); return; }
   const T_ = eingabe.tasten; let ix = eingabe.x + ((T_.d || T_.arrowright ? 1 : 0) - (T_.a || T_.arrowleft ? 1 : 0)), iy = eingabe.y + ((T_.w || T_.arrowup ? 1 : 0) - (T_.s || T_.arrowdown ? 1 : 0));
   const l = Math.hypot(ix, iy); if (l > 1) { ix /= l; iy /= l; }
   const willRennen = (T_.shift || stick.rennt) && iy > 0.25, rennt = willRennen && sp.puste > 0.02 && !sp.erschoepft && !zoom;
@@ -458,6 +467,8 @@ function spielerSchritt(dt) {
 function kameraSetzen(dt) {
   const wipp = ruhig ? 0 : 1, p = (sp.weg / (sp.rennt ? 1.7 : 1.25)) * Math.PI, a = klemm(sp.v / 6, 0, 1) * wipp;
   auge.set(sp.x, Math.max(welt.hoehe(sp.x, sp.z), WASSER - 0.9) + sp.hoch + Math.sin(p * 2) * 0.035 * a, sp.z);
+  /* Im Schrank sitzt die Kamera im Schrank, obwohl man für das Spiel davor steht */
+  if (sp.versteck) { const q = sp.versteck.schrank; auge.x = q.x + (q.vor[0] - q.x) * 0.2; auge.z = q.z + (q.vor[1] - q.z) * 0.2; auge.y = sp.versteck.y + 1.5; }
   ruettel = Math.max(0, ruettel - dt * 1.6); const q = ruettel * ruettel * wipp;
   const fovZ = (W < H ? 76 : 62), fov = zoom ? 17 : fovZ + (sp.rennt ? 6 : 0); kamera.fov = misch(kamera.fov, fov, klemm(dt * 10, 0, 1)); kamera.updateProjectionMatrix();
   if (inKlauen()) {
@@ -509,9 +520,9 @@ function jagdStart(alt, netz) {
   kamera.clearViewOffset(); kamera.updateMatrixWorld();
   jagd = { stufe: o.stufe, umstand: o.umstand, umSagen: o.stufe > 1 || !!o.umstand, meineFunde: 0, doppelt: 0, bretter: 0, belagert: 0, brettZeit: -9, pfeile: o.pfeile || PFEILE, schuesse: 0, treffer: 0, dauer: 0, zeit: o.zeit, strafe: 0, gefunden: 0, verletzt: false, fliegend: [], steine: [], funken: [], marken: [], koeder: [], fallen: [], funde: [], tiere: [], kraehen: { uhr: 12, aktiv: 0, voegel: [] }, netzN: wert('netz'), koederN: wert('koeder'), fotoN: wert('foto'), fackelN: wert('fackel'), fotos: [], fackeln: [], fotoTreffer: 0, sichtung: null,
     tipp: S.tipps ? 9 : 0, tippUhr: 0, grusel: S.tipps ? 22 : 40, tag: 0, schritte: 0, schrittUhr: 0, phantom: null, augen: null, hinweise: new Set(), lampeUhr: 0, dunst: 0, vonPos: kamera.position.clone(), vonQ: kamera.quaternion.clone(), warn: 0, herzUhr: 0 };
-  Object.assign(sp, { x: LAGER.start[0], z: LAGER.start[1], blick: Math.PI / 2, nick: 0, herzen: wert('weste'), schleicht: false, puste: 1, laerm: 0, weg: 0, schonung: 0, stossX: 0, stossZ: 0, vx: 0, vz: 0, lade: 1, akku: 1, ruf: 1, erschoepft: false, gesamt: 0, da: true, liegt: false, gesehen: 0 });
+  Object.assign(sp, { x: LAGER.start[0], z: LAGER.start[1], blick: Math.PI / 2, nick: 0, herzen: wert('weste'), schleicht: false, puste: 1, laerm: 0, weg: 0, schonung: 0, stossX: 0, stossZ: 0, vx: 0, vz: 0, lade: 1, akku: 1, ruf: 1, erschoepft: false, gesamt: 0, da: true, liegt: false, gesehen: 0, schrank: null, versteck: null });
   zoom = false; thermo = false; hitze(false); schleichen(false); fahrt = 1; ruettel = 0;
-  angst = 0.1; flackerBis = dunkelBis = 0; $('#hud').classList.remove('pack'); welt.nebel(0); welt.dicht(o.sichtMal); welt.lampe.distance = 46 * wert('lampe') * o.lampeMal; lagerRaeumen(); $('#hud').classList.toggle('mit', !!netz);
+  angst = 0.1; flackerBis = dunkelBis = 0; $('#hud').classList.remove('pack', 'schrank'); welt.nebel(0); welt.dicht(o.sichtMal); welt.lampe.distance = 46 * wert('lampe') * o.lampeMal; lagerRaeumen(); $('#hud').classList.toggle('mit', !!netz);
   regie.anfang(!S.tipps, netz); if (wild) tiereSetzen(wild.liste); for (let i = 0; i < 6; i++) { const v = baueKraehe(); v.visible = false; welt.szene.add(v); jagd.kraehen.voegel.push(v); }
   if (alt) {
     fahrt = 0; Object.assign(jagd, alt.jagd); Object.assign(sp, alt.sp); tier.leben = alt.leben; if (tier.leben < tier.max) { $('#wach').hidden = false; wachBalken(); }
@@ -536,7 +547,7 @@ const teamTafel = () => `<ul class="lteam tafel">${(jagd.liste || []).map(([id, 
 function jagdEnde(grund) {
   if (zustand !== 'jagd') return;
   const r = tier.o, nr = welt.nr, sieg = grund === 'sieg', q = S.reviere[r.id] ||= { fang: 0, stufe: 0, zeit: 0, sterne: 0, foto: '' }, zeilen = [], warFrei = frei(nr); let foto = '', sterne = 0, geld = 0;
-  if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); $('#hud').classList.remove('pack'); flackerBis = dunkelBis = 0; welt.flacker = 1; angst = 0; Ton.angst(0); Ton.wetter(0, 0, false); welt.wetter('klar', 0); welt.blitz(0); $('#duester').style.opacity = 0.5; $('#hud').classList.remove('liegt', 'mit'); $('#zurufe').hidden = true; document.exitPointerLock?.();
+  if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); $('#hud').classList.remove('pack'); flackerBis = dunkelBis = 0; welt.flacker = 1; angst = 0; Ton.angst(0); Ton.wetter(0, 0, false); welt.wetter('klar', 0); welt.blitz(0); $('#duester').style.opacity = 0.5; $('#hud').classList.remove('liegt', 'mit', 'schrank'); $('#zurufe').hidden = true; document.exitPointerLock?.();
   const plus = (t, n) => { if (n) { zeilen.push([t, (n < 0 ? '−' : '') + dollar(Math.abs(n))]); geld += n; } };
   if (sieg) {
     foto = schnappschuss(); const b = $('#blitz'); b.classList.add('an'); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('an'))); Ton.foto();
@@ -569,7 +580,7 @@ const AUSLEGEN = {
   foto: ['fotoN', 'Keine Fotofalle mehr übrig.', 'Fotofalle steht. Sie meldet, wenn er vorbeikommt.'], fackel: ['fackelN', 'Keine Leuchtfackel mehr übrig.', 'Die Fackel brennt! Solange sie leuchtet, hält er Abstand.'],
 };
 function ausrollen(was) {
-  if (sp.liegt) return;
+  if (sp.liegt || sp.versteck) return;
   const [n, leer, da] = AUSLEGEN[was]; if (jagd[n] <= 0) { Ton.leer(); melden(leer); return; }
   const x = sp.x - Math.sin(sp.blick) * 2.4, z = sp.z - Math.cos(sp.blick) * 2.4; if (welt.tief(x, z) > 0.05) { melden('Hier ist es zu nass.'); return; }
   jagd[n]--; regie[was](x, z); melden(da, was === 'fackel' ? 3.2 : 2.4); anzeigePfeile();
@@ -589,6 +600,22 @@ function fackelSchritt(dt) {
 }
 function rufen() { if (sp.ruf < 1 || sp.liegt) return; sp.ruf = 0; Ton.ruf(); regie.rufen(); }
 /* An einer Haustür: schließen, öffnen, verrammeln oder flicken */
+/* Im Haus: Fenster vernageln, im Schrank verstecken, Licht löschen. Es gilt, was am nächsten ist. Gibt wie tuerAktion zwei Knöpfe zurück. */
+function hausAktion() {
+  if (sp.versteck) return [['Aus dem Schrank steigen', () => regie.haus(sp.versteck.id, 4)], null];
+  const tr = tuerAktion(); if (tr) return tr; const h = welt.imHaus(sp.x, sp.z); if (!h) return null;
+  const weit = (x, z) => Math.hypot(x - sp.x, z - sp.z), s = h.schrank, c = Math.cos(h.w), si = Math.sin(h.w), tx = -h.hx + 0.8, tz = -h.hz + 0.65, wahl = [];
+  h.fenster.forEach((f, i) => { const d = weit(f.ix, f.iz); if (d < 1.45 && (f.zu || h.bretter > 0)) wahl.push([d, f.zu ? ['Bretter abnehmen', () => regie.haus(h.id, 2, i)] : [`Fenster vernageln (noch ${h.bretter}×)`, () => regie.haus(h.id, 1, i)]]); });
+  if (s.wer < 0) { const d = weit(s.vor[0], s.vor[1]); if (d < 1.2) wahl.push([d * 0.8, ['Im Schrank verstecken', () => regie.haus(h.id, 3)]]); }
+  { const d = weit(h.x + tx * c + tz * si, h.z - tx * si + tz * c); if (d < 1.5) wahl.push([d * 0.9, [h.licht ? 'Licht ausmachen' : 'Licht anmachen', () => regie.haus(h.id, 0)]]); }
+  return wahl.length ? [wahl.sort((a, b) => a[0] - b[0])[0][1], null] : null;
+}
+/* In den Schrank und wieder heraus: Man bleibt stehen, schaut durch die Schlitze und ist still */
+function schrankSetzen(h) {
+  if (sp.versteck === h) return; sp.versteck = h; $('#hud').classList.toggle('schrank', !!h); if (!h) return;
+  if (zoom) zielen(false); if (thermo) waermebild(false); schleichen(false); loslassen(); const s = h.schrank; sp.x = s.vor[0]; sp.z = s.vor[1]; sp.vx = sp.vz = 0; sp.blick = sp.mitte = Math.atan2(-(s.vor[0] - s.x), -(s.vor[1] - s.z)); sp.nick = 0;
+  melden('Pssst! Durch die Schlitze siehst du hinaus. Rühr dich nicht.', 3.2);
+}
 function tuerAktion() {
   const h = welt.haeuser.find(q => Math.hypot(q.tuer.x - sp.x, q.tuer.z - sp.z) < 2.3); if (!h) return null; const tr = h.tuer, drin = h.innen(sp.x, sp.z), noch = ` (noch ${h.bretter}×)`;
   /* Der zweite Knopf ist für die Bretter: verrammeln geht nur von drinnen, solange noch ein Stapel da ist */
@@ -600,7 +627,7 @@ function aktionSuchen() {
   const hilfe = !sp.liegt && mit && hilfeSuchen();
   if (sp.liegt) aktion = null; else if (hilfe) aktion = hilfe;
   else if (tier.zustand === 'betaeubt' && !tier.ufer && nah(tier.x, tier.z, 3.1 * tier.o.groesse)) aktion = ['Peilsender anlegen', () => regie.anlegen()];
-  else { const f = jagd.funde.find(q => q.da && nah(q.x, q.z, 2.4)), tr = tuerAktion();
+  else { const f = jagd.funde.find(q => q.da && nah(q.x, q.z, 2.4)), tr = hausAktion();
     if (tr) [aktion, aktion2] = tr; else if (f) aktion = ['Spur untersuchen', () => regie.finden(f.id)];
     else if (nah(...naechsteKiste(), 3) && jagd.pfeile < (tier.o.pfeile || PFEILE)) aktion = ['Pfeile auffüllen', () => { jagd.pfeile = tier.o.pfeile || PFEILE; regie.auffuellen(); Ton.laden(); anzeigePfeile(); melden('Der Köcher ist wieder voll.'); }]; }
   for (const [b, a] of [[$('#aktion'), aktion], [$('#aktion2'), aktion2]]) { const t = a ? a[0] : ''; if (b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; } b.hidden = !a; }
@@ -639,6 +666,7 @@ function lagebericht() {
   else if (z === 'betaeubt') t = `Peilsender anlegen, noch ${Math.round(d)}\u00a0m`;
   else if (er !== null && z === 'packen') { t = `Er hat ${wen(er)}! Schieß!`; alarm = true; }
   else if (z === 'verfehlt') { t = 'Er ist ins Leere gerannt. Schieß!'; alarm = true; }
+  else if (z === 'suchen') { t = sp.versteck ? 'Er sucht dich. Keinen Mucks!' : 'Er durchsucht das Haus!'; alarm = true; }
   else if (z === 'belagern') { t = tier.opfer === sp || !er ? 'Er will ins Haus!' : 'Er belagert das Haus!'; alarm = true; }
   else if (er !== null && (z === 'drohen' || z === 'angriff' || z === 'sprung')) { t = `Er greift ${wen(er)} an!`; alarm = d < 60; }
   else if (er !== null && z === 'kreisen') { t = `Er umkreist ${wen(er)}!`; alarm = d < 60; }
@@ -845,7 +873,7 @@ function schritt(dt) {
     const d = zumSpieler(); jagd.herzUhr -= dt; if (d < 30 && tier.zustand !== 'betaeubt' && jagd.herzUhr < 0) { jagd.herzUhr = misch(0.55, 1.3, d / 30); Ton.herz(misch(0.5, 0.05, d / 30)); }
     /* Kommt man an einen besonderen Ort, steht sein Name da */
     jagd.ortUhr = (jagd.ortUhr || 0) - dt; if (jagd.ortUhr < 0) { jagd.ortUhr = 0.5; const o = welt.ortBei(sp.x, sp.z); if (o && o !== jagd.ort && !['angriff', 'packen', 'drohen'].includes(tier.zustand)) { jagd.ort = o; const e = $('#ort'); e.textContent = o.name; e.classList.remove('an'); void e.offsetWidth; e.classList.add('an'); } else if (!o && jagd.ort && Math.hypot(jagd.ort.x - sp.x, jagd.ort.z - sp.z) > jagd.ort.r + 25) jagd.ort = null; }
-    if (!jagd.hausTipp && jagd.ortUhr === 0.5 && welt.imHaus(sp.x, sp.z)) { jagd.hausTipp = true; melden('Hier kannst du dich verschanzen: Tür schließen und verrammeln!', 4); }
+    if (!jagd.hausTipp && jagd.ortUhr === 0.5 && welt.imHaus(sp.x, sp.z)) { jagd.hausTipp = true; melden('Hier kannst du dich verschanzen: Tür und Fenster verrammeln, Licht aus, oder ab in den Schrank!', 4); }
     gruseln(dt); Ton.umwelt(zeit, welt.revier.id, angst); anzeigen(dt);
   } else if (zustand === 'ende') {
     tierZeigen(dt); if (tier.zustand === 'betaeubt') { const a = tier.w + 0.35 + Math.sin(zeit * 0.12) * 0.5, g = tier.o.groesse, h = welt.hoehe(tier.x, tier.z), r = 3.6 * g; kamera.position.set(tier.x + Math.sin(a) * r, 0, tier.z + Math.cos(a) * r); kamera.position.y = Math.max(h, welt.hoehe(kamera.position.x, kamera.position.z)) + 1.4 * g; kamera.lookAt(tier.x, h + (W < H ? -0.5 : 0.7) * g, tier.z); if (kamera.fov !== 55) { kamera.fov = 55; kamera.updateProjectionMatrix(); } }
@@ -854,7 +882,7 @@ function schritt(dt) {
 }
 function malen(dt) {
   kamera.updateMatrixWorld(); welt.schritt(zeit, kamera, H * dichte * (62 / Math.max(kamera.fov, 30))); maler.clear(); maler.render(welt.szene, kamera);
-  if (zustand === 'jagd' || zustand === 'pause') { waffeSetzen(dt); if (!zoom && !inKlauen() && !sp.liegt) { maler.clearDepth(); maler.render(waffenSzene, waffenKamera); } }
+  if (zustand === 'jagd' || zustand === 'pause') { waffeSetzen(dt); if (!zoom && !inKlauen() && !sp.liegt && !sp.versteck) { maler.clearDepth(); maler.render(waffenSzene, waffenKamera); } }
 }
 function lauf(t) {
   requestAnimationFrame(lauf); const roh = t - letzte; letzte = t; if (!welt || !W) return; const dt = klemm(roh / 1000, 0, 0.05);

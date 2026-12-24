@@ -25,10 +25,32 @@ fall('Fremde Seiten und kaputte Nachrichten werden abgewiesen', async () => {
 fall('Eine alte Fassung des Spiels muss erst neu laden', async () => { const s = neuer({ fassung: 'alt' }); const p = s.warteAuf('fehler'); await s.auf(); assert.deepEqual(await p, ['fehler', 'neu']); await s.bis(() => s.zuCode); assert.equal(s.zuCode, 4009); assert.equal(status().leute, 0); });
 fall('Pfeile gibt es an jeder Kiste, gemogelt wird nicht', async () => { const l = await jagd(1, 4), [a] = l, p = l.lobby.spieler.get(a.id), k = l.lobby.welt.kisten; assert(k.length >= 3); p.pfeile = 1; a.senden('a'); await warte(60); assert.equal(p.pfeile, 1); p.x = a.x = k[1][0] + 1; p.z = a.z = k[1][1]; a.senden('a'); await warte(60); assert.equal(p.pfeile, 8); zu(l); });
 fall('Haustür: schließen, verrammeln, nur aus der Nähe, und alle erfahren es', async () => {
-  const l = await jagd(2, 0), [a, b] = l, h = l.lobby.welt.haeuser[0], tr = h.tuer, pa = l.lobby.spieler.get(a.id); assert(l.lobby.welt.haeuser.length >= 2); assert.deepEqual(a.anfang.haeuser[0], [0, 0, 0, 2]);
+  const l = await jagd(2, 0), [a, b] = l, h = l.lobby.welt.haeuser[0], tr = h.tuer, pa = l.lobby.spieler.get(a.id); assert(l.lobby.welt.haeuser.length >= 2); assert.deepEqual(a.anfang.haeuser[0], [0, 0, 0, 4, 1, [0, 0, 0], -1]);
   a.senden('d', 0, 0); a.senden('d', 99, 0); a.senden('d', 'x', 1); await warte(80); assert.equal(tr.zu, false, 'zu weit weg');
-  pa.x = a.x = tr.ix; pa.z = a.z = tr.iz; a.senden('d', 0, 0); await b.bis(() => b.hat('tuer')); assert(tr.zu && tr.hp === 2 && !tr.block.aus); a.senden('d', 0, 1); await warte(80); assert.equal(tr.hp, 6); assert.equal(h.bretter, 1);
-  const c = neuer(); await c.rein('rein', a.code, brief(3)); await c.bis(() => c.zustand === 'jagd'); assert.deepEqual(c.anfang.haeuser[0], [1, 6, 0, 1]); zu([...l, c]);
+  pa.x = a.x = tr.ix; pa.z = a.z = tr.iz; a.senden('d', 0, 0); await b.bis(() => b.hat('tuer')); assert(tr.zu && tr.hp === 2 && !tr.block.aus); a.senden('d', 0, 1); await warte(80); assert.equal(tr.hp, 6); assert.equal(h.bretter, 3);
+  const c = neuer(); await c.rein('rein', a.code, brief(3)); await c.bis(() => c.zustand === 'jagd'); assert.deepEqual(c.anfang.haeuser[0], [1, 6, 0, 3, 1, [0, 0, 0], -1]); zu([...l, c]);
+});
+fall('Im Haus: Licht aus, Fenster vernageln, im Schrank verstecken, er sucht das Haus ab', async () => {
+  const l = await jagd(2, 0), [a, b] = l, L = l.lobby, W = L.wesen, t = L.t, h = L.welt.haeuser[0], pa = L.spieler.get(a.id), f = h.fenster[0], s = h.schrank, weg = () => { t.x = h.x - 150; t.z = h.z; t.aufmerk = 0; W.wechsel('rast', 99); };
+  weg(); a.senden('i', 0, 0); a.senden('i', 0, 3); await warte(60); assert(h.licht && s.wer === -1, 'nur von drinnen');
+  pa.x = a.x = h.x; pa.z = a.z = h.z; a.senden('i', 0, 0); await b.bis(() => b.hat('haus')); assert.equal(h.licht, false); a.senden('i', 99, 0); a.senden('i', 0, 'x'); a.senden('i', 0, 1, 9); a.senden('i', 0, 7); await warte(60);
+  /* Fenster: Bretter davor, kein Durchblick mehr */
+  const frei = () => L.welt.freieSicht({ x: h.x, y: h.y + 1.6, z: h.z }, { x: f.ax, y: h.y + 1.6, z: f.az }); assert(frei(), 'durchs offene Fenster sieht man hinaus');
+  a.senden('i', 0, 1, 0); await a.bis(() => f.zu); assert(f.hp === 3 && h.bretter === 3 && !frei()); a.senden('i', 0, 1, 0); await warte(60); assert.equal(h.bretter, 3, 'nicht doppelt');
+  /* Er rüttelt an den Brettern, bis sie ab sind */
+  a.senden('d', 0, 0); await a.bis(() => h.tuer.zu); t.x = f.ax; t.z = f.az; t.opferUhr = 99; assert(W.belagernOderLassen(pa)); Object.assign(t, { bel: 'fenster', fen: f, guckUhr: 30, schlagUhr: 0 });
+  await a.bis(() => f.hp < 3, 4000, 'er rüttelt'); assert(f.zu); f.hp = 1; t.schlagUhr = 0; await a.bis(() => !f.zu, 4000, 'Bretter ab'); assert(frei()); assert(a.ereignisse.some(q => q[0] === 'hinweis' && /Bretter/.test(q[1])));
+  a.senden('i', 0, 1, 0); await a.bis(() => f.zu); a.senden('i', 0, 2, 0); await a.bis(() => !f.zu); assert.equal(h.bretter, 2);
+  /* Schrank: hinein, niemand sonst passt hinein, man bleibt stehen. Er sucht und findet nichts. */
+  weg(); a.senden('i', 0, 3); await a.bis(() => s.wer === a.id); assert(pa.schrank === h && Math.hypot(pa.x - s.vor[0], pa.z - s.vor[1]) < 0.01 && !s.gesehen); a.steh(h.x + 1, h.z + 1); a.senden('s', 99, 1, 0, 0); await warte(80); assert(Math.hypot(pa.x - s.vor[0], pa.z - s.vor[1]) < 0.01 && pa.pfeile === 8);
+  W.tuer(pa, 0, 0); h.tuer.zu = false; h.tuer.block.aus = true; t.x = h.x; t.z = h.z; t.opfer = pa; t.opferUhr = 99; W.wechsel('jagen', 9); await a.bis(() => t.zustand === 'suchen', 3000, 'er sucht'); t.findet = false; t.zt = 0.05;
+  await a.bis(() => a.hat('gehalten') && t.zustand === 'wandern', 3000, 'nicht gefunden'); assert(pa.schrank === h); assert(a.ereignisse.some(q => q[0] === 'hinweis' && /nicht gefunden/.test(q[1])));
+  /* Hat er gesehen, wie man hineinsteigt, holt er einen heraus */
+  t.x = h.x; t.z = h.z; t.opfer = pa; t.opferUhr = 99; t.belPause = 0; W.wechsel('jagen', 9); await a.bis(() => t.zustand === 'suchen', 3000, 'er sucht wieder'); t.findet = true; t.zt = 0.05;
+  await b.bis(() => b.hat('packen'), 5000, 'gefunden'); assert(pa.schrank === null && s.wer === -1);
+  /* wieder heraus, und wer dazukommt, sieht den Stand */
+  weg(); pa.schonung = 0; pa.x = s.vor[0]; pa.z = s.vor[1]; pa.da = true; pa.liegt = false; a.senden('i', 0, 3); await a.bis(() => s.wer === a.id); const c = neuer(); await c.rein('rein', a.code, brief(3)); await c.bis(() => c.zustand === 'jagd'); assert.deepEqual(c.anfang.haeuser[0].slice(3), [2, 0, [0, 0, 0], a.id]);
+  a.senden('i', 0, 4); await a.bis(() => s.wer === -1); assert.equal(pa.schrank, null); zu([...l, c]);
 });
 fall('Lobby: Code in jeder Schreibweise, vier Plätze, Leiter, Revier, offene Liste', async () => {
   const [a] = await gruppe(1); assert(/^[A-ZÄÖÜ]+-\d{3}$/.test(a.code)); const [w, z] = a.code.split('-'), rest = []; for (const c of [`${w.toLowerCase()} ${z}`, w + z, ` ${a.code} `]) { const s = neuer(); assert.equal((await s.rein('rein', c, brief(2)))[0], 'du', c); rest.push(s); }
