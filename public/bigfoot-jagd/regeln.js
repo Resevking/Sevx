@@ -16,6 +16,8 @@ const AUSRUESTUNG = [
 ];
 /* Fotofalle: löst aus, wenn er so nah vorbeikommt. Leuchtfackel: so lange brennt sie, und so weit hält er Abstand. */
 const FOTO_WEIT = 14, FOTO_PAUSE = 18, FACKEL_DAUER = 22, FACKEL_WEIT = 16;
+/* Ein Spieler als Bigfoot: Pausen zwischen Hieben, Schlägen an die Tür, Brüllen und Wittern in Sekunden, dazu Tempo und Dauer der Jagd */
+const BESTIE = { hieb: 1.3, tuer: 2.4, bruell: 12, witter: 20, gehen: 4.3, rennen: 8.4, puste: 7, zeit: 600 };
 
 /* ---------- Gefahrenstufen und Umstände ----------
    Jedes gefangene Wesen kommt eine Stufe gefährlicher zurück: zäher, schlauer, schneller, mit mehr Prämie. Das geht bis Stufe 10.

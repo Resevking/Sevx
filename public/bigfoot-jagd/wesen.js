@@ -165,6 +165,7 @@ function neuesWesen(t, welt, jaeger, aus) {
       j.wetterUhr = 1; const W = wetterBei(welt.seed, j.zeit, o.id); j.hoert = 1 - W.taub; j.trueb = 0.4 + 0.6 * W.sicht;
       if (scheu && WETTER[W.art].blitz && blitzZeiten(welt.seed, W.phase).some(b => b > j.zeit - 1 && b <= j.zeit) && ['angriff', 'sprung', 'kreisen', 'jagen', 'pirschen', 'drohen', 'belagern'].includes(t.zustand)) blenden(1.8, 'Der Blitz blendet ihn! Jetzt schießen!');
     }
+    if (j.lenker) return gelenkt(dt);
     steineFliegen(dt); if (!jaeger.some(p => p.da)) return;
     if (!t.opfer?.da) { waehlen(); if (['angriff', 'packen', 'drohen', 'werfen'].includes(t.zustand)) fliehen(7); }
     rufAntwort(dt); sackgassen();
@@ -474,6 +475,8 @@ function neuesWesen(t, welt, jaeger, aus) {
     t.leben -= kraft * (doppelt ? 2 : hart ? (LV > 2 ? 0.2 : 0.5) : vorn ? panzer : 1); j.treffer++; p.treffer = (p.treffer || 0) + 1; ton('treffer', t.x, t.z, 1);
     if (t.leben <= 0) { t.leben = 0; wechsel('betaeubt'); ufer(); aus('schlaeft', null, p.id); marke(t.x, t.z, 1e9); return true; }
     aus('getroffen', null, p.id, doppelt ? 1 : schwach ? 2 : 0, j.treffer);
+    /* Lenkt ihn ein Spieler, taumelt er nur kurz. Wohin er dann läuft, entscheidet der Spieler. */
+    if (j.lenker) { if (vor === 'packen') { aus('befreit', null, opfer.id, p.id); opfer.schonung = Math.max(opfer.schonung, 1.5); } if (vor !== 'falle') wechsel('taumeln', vor === 'packen' || vor === 'drohen' ? 1.1 : 0.45); t.hiebBis = Math.max(t.hiebBis || 0, j.zeit + 0.9); return true; }
     /* Die Stärksten ziehen sich zurück, wenn es eng wird, und kommen von woanders wieder */
     const stufe = Math.floor((3 * t.leben) / t.max); if (LV >= 4 && vor !== 'falle' && stufe < (t.stufe ?? 2)) { t.stufe = stufe; if (vor === 'packen') aus('befreit', null, opfer.id, p.id); t.opfer = p; fliehen(13, true); t.pirschUhr = 16 + zufall() * 12; t.belPause = j.zeit + 20; aus('lampeAus', p.id, 2.2); aus('melden', null, 'Er zieht sich zurück. Aber er kommt wieder …'); return true; }
     if (vor === 'falle') return true;
@@ -486,10 +489,10 @@ function neuesWesen(t, welt, jaeger, aus) {
     if (weit(t.opfer) < 45 && zufall() < o.mut + 0.12 * t.wut) drohen(); else fliehen(); return true;
   }
   /* Ein Pfeil schlägt daneben ein. Ist es nah genug, bekommt er das mit. */
-  function einschlag(p, x, z) { if (Math.hypot(x - t.x, z - t.z) < 16 && t.opfer && [...RUHIG, 'pirschen', 'starren', 'jagen', ...VERBORGEN].includes(t.zustand)) { t.opfer = p; reagieren(); } }
+  function einschlag(p, x, z) { if (j.lenker) return; if (Math.hypot(x - t.x, z - t.z) < 16 && t.opfer && [...RUHIG, 'pirschen', 'starren', 'jagen', ...VERBORGEN].includes(t.zustand)) { t.opfer = p; reagieren(); } }
   /* Jemand hat geschossen: Er merkt sich, wie lange der nachladen muss. Die Mutigen greifen genau dann an. */
   function schuss(p, lader) {
-    p.ladeBis = j.zeit + lader; if (LV < 2 || p !== t.opfer || lader < 1.2 || !p.da || verschanzt(p)) return; const d = weit(p);
+    p.ladeBis = j.zeit + lader; if (j.lenker || LV < 2 || p !== t.opfer || lader < 1.2 || !p.da || verschanzt(p)) return; const d = weit(p);
     if (d < 26 && d > 7 && ['kreisen', 'drohen'].includes(t.zustand) && zufall() < 0.2 + LV * 0.13) { angreifen(); hinweis(p, 'Er greift an, während du nachlädst!'); }
   }
 
@@ -609,6 +612,66 @@ function neuesWesen(t, welt, jaeger, aus) {
     ton('heulen', t.x, t.z, 1); marke(t.x, t.z, 7); aus('melden', null, 'Er antwortet. Und er kommt näher …');
     if (['wandern', 'rast'].includes(t.zustand) && p.da) { t.opfer = p; wechsel('wandern'); t.ziel = welt.freierPunkt(zufall, p.x, p.z, 8, 16); t.aufmerk = Math.min(0.45, t.aufmerk + 0.2); if (zufall() < 0.6) t.pirschUhr = Math.min(t.pirschUhr, 4); }
   }
+  /* ---------- Ein Spieler lenkt das Wesen ---------- */
+  /* Wer lenkt? null = der Rechner. Beim Wechsel fängt das Wesen ruhig an. */
+  function lenken(p) {
+    if (j.lenker === p) return; const war = j.lenker, fest = ['betaeubt', 'falle'].includes(t.zustand); j.lenker = p; t.sinkSoll = t.sink = 0; t.frisst = false; t.blind = false;
+    if (p) { if (!fest) wechsel('wandern'); t.aufmerk = 1; t.spiel = 3; } else if (war && !fest) { waehlen(); genug(); }
+  }
+  /* Der Lenker meldet, wo er steht. Passt das nicht, bleibt das Wesen, wo es war. */
+  function lenkOrt(x, z, w, v, dt) {
+    if (!j.lenker || ['betaeubt', 'falle', 'taumeln', 'drohen', 'packen'].includes(t.zustand)) return false;
+    t.spiel = Math.min(7, (t.spiel ?? 3) + dt * BESTIE.rennen * o.tempo * 1.2 * (t.blind ? 0.6 : 1)); const d = Math.hypot(x - t.x, z - t.z); if (d > t.spiel || welt.aussen(x, z) > 2) return false;
+    /* Durch eine Wand oder eine geschlossene Tür kommt er nicht */
+    const h0 = welt.imHaus(t.x, t.z), h1 = welt.imHaus(x, z); if (h0 !== h1 && (h0 || h1).tuer.zu) return false;
+    t.spiel -= d; t.x = x; t.z = z; t.w = w; t.v = klemm(v, 0, 12); return true;
+  }
+  function gelenkt(dt) {
+    t.zt -= dt; t.sink = 0; t.aufmerk = 1; if (!t.opfer?.da) t.opfer = naechster();
+    for (const f of j.fallen) if (f.offen && !['betaeubt', 'falle'].includes(t.zustand) && Math.hypot(f.x - t.x, f.z - t.z) < 1.5) { f.offen = false; aus('fallZu', null, f.id); wechsel('falle', 6); t.v = 0; ton('netz', f.x, f.z, 1); ton('bruellen', t.x, t.z, 0.9); marke(t.x, t.z, 9); aus('melden', null, 'Er hängt im Netz! Schnell hin!'); }
+    for (const f of j.fotos) if (j.zeit > f.bereit && Math.hypot(f.x - t.x, f.z - t.z) < FOTO_WEIT) { f.bereit = j.zeit + FOTO_PAUSE; aus('ausgeloest', null, f.id, t.x, t.z); }
+    if (j.fackeln.length && j.fackeln[0].bis < j.zeit) j.fackeln.shift();
+    /* Im Licht einer Fackel ist er langsam und kann nicht zuschlagen */
+    const blind = j.fackeln.some(q => q.bis > j.zeit && Math.hypot(q.x - t.x, q.z - t.z) < FACKEL_WEIT); if (blind !== !!t.blind) { t.blind = blind; aus('blind', j.lenker.id, blind ? 1 : 0); }
+    if (t.zustand === 'betaeubt') {
+      if (t.ufer) { laufen(t.ufer.x, t.ufer.z, 2.6, 4, dt); if (Math.hypot(t.ufer.x - t.x, t.ufer.z - t.z) < 1 || t.zt < -9) { t.x = t.ufer.x; t.z = t.ufer.z; t.ufer = null; } return; }
+      stehen(dt, 3); t.schnarch = (t.schnarch || 0) - dt; if (t.schnarch < 0) { t.schnarch = 2.6; aus('schnarchen', null, t.x, t.z); } return;
+    }
+    if (t.zustand === 'packen') { t.v = 0; if (t.zt < 0) { const p = t.opfer; wechsel('wandern'); t.hiebBis = j.zeit + BESTIE.hieb; if (p) autsch(p, t.x, t.z, 'Er lässt dich los. Lauf!'); } return; }
+    if (['falle', 'taumeln', 'drohen'].includes(t.zustand)) { if (t.zt < 0) { if (t.zustand === 'falle') aus('melden', null, 'Er hat sich losgerissen!'); wechsel('wandern'); } else { stehen(dt, 8); return; } }
+    /* Lässt man ihn in Ruhe, erholt er sich */
+    if (t.leben < t.max) { t.ruheUhr = jaeger.some(q => q.da && weit(q) < 40) || j.zeit - (t.trefferZeit || 0) < 20 ? 0 : (t.ruheUhr || 0) + dt; if (t.ruheUhr > 8) { t.ruheUhr = 0; t.leben = Math.min(t.max, t.leben + 1); aus('erholt', null, t.leben, t.max); } }
+    /* Die Jäger sehen, ob er rennt oder geht */
+    t.zustand = t.v > 5.6 ? 'angriff' : 'wandern'; schreiten(dt);
+  }
+  /* Was der Lenker tun kann: 1 zuschlagen, 2 brüllen, 3 wittern */
+  function tat(nr) {
+    if (!j.lenker || ['betaeubt', 'falle', 'taumeln', 'packen', 'drohen'].includes(t.zustand)) return;
+    if (nr === 2) {
+      if (j.zeit < (t.bruellBis || 0)) return; t.bruellBis = j.zeit + BESTIE.bruell; wechsel('drohen', 1.2); t.v = 0; ton('bruellen', t.x, t.z, 1.2); marke(t.x, t.z, 4);
+      for (const q of jaeger) if (q.da) { const d = weit(q); if (d < 34) { aus('schreck', q.id, klemm(1.3 - d / 26, 0.3, 1.2)); aus('beben', q.id, 0.4); } if (d < 20) aus('lampeAus', q.id, 2.6, 1); } return;
+    }
+    if (nr === 3) { if (j.zeit < (t.witterBis || 0)) return; t.witterBis = j.zeit + BESTIE.witter; aus('witterung', j.lenker.id, jaeger.filter(q => q.da || q.liegt).map(q => [q.id, q.x, q.z, q.liegt ? 2 : q.schrank ? 1 : 0])); return; }
+    if (nr !== 1 || j.zeit < (t.hiebBis || 0)) return; t.hiebBis = j.zeit + BESTIE.hieb; if (t.blind) return hinweis(j.lenker, 'Das Licht blendet dich. Weg von der Fackel!');
+    const vorn = (x, z, r, w = 1.15) => Math.hypot(x - t.x, z - t.z) < r && (Math.hypot(x - t.x, z - t.z) < 0.9 || Math.abs(winkelDiff(Math.atan2(x - t.x, z - t.z), t.w)) < w), reich = 2.2 * o.groesse + 0.7, hier = welt.imHaus(t.x, t.z);
+    aus('hieb', null);
+    /* Ein Jäger in Reichweite wird gepackt. Durch ein offenes Fenster reicht nur die Pranke. */
+    const ziele = jaeger.filter(q => q.da && !q.schrank && vorn(q.x, q.z, reich)).sort((a, b) => weit(a) - weit(b)), p = ziele.find(q => welt.imHaus(q.x, q.z) === hier), f = p ? null : ziele.find(q => siehtJaeger(q));
+    if (p) { if (p.schonung <= 0) packen(p); return; }
+    if (f) { ton('rumms', t.x, t.z, 0.8); return autsch(f, t.x, t.z, 'Er hat dich durchs Fenster erwischt! Weg vom Fenster!'); }
+    /* Versteckt sich jemand im Schrank, zerrt er ihn heraus */
+    if (hier && hier.schrank.wer >= 0 && vorn(hier.schrank.x, hier.schrank.z, 2.8, 1.5)) { const q = jaeger.find(k => k.id === hier.schrank.wer); if (q) { ausSchrank(q); ton('holzbruch', hier.schrank.x, hier.schrank.z, 0.9); hinweis(q, 'Er hat dich im Schrank gefunden!'); if (q.schonung <= 0) packen(q); return; } }
+    /* Eine geschlossene Tür: Jeder Schlag nimmt ihr einen Punkt */
+    const h = welt.haeuser.find(q => q.tuer.zu && vorn(q.tuer.x, q.tuer.z, 3, 1.3));
+    if (h) {
+      const tr = h.tuer, drin = jaeger.filter(q => q.da && welt.imHaus(q.x, q.z) === h); t.hiebBis = j.zeit + BESTIE.tuer; tr.hp--; ton('rumms', tr.x, tr.z, 1.3); for (const q of drin) aus('beben', q.id, 0.55);
+      if (tr.hp <= 0) { tuerEin(h); for (const q of drin) hinweis(q, 'Die Tür ist kaputt! Er kommt rein!'); } else { tuerMelden(h); for (const q of drin) aus('tuerHaelt', q.id, tr.hp); } return;
+    }
+    /* Was die Jäger ausgelegt haben, macht er kaputt. Den Köder frisst er und wird davon kräftiger. */
+    const c = j.fotos.find(q => vorn(q.x, q.z, 3.2, 1.5)); if (c) { j.fotos.splice(j.fotos.indexOf(c), 1); aus('fotoKaputt', null, c.id); ton('holzbruch', c.x, c.z, 0.8); aus('melden', null, 'Er hat eine Fotofalle zertrümmert!'); return; }
+    const n = j.fallen.find(q => q.offen && vorn(q.x, q.z, 3.4, 1.5)); if (n) { n.offen = false; aus('fallKaputt', null, n.id); ton('holzbruch', n.x, n.z, 0.9); aus('melden', null, 'Er hat ein Netz zerrissen!'); return; }
+    const k = j.koeder.find(q => q.rest > 0 && vorn(q.x, q.z, 3.2, 1.5)); if (k) { k.rest = 0; aus('koederWeg', null, k.id); aus('melden', null, 'Er hat den Köder gefressen!'); t.leben = Math.min(t.max, t.leben + 2); aus('erholt', null, t.leben, t.max); }
+  }
   function finden(p, id) { const f = j.funde.find(q => q.id === id && q.da); if (!f) return false; f.da = false; j.gefunden++; aus('gefunden', null, f.id, p.id, j.gefunden); marke(t.x, t.z, 8); return true; }
 
   /* ---------- Anfang: Er war schon hier. Fährte, Fundstücke und Sackgassen ---------- */
@@ -634,7 +697,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* Kommt jemand dazu oder geht jemand, wird er im gleichen Verhältnis zäher oder schwächer */
   function menge(n) { const k = zaeher(n) / j.faktor; j.faktor = zaeher(n); if (t.max) { t.max *= k; t.leben *= k; } }
 
-  return Object.assign(j, { t, schritt, anfang, menge, schuss, tuer, belagernOderLassen, getroffen, einschlag, koederLegen, netzLegen, fotoLegen, fackelAn, haus, ausSchrank, rufen, finden, wechsel, drohen, fliehen, packen, reagieren, waehlen, autsch, sichtbar, sieht, winkelZu, falscheFaehrte, EIGEN });
+  return Object.assign(j, { t, schritt, anfang, menge, schuss, tuer, belagernOderLassen, getroffen, einschlag, koederLegen, netzLegen, fotoLegen, fackelAn, haus, ausSchrank, lenken, lenkOrt, tat, rufen, finden, wechsel, drohen, fliehen, packen, reagieren, waehlen, autsch, sichtbar, sieht, winkelZu, falscheFaehrte, EIGEN });
 }
 
 /* ---------- Hirsche und Hasen ---------- */

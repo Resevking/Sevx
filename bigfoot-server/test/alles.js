@@ -130,6 +130,56 @@ fall('Der Schattenläufer im Geisterdorf: Lampen gehen aus, Licht blendet ihn, d
   const h = L.welt.haeuser[1], tr = h.tuer; assert(h.licht); pa.x = h.x; pa.z = h.z; pa.liegt = false; tr.zu = true; tr.hp = 6; tr.block.aus = false; t.geblendet = 0; t.x = tr.ax; t.z = tr.az + 0.5; t.opfer = pa; t.opferUhr = 99; assert(W.belagernOderLassen(pa)); t.schlagUhr = 0.2;
   await a.bis(() => a.ereignisse.some(q => q[0] === 'haus' && q[1] === 1 && q[2] === 0), 4000, 'Licht im Haus aus'); assert.equal(h.licht, false); zu(l);
 });
+fall('Einer spielt den Bigfoot: laufen, packen, brüllen, wittern, Tür einschlagen, Netz, Fackel, und die Jäger gewinnen', async () => {
+  const l = await gruppe(3), [a, b, c] = l, L = lobbys.get(a.code);
+  b.senden('bestie', b.id); a.senden('bestie', 7); a.senden('bestie', 'x'); await warte(50); assert.equal(L.bestie, -1, 'nur der Leiter, nur echte Spieler');
+  a.senden('bestie', b.id); await a.bis(() => a.stand.bestie === b.id); a.senden('los'); await Promise.all([a, c].map(s => s.bis(() => s.ich, 6000, 'erstes Bild'))); await b.bis(() => b.zustand === 'jagd' && b.letztesBild);
+  const t = L.t, W = L.wesen, pa = L.spieler.get(a.id), pb = L.spieler.get(b.id), pc = L.spieler.get(c.id), h = L.welt.haeuser[0], tr = h.tuer;
+  assert.equal(a.anfang.bestie, b.id); assert.equal(L.jaeger.length, 2); assert(!b.ich, 'der Bigfoot steht nicht bei den Jägern'); assert(L.zeit <= G.BESTIE.zeit); assert(Math.hypot(b.anfang.du.x - t.x, b.anfang.du.z - t.z) < 1);
+  /* Der Spieler meldet, wo der Bigfoot steht. Der Rechner denkt nicht mehr mit. */
+  const B = { x: t.x, z: t.z, blick: 0, v: 0 }, takt = setInterval(() => { b.senden('p', B.x, B.z, B.blick, 0, 2, B.v, 0, 0, 0.4); a.melde(0); c.melde(0); }, 50), setz = (x, z, blick = 0) => { t.x = B.x = x; t.z = B.z = z; B.blick = blick; t.w = blick + Math.PI; t.spiel = 3; };
+  try {
+    await b.bis(() => W.lenker === pb, 3000, 'er lenkt'); const o = L.welt.freierPunkt(Math.random, 40, 0, 4, 20); setz(o.x, o.z); pa.x = a.x = o.x + 60; pc.x = c.x = o.x + 60; await warte(150);
+    B.x += 0.8; B.v = 4; await b.bis(() => Math.abs(t.x - B.x) < 0.01 && t.v === 4, 2000, 'er läuft'); B.x += 60; await b.bis(() => b.hat('zurueck'), 2000, 'kein Sprung'); assert(Math.abs(t.x - o.x - 0.8) < 0.01); B.x = t.x;
+    await a.bis(() => a.hat('tritt'), 3000, 'er hinterlässt Spuren'); assert.equal(t.zustand, 'wandern'); B.v = 0;
+    /* Zuschlagen: Der Jäger vor ihm wird gepackt und verliert ein Herz. Schießt ein anderer, kommt er frei. */
+    pa.x = a.x = t.x; pa.z = a.z = t.z - 2; pa.schonung = 0; b.senden('q', 1); b.senden('q', 1); await a.bis(() => a.hat('packen') && t.zustand === 'packen', 2000, 'gepackt'); assert.equal(a.ereignisse.filter(q => q[0] === 'hieb').length, 1, 'nicht doppelt');
+    await a.bis(() => a.hat('autsch') && t.zustand === 'wandern', 3000, 'losgelassen'); assert.equal(pa.herzen, 2);
+    pa.schonung = 0; t.hiebBis = 0; b.senden('q', 1); await a.bis(() => t.zustand === 'packen', 2000, 'noch einmal'); const leben = t.leben; assert(W.getroffen(pc, 1, false)); assert(t.leben < leben); await a.bis(() => a.hat('befreit') && t.zustand === 'taumeln', 2000, 'befreit');
+    B.x += 1; await warte(200); assert(Math.abs(t.x - B.x) > 0.5, 'taumelnd läuft er nicht'); B.x = t.x; await a.bis(() => t.zustand === 'wandern', 3000, 'weiter'); assert.equal(pa.herzen, 2);
+    /* Brüllen und Wittern */
+    b.senden('q', 2); b.senden('q', 2); await a.bis(() => a.hat('schreck') && a.hat('lampeAus') && t.zustand === 'drohen', 2000, 'Brüllen'); await a.bis(() => t.zustand === 'wandern', 3000); assert.equal(a.ereignisse.filter(q => q[0] === 'schreck').length, 1); assert(!c.hat('schreck'), 'weit weg hört man nur');
+    b.senden('q', 3); await b.bis(() => b.hat('witterung'), 2000, 'Wittern'); const wi = b.ereignisse.find(q => q[0] === 'witterung'); assert.equal(wi[1].length, 2); assert(!a.hat('witterung'));
+    /* Durch die geschlossene Tür kommt er nicht. Zwei Schläge, dann ist sie offen. */
+    pa.x = a.x = h.x; pa.z = a.z = h.z; tr.zu = true; tr.hp = 2; tr.block.aus = false; setz(tr.ax, tr.az, Math.atan2(tr.x - tr.ax, tr.z - tr.az) - Math.PI); await warte(150); const n0 = b.ereignisse.filter(q => q[0] === 'zurueck').length;
+    B.x = tr.ix; B.z = tr.iz; await b.bis(() => b.ereignisse.filter(q => q[0] === 'zurueck').length > n0, 2000, 'Tür hält ihn auf'); assert(!h.innen(t.x, t.z)); B.x = t.x; B.z = t.z;
+    t.hiebBis = 0; b.senden('q', 1); await a.bis(() => a.hat('tuerHaelt') && tr.hp === 1, 2000, 'erster Schlag'); b.senden('q', 1); await warte(150); assert.equal(tr.hp, 1, 'Pause zwischen den Schlägen'); t.hiebBis = 0; b.senden('q', 1); await a.bis(() => tr.kaputt && !tr.zu, 2000, 'Tür kaputt');
+    B.x = tr.ix; B.z = tr.iz; await b.bis(() => h.innen(t.x, t.z), 2000, 'jetzt kommt er rein');
+    /* Im Schrank findet er den Jäger nur, wenn er davor steht und zuschlägt */
+    a.senden('i', 0, 3); await a.bis(() => h.schrank.wer === a.id, 2000, 'im Schrank'); pa.schonung = 0; setz(h.schrank.vor[0], h.schrank.vor[1], Math.atan2(h.schrank.x - h.schrank.vor[0], h.schrank.z - h.schrank.vor[1]) - Math.PI); t.hiebBis = 0; b.senden('q', 1);
+    await a.bis(() => h.schrank.wer === -1 && t.zustand === 'packen', 2000, 'aus dem Schrank gezerrt'); await a.bis(() => t.zustand === 'wandern' && pa.herzen === 1, 3000);
+    /* Netz und Fackel */
+    setz(o.x, o.z); pa.x = a.x = o.x + 60; await warte(120); W.netzLegen(t.x + 0.5, t.z); await a.bis(() => t.zustand === 'falle' && a.hat('fallZu'), 2000, 'im Netz'); B.x += 1; await warte(200); assert(Math.abs(t.x - o.x) < 0.01); B.x = t.x; t.zt = 0.1; await a.bis(() => t.zustand === 'wandern', 2000);
+    W.fackelAn(t.x + 3, t.z); await b.bis(() => b.ereignisse.some(q => q[0] === 'blind' && q[1] === 1), 2000, 'geblendet'); pc.x = c.x = t.x; pc.z = c.z = t.z - 2; pc.schonung = 0; t.hiebBis = 0; b.senden('q', 1); await b.bis(() => b.ereignisse.some(q => q[0] === 'hinweis' && /blendet/.test(q[1])), 2000); assert.equal(t.zustand, 'wandern'); assert(!c.ereignisse.some(q => q[0] === 'packen' && q[1] === c.id));
+    /* Betäubt und markiert: Die Jäger gewinnen */
+    W.fackeln.length = 0; t.hartBis = 0; W.getroffen(pc, 999, false); await a.bis(() => t.zustand === 'betaeubt', 2000); B.x += 1; await warte(150); assert(Math.abs(t.x - B.x) > 0.5); c.senden('x'); await b.bis(() => b.zustand === 'ende', 3000, 'Ende'); assert.equal(b.grund, 'sieg'); assert.equal(b.ergebnis.bestie, b.id); assert.equal(L.lenker, null);
+  } finally { clearInterval(takt); } zu(l);
+});
+fall('Bigfoot-Spieler: allein geht es nicht, geht er weg, denkt das Wesen wieder selbst, und liegen alle Jäger, gewinnt er', async () => {
+  const e = neuer(); await e.rein('neu', 0, brief(0)); e.senden('bestie', e.id); await e.bis(() => e.stand?.bestie === e.id); e.senden('los'); await e.bis(() => e.ich, 6000, 'allein jagt man selbst'); assert.equal(lobbys.get(e.code).lenker, null); assert.equal(e.anfang.bestie, -1); e.schluss();
+  const l = await gruppe(3), [a, b, c] = l, L = lobbys.get(a.code); a.senden('bestie', c.id); await a.bis(() => a.stand.bestie === c.id); a.senden('los'); await Promise.all([a, b].map(s => s.bis(() => s.ich, 6000))); await c.bis(() => c.zustand === 'jagd' && c.letztesBild);
+  const t = L.t, W = L.wesen, pc = L.spieler.get(c.id), takt = setInterval(() => { c.senden('p', t.x, t.z, 0, 0, 2, 0, 0, 0, 0.4); a.melde(0); b.melde(0); }, 50);
+  try {
+    await c.bis(() => W.lenker === pc, 3000); assert.equal(L.jaeger.length, 2); const max = t.max;
+    /* Ein vierter kommt mitten in der Jagd dazu: Er ist Jäger */
+    const d = neuer(); await d.rein('rein', a.code, brief(3)); await d.bis(() => d.ich, 6000); assert.equal(L.jaeger.length, 3); assert.equal(d.anfang.bestie, c.id); assert(t.max > max, 'mehr Jäger, zäherer Bigfoot'); d.senden('raus'); await warte(80); assert.equal(L.jaeger.length, 2);
+    /* Alle Jäger am Boden: Der Bigfoot hat gewonnen */
+    for (const p of L.jaeger) { p.herzen = 0; L.ereignis('ko', p.id); } await c.bis(() => c.zustand === 'ende', 5000, 'gewonnen'); assert.equal(c.grund, 'ko'); assert.equal(c.ergebnis.bestie, c.id);
+    /* Nächste Runde: Der Bigfoot-Spieler geht mittendrin, der Rechner übernimmt, die Lobby merkt es sich */
+    await a.bis(() => a.stand && !a.stand.laeuft); assert.equal(L.bestie, c.id); a.zustand = b.zustand = c.zustand = 'lager'; a.ich = b.ich = null; c.letztesBild = 0; a.senden('los'); await Promise.all([a, b].map(s => s.bis(() => s.ich, 6000))); await c.bis(() => c.zustand === 'jagd' && c.letztesBild); await c.bis(() => L.wesen.lenker === pc, 3000);
+    c.senden('raus'); await a.bis(() => a.ereignisse.some(q => q[0] === 'melden' && /selbst/.test(q[1])), 3000, 'Rechner übernimmt'); assert.equal(L.wesen.lenker, null); assert.equal(L.lenker, null); assert.equal(L.bestie, -1); await warte(400); assert.equal(L.zustand, 'jagd');
+  } finally { clearInterval(takt); } zu(l);
+});
 fall('Unsinn im Steckbrief schadet nicht', async () => { const a = neuer(); await a.rein('neu', -5, { name: ['<b>', 1e9], eigen: { toString: 1 }, figur: 'x', stufen: [99, -1, null, 'a', {}, [], 2.5] }); await a.bis(() => a.stand); assert.deepEqual(a.stand.spieler, [[a.id, 0, 0, 0, 0, '']]); const p = lobbys.get(a.code).spieler.get(a.id); for (const k in p.werte) assert(p.werte[k] === undefined || Number.isFinite(p.werte[k]), k); a.senden('ich', null); a.senden('ich', brief(7)); await a.bis(() => a.stand.spieler[0][3] === 7); a.schluss(); });
 fall('Eigenschaften statt Nummern bringen nichts durcheinander, zwei Fenster streiten nicht', async () => {
   const a = neuer(); await a.rein('neu', 'length', { name: ['length', 'map'], figur: 'constructor', stufen: 'ab' }); await a.bis(() => a.stand); assert.deepEqual([a.stand.revier, ...a.stand.spieler[0]], [0, a.id, 0, 0, 0, 0, '']); a.senden('revier', 'map'); a.senden('los'); await a.bis(() => a.ich); for (const m of [['z', 'map'], ['w', 'length'], ['constructor', 1], ['hasOwnProperty', 'x'], ['f', {}], ['h', 'x']]) a.senden(...m); await warte(80); assert.equal(a.zustand, 'jagd'); assert(!a.hat('zuruf'));
