@@ -343,17 +343,64 @@ function zottel(n, z, o) {
   }
 }
 
-function fellGlied(n, z, laenge, radien, dunkel, hell, sz = 1) {
-  const l = radien.length - 1;
-  for (let i = l - 1; i >= 0; i--) {
-    zottel(n, z, { y0: -laenge * (i / l) + 0.03, r0: radien[i] * 0.82, y1: -laenge * ((i + 1) / l) - 0.05, r1: radien[i + 1], k: 7, sz,
-      dunkel, hell, deckel: i === 0 ? 0.07 : 0 });
+/* Wie Netz, aber mit weichen Schatten: Nachbarflächen gehen ineinander über, und Strähnen bringen ihre Richtung selbst mit */
+class Weich extends Netz {
+  constructor() { super(); this.n = []; this.glatt = true; }
+  dreieck(a, b, c, fa, fb = fa, fc = fa) { super.dreieck(a, b, c, fa, fb, fc); const g = this.glatt ? 1 : null; this.n.push(g, g, g); }
+  form(geo, farbe, m, glatt = true) { const i = this.p.length / 3; super.form(geo, farbe, m); for (let q = this.p.length / 3; q > i; q--) this.n.push(glatt ? 1 : null); return this; }
+  straehne(a, b, c, nrm, fa, fb, fc) { super.dreieck(a, b, c, fa, fb, fc); this.n.push(nrm, nrm, nrm); }
+  bau() {
+    const g = super.bau(), N = g.attributes.normal, P = this.p, n = this.n, summe = new Map(), ort = i => `${Math.round(P[i * 3] * 300)},${Math.round(P[i * 3 + 1] * 300)},${Math.round(P[i * 3 + 2] * 300)}`;
+    for (let i = 0; i < n.length; i++) if (n[i] === 1) { const k = ort(i); let q = summe.get(k); if (!q) summe.set(k, q = [0, 0, 0]); q[0] += N.getX(i); q[1] += N.getY(i); q[2] += N.getZ(i); }
+    for (let i = 0; i < n.length; i++) { const q = n[i]; if (q === 1) { const v = summe.get(ort(i)), l = Math.hypot(v[0], v[1], v[2]) || 1; N.setXYZ(i, v[0] / l, v[1] / l, v[2] / l); } else if (q) N.setXYZ(i, q[0], q[1], q[2]); }
+    return g;
   }
 }
 
+/* Ein Glied aus Ringen [y, rx, rz, cx, cz], oben und unten rund geschlossen */
+function schlauch(n, ringe, farbe, k = 9) {
+  const f = p => (typeof farbe === 'function' ? farbe(p[0], p[1], p[2]) : farbe), l = ringe.length - 1;
+  const pkt = ringe.map(([y, rx, rz = rx, cx = 0, cz = 0]) => Array.from({ length: k }, (_, q) => { const a = (q / k) * TAU; return [cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz]; }));
+  for (let i = 0; i < l; i++) {
+    const m = [((ringe[i][3] || 0) + (ringe[i + 1][3] || 0)) / 2, (ringe[i][0] + ringe[i + 1][0]) / 2, ((ringe[i][4] || 0) + (ringe[i + 1][4] || 0)) / 2];
+    for (let q = 0; q < k; q++) { const a = pkt[i][q], b = pkt[i][(q + 1) % k], c = pkt[i + 1][q], e = pkt[i + 1][(q + 1) % k]; n.aussen(m, a, b, c, f(a), f(b), f(c)); n.aussen(m, b, e, c, f(b), f(e), f(c)); }
+  }
+  for (const i of [0, l]) {
+    const [y, rx, rz = rx, cx = 0, cz = 0] = ringe[i], auf = Math.sign(y - ringe[i ? l - 1 : 1][0]) || 1, spitze = [cx, y + auf * Math.min(rx, rz) * 0.45, cz], m = [cx, y - auf * 0.05, cz];
+    for (let q = 0; q < k; q++) { const a = pkt[i][q], b = pkt[i][(q + 1) % k]; n.aussen(m, a, b, spitze, f(a), f(b), f(spitze)); }
+  }
+}
+
+/* Fell: Strähnen wachsen aus den Flächen, die das Netz schon hat (Eckpunkte von..bis). Sie fallen der Haut entlang nach unten.
+   o: dicht (pro Quadratmeter), lang, breit, ab (wie weit sie abstehen), dunkel, hell, wo(p, N) → 0..1 (wie viel Fell dort wächst), laenger(p, N) */
+function fellAuf(n, z, von, bis, o) {
+  const P = n.p, fl = [], { dicht = 240, lang = 0.2, breit = 0.045, ab = 0.3, dunkel, hell, wo, laenger, hellBis = 0.75 } = o; let summe = 0;
+  for (let i = von * 3; i < bis * 3; i += 9) {
+    const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz); if (l < 1e-7) continue; summe += l / 2; fl.push([summe, i, nx / l, ny / l, nz / l, ux, uy, uz, vx, vy, vz]);
+  }
+  for (let q = Math.round(summe * dicht); q > 0; q--) {
+    const r = z() * summe; let lo = 0, hi = fl.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (fl[m][0] < r) lo = m + 1; else hi = m; }
+    const [, i, nx, ny, nz, ux, uy, uz, vx, vy, vz] = fl[lo]; let u = z(), v = z(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const p = [P[i] + ux * u + vx * v, P[i + 1] + uy * u + vy * v, P[i + 2] + uz * u + vz * v], N = [nx, ny, nz], teil = wo ? wo(p, N) : 1; if (teil <= 0 || z() > teil) continue;
+    const L = lang * (0.55 + z() * 0.9) * (laenger ? laenger(p, N) : 1), w = breit * (0.7 + z() * 0.6);
+    /* Richtung: der Haut entlang nach unten, etwas abstehend, etwas wirr */
+    let gx = ny * nx, gy = ny * ny - 1, gz = ny * nz; const gl = Math.hypot(gx, gy, gz);
+    if (gl < 0.3) { const a = z() * TAU; gx = Math.cos(a); gy = 0; gz = Math.sin(a); } else { gx /= gl; gy /= gl; gz /= gl; }
+    let dx = gx + nx * ab + (z() - 0.5) * 0.5, dy = gy + ny * ab - 0.3, dz = gz + nz * ab + (z() - 0.5) * 0.5; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+    let sx = dy * nz - dz * ny, sy = dz * nx - dx * nz, sz = dx * ny - dy * nx, sl = Math.hypot(sx, sy, sz); if (sl < 0.2) { sx = 1; sy = 0; sz = 0; sl = 1; } sx *= w / 2 / sl; sy *= w / 2 / sl; sz *= w / 2 / sl;
+    const wx = p[0] - nx * 0.012, wy = p[1] - ny * 0.012, wz = p[2] - nz * 0.012, mx = p[0] + dx * L * 0.5 + nx * L * 0.16, my = p[1] + dy * L * 0.5 + ny * L * 0.16, mz = p[2] + dz * L * 0.5 + nz * L * 0.16;
+    const rl = [wx - sx, wy - sy, wz - sz], rr = [wx + sx, wy + sy, wz + sz], ml = [mx - sx * 0.62, my - sy * 0.62, mz - sz * 0.62], mr = [mx + sx * 0.62, my + sy * 0.62, mz + sz * 0.62], sp = [p[0] + dx * L, p[1] + dy * L, p[2] + dz * L];
+    const hl = Math.hypot(nx, ny + 0.25, nz), nn = [nx / hl, (ny + 0.25) / hl, nz / hl], t = z(), fw = dunkel.clone().multiplyScalar(0.62 + z() * 0.25), fs = dunkel.clone().lerp(hell, hellBis * (0.2 + 0.8 * t)), fm = fw.clone().lerp(fs, 0.5);
+    n.straehne(rl, rr, ml, nn, fw, fw, fm); n.straehne(rr, mr, ml, nn, fw, fm, fm); n.straehne(ml, mr, sp, nn, fm, fm, fs);
+  }
+}
+
+/* o.bau macht jedes Wesen anders: schlank, arme (Länge), fell (Länge), dicht, breit (Strähnen), schulter, bauch, grau (Rücken), narbe, blind */
 function baueBestie(o) {
-  const z = wuerfel(77), d = F(o.fell[0]), h = F(o.fell[1]), haut = F(o.haut), hautD = F(o.haut).multiplyScalar(0.6);
-  const fell = stoff({ side: T.DoubleSide }), teile = [];
+  const z = wuerfel(77), b = o.bau || {}, S = b.schlank || 1, AL = b.arme || 1, FL = b.fell || 1, FD = (b.dicht || 1) * (FEIN.an ? 1 : 0.6), FB = b.breit || 1, SCH = b.schulter || 1, BA = b.bauch || 1;
+  const d = F(o.fell[0]), h = F(o.fell[1]), grund = F(o.fell[0]).multiplyScalar(0.72), haut = F(o.haut).multiplyScalar(0.82), hautD = F(o.haut).multiplyScalar(0.42), schwarz = F('#0b0706'), zahn = F('#cdbd8c'), zahnD = F('#8f7c52'), nagel = F('#15100d');
+  const fell = stoff({ side: T.DoubleSide, flatShading: false }), teile = [];
   const teil = (n, vater, x, y, zz) => {
     const g = new T.Group(); g.position.set(x, y, zz);
     if (n) { const m = new T.Mesh(n.bau(), fell); m.userData.stoff = fell; teile.push(m); g.add(m); }
@@ -362,75 +409,100 @@ function baueBestie(o) {
   const wurzel = new T.Group(), k = { wurzel };
   k.koerper = new T.Group(); wurzel.add(k.koerper);
   k.koerper.scale.setScalar(o.groesse);
+  const kugel = (n, f, x, y, zz, sx, sy, sz, rx = 0, fein = 2, rz = 0) => n.form(knolle(fein), f, matrix(x, y, zz, rx, 0, rz, sx, sy, sz));
+  const pelz = (n, von, q = {}) => fellAuf(n, z, von, n.p.length / 3, { dunkel: d, hell: h, ...q, dicht: (q.dicht || 220) * FD, lang: (q.lang || 0.2) * FL, breit: (q.breit || 0.045) * FB });
 
-  let n = new Netz();
-  n.form(knolle(1), d, matrix(0, 0.02, 0, 0, 0, 0, 0.32, 0.26, 0.26));
-  zottel(n, z, { y0: 0.14, r0: 0.36, y1: -0.3, r1: 0.4, k: 10, sz: 0.8, dunkel: d, hell: h });
+  /* Becken */
+  let n = new Weich();
+  kugel(n, grund, 0, 0, -0.02, 0.36 * S, 0.27, 0.27 * S);
+  pelz(n, 0, { lang: 0.14, dicht: 200, ab: 0.16 });
   k.huefte = teil(n, k.koerper, 0, 1.18, 0);
 
-  n = new Netz();
-  n.form(knolle(1), d, matrix(0, 0.52, 0.1, 0.16, 0, 0, 0.46, 0.58, 0.32));
-  const prof = [[1.06, 0.3, 0.24], [0.9, 0.5, 0.17], [0.66, 0.56, 0.12], [0.42, 0.53, 0.07], [0.18, 0.46, 0.02], [-0.1, 0.42, 0]];
-  for (let i = prof.length - 2; i >= 0; i--) {
-    const [y0, r0, c0] = prof[i], [y1, r1, c1] = prof[i + 1];
-    zottel(n, z, { y0: y0 + 0.03, r0: r0 * 0.9, y1, r1, k: 11, sz: 0.68, cz0: c0, cz1: c1, dunkel: d, hell: h, deckel: i === 0 ? 0.08 : 0 });
-  }
-  if (o.moos) {
-    const m = F(o.moos), md = F(o.moos).multiplyScalar(0.55);
-    zottel(n, z, { y0: 1.12, r0: 0.34, y1: 0.72, r1: 0.62, k: 8, sz: 0.7, cz0: 0.2, cz1: 0.12, dunkel: md, hell: m, deckel: 0.05 });
-  }
+  /* Rumpf: breite Schultern, Buckel, nach vorn geneigt. Die Brust ist fast kahl, wie bei einem Gorilla. */
+  n = new Weich();
+  const kahl = (x, y, zz) => zz > 0.2 && y > 0.5 && y < 0.92 && Math.abs(x) < 0.3 * S;
+  schlauch(n, [[-0.1, 0.32 * S, 0.24 * S, 0, 0], [0.16, 0.36 * S * BA, 0.3 * S * BA, 0, 0.04], [0.42, 0.42 * S, 0.31 * S, 0, 0.07], [0.66, 0.5 * S * SCH, 0.33 * S, 0, 0.11], [0.88, 0.55 * S * SCH, 0.31 * S, 0, 0.16], [1.03, 0.44 * S * SCH, 0.27 * S, 0, 0.2], [1.15, 0.22, 0.2, 0, 0.25]], (x, y, zz) => (kahl(x, y, zz) ? hautD : grund), 12);
+  kugel(n, grund, 0, 0.93, 0.0, 0.4 * S * SCH, 0.25, 0.25, 0.25);
+  for (const q of [-1, 1]) kugel(n, grund, q * 0.5 * S * SCH, 0.9, 0.14, 0.19, 0.2, 0.2);
+  kugel(n, grund, 0, 1.07, 0.13, 0.3 * S, 0.2, 0.24);
+  const oben = n.p.length / 3, ruecken = (p, N) => N[2] < -0.15 && p[1] > 0.3;
+  pelz(n, 0, { lang: 0.14, dicht: 230, ab: 0.16, wo: (p, N) => (kahl(p[0], p[1], p[2]) ? 0.15 : b.grau && ruecken(p, N) ? 1 - b.grau : 1), laenger: (p, N) => (p[1] > 0.82 || N[2] < -0.3 ? 1.6 : 1) });
+  if (b.grau) fellAuf(n, z, 0, oben, { dunkel: F('#6f7275'), hell: F('#c9ccd0'), dicht: 230 * FD * b.grau, lang: 0.2 * FL, breit: 0.045 * FB, ab: 0.16, wo: (p, N) => (ruecken(p, N) ? 1 : 0) });
+  if (o.moos) fellAuf(n, z, 0, oben, { dunkel: F(o.moos).multiplyScalar(0.28), hell: F(o.moos).multiplyScalar(0.62), dicht: 18, lang: 0.4, breit: 0.04, ab: 0.12, wo: p => (p[1] > 0.7 ? 1 : 0.15) });
   k.rumpf = teil(n, k.huefte, 0, 0.06, 0);
 
-  n = new Netz();
-  n.form(knolle(1), d, matrix(0, 0.05, 0, 0, 0, 0, 0.23, 0.28, 0.25));
-  zottel(n, z, { y0: 0.26, r0: 0.2, y1: -0.02, r1: 0.29, k: 9, sz: 0.95, cz0: -0.02, cz1: -0.05, dunkel: d, hell: h });
-  zottel(n, z, { y0: 0.42, r0: 0.05, y1: 0.2, r1: 0.23, k: 8, sz: 0.95, cz0: -0.05, cz1: -0.03, dunkel: d, hell: h, deckel: 0.05 });
-  zottel(n, z, { y0: 0.02, r0: 0.24, y1: -0.34, r1: 0.3, k: 9, sz: 0.8, cz0: -0.06, cz1: -0.05, dunkel: d, hell: h });
-  n.form(knolle(1), haut, matrix(0, 0.03, 0.16, 0, 0, 0, 0.18, 0.18, 0.12));
-  n.form(knolle(1), (x, y) => (y < -0.3 ? hautD : haut), matrix(0, -0.09, 0.22, 0, 0, 0, 0.14, 0.085, 0.1));
-  n.form(knolle(0), hautD, matrix(0, -0.015, 0.285, 0, 0, 0, 0.062, 0.042, 0.045));
-  n.form(kasten(0.36, 0.075, 0.12), d, matrix(0, 0.115, 0.235, 0.25, 0, 0));
-  const braue = F(o.fell[0]).multiplyScalar(0.4);
-  n.form(kasten(0.17, 0.06, 0.1), braue, matrix(-0.095, 0.128, 0.275, 0.2, 0, -0.42));
-  n.form(kasten(0.17, 0.06, 0.1), braue, matrix(0.095, 0.128, 0.275, 0.2, 0, 0.42));
-  n.form(kasten(0.17, 0.03, 0.05), F('#3a0f12'), matrix(0, -0.165, 0.25));
-  for (const [x, l] of [[-0.075, 0.05], [-0.05, 0.095], [-0.018, 0.045], [0.018, 0.045], [0.05, 0.095], [0.075, 0.05]]) n.form(new T.ConeGeometry(0.014, l, 4), F('#e9dcb8'), matrix(x, -0.15 - l / 2, 0.298 - Math.abs(x) * 0.35, Math.PI, 0, 0));
+  /* Kopf: spitzer Schädel, langes hageres Gesicht, schwerer Brauenwulst über tiefen Augenhöhlen */
+  n = new Weich();
+  kugel(n, grund, 0, 0.1, -0.04, 0.19, 0.21, 0.23);
+  kugel(n, grund, 0, 0.28, -0.1, 0.1, 0.17, 0.16, -0.35);
+  kugel(n, grund, 0, -0.08, 0.03, 0.175, 0.15, 0.17);
+  const schaedel = n.p.length / 3, gesicht = p => p[2] > 0.1 && Math.abs(p[0]) < 0.15 && p[1] < 0.15 && p[1] > -0.26;
+  pelz(n, 0, { lang: 0.1, dicht: 360, breit: 0.032, ab: 0.2, wo: p => (gesicht(p) ? 0 : 1), laenger: p => (p[1] < -0.02 ? 1.7 : p[1] > 0.3 ? 0.7 : 1) });
+  if (o.moos) fellAuf(n, z, 0, schaedel, { dunkel: F(o.moos).multiplyScalar(0.28), hell: F(o.moos).multiplyScalar(0.62), dicht: 22, lang: 0.28, breit: 0.035, ab: 0.1, wo: p => (gesicht(p) || p[1] < 0.1 ? 0 : 1) });
+  const tief = F(o.haut).multiplyScalar(0.3), rachen = F('#1a0608'), fleisch = F('#4a1719'), spitz = (x, l, y, zz, hoch, dick = 0.012) => n.form(new T.ConeGeometry(dick, l, 5), (a, c) => (c * hoch < -l * 0.2 ? zahn : zahnD), matrix(x, y + (hoch ? l / 2 : -l / 2), zz, hoch ? 0 : Math.PI, 0, x * (hoch ? -0.9 : 0.9)), false);
+  kugel(n, (x, y) => (y > 0.2 || y < -0.5 ? hautD : haut), 0, -0.03, 0.15, 0.142, 0.215, 0.112);
+  for (const q of [-1, 1]) {
+    kugel(n, schwarz, q * 0.066, 0.045, 0.224, 0.05, 0.04, 0.042, 0, 1);
+    kugel(n, hautD, q * 0.11, -0.012, 0.19, 0.04, 0.026, 0.05, 0, 1);
+    kugel(n, tief, q * 0.1, -0.085, 0.178, 0.04, 0.07, 0.045, 0, 1);
+    kugel(n, hautD, q * 0.072, 0.098, 0.242, 0.098, 0.04, 0.068, 0.15, 1, -q * 0.3);
+    kugel(n, hautD, q * 0.19, 0.04, 0.0, 0.024, 0.05, 0.036, 0, 1);
+    kugel(n, schwarz, q * 0.02, -0.062, 0.29, 0.012, 0.007, 0.008, 0, 0);
+  }
+  kugel(n, haut, 0, 0.0, 0.258, 0.028, 0.07, 0.03, 0, 1);
+  kugel(n, haut, 0, -0.052, 0.266, 0.05, 0.028, 0.03, 0, 1);
+  kugel(n, (x, y) => (y < -0.2 ? hautD : haut), 0, -0.122, 0.226, 0.1, 0.05, 0.086, 0, 1);
+  /* Der Mund ist ein schmaler Spalt. Reißt er ihn auf, sieht man den Rachen und lange, schiefe Zähne. */
+  n.form(kasten(0.13, 0.012, 0.04), schwarz, matrix(0, -0.168, 0.272), false);
+  n.form(kasten(0.15, 0.06, 0.13), rachen, matrix(0, -0.178, 0.185), false);
+  n.form(kasten(0.13, 0.018, 0.03), fleisch, matrix(0, -0.158, 0.262), false);
+  for (const [x, l] of [[-0.058, 0.082], [-0.038, 0.036], [-0.02, 0.046], [-0.003, 0.034], [0.016, 0.044], [0.035, 0.03], [0.057, 0.086]]) spitz(x, l, -0.16, 0.272 - Math.abs(x) * 0.55, 0, Math.abs(x) > 0.05 ? 0.014 : 0.011);
+  if (b.narbe) n.form(kasten(0.006, 0.22, 0.012), F(o.haut).lerp(F('#b08a80'), 0.3), matrix(-0.06, 0.04, 0.27, 0.22, 0, 0.4), false);
   k.kopf = teil(n, k.rumpf, 0, 1.12, 0.36);
 
-  n = new Netz();
-  n.form(knolle(1), hautD, matrix(0, -0.02, 0.1, 0, 0, 0, 0.125, 0.045, 0.1));
-  n.form(kasten(0.17, 0.03, 0.12), F('#4a0d12'), matrix(0, 0.012, 0.1));
-  for (const [x, l] of [[-0.062, 0.075], [-0.03, 0.04], [0, 0.04], [0.03, 0.04], [0.062, 0.075]]) n.form(new T.ConeGeometry(0.013, l, 4), F('#e9dcb8'), matrix(x, 0.02 + l / 2, 0.175 - Math.abs(x) * 0.35));
-  zottel(n, z, { y0: 0, r0: 0.12, y1: -0.2, r1: 0.12, k: 6, sz: 0.7, cz0: 0.08, cz1: 0.12, dunkel: d, hell: h });
+  /* Unterkiefer mit Bart, Zunge und unteren Zähnen */
+  n = new Weich();
+  kugel(n, grund, 0, -0.05, 0.04, 0.1, 0.05, 0.09, 0, 1);
+  pelz(n, 0, { lang: 0.16, dicht: 420, breit: 0.032, wo: (p, N) => (N[1] < 0.2 ? 1 : 0) });
+  kugel(n, (x, y) => (y > 0.3 ? haut : hautD), 0, -0.036, 0.082, 0.096, 0.048, 0.104, 0, 1);
+  kugel(n, fleisch, 0, 0.004, 0.07, 0.045, 0.014, 0.075, 0, 1);
+  for (const [x, l] of [[-0.05, 0.066], [-0.03, 0.03], [-0.011, 0.036], [0.01, 0.028], [0.03, 0.034], [0.05, 0.07]]) spitz(x, l, 0.002, 0.152 - Math.abs(x) * 0.55, 1, Math.abs(x) > 0.045 ? 0.013 : 0.01);
   k.kiefer = teil(n, k.kopf, 0, -0.17, 0.12);
 
-  const auge = new T.MeshBasicMaterial({ color: o.auge });
+  /* Augen: zwei kleine helle Punkte tief in den dunklen Höhlen. Im Dunkeln leuchten sie zurück. */
+  const auge = new T.MeshBasicMaterial({ color: o.auge }), trueb = new T.MeshBasicMaterial({ color: '#7f898c' });
   k.augen = [];
-  for (const x of [-0.075, 0.075]) {
-    const a = new T.Mesh(new T.SphereGeometry(0.027, 8, 6), auge); a.position.set(x, 0.05, 0.268); k.kopf.add(a); k.augen.push(a);
-    const p = new T.Mesh(new T.SphereGeometry(0.013, 6, 5), new T.MeshBasicMaterial({ color: '#150a05' })); p.position.set(x, 0.05, 0.287); p.scale.set(0.42, 1.25, 1); k.kopf.add(p);
-  }
+  for (const x of [-0.066, 0.066]) { const a = new T.Mesh(new T.SphereGeometry(0.012, 8, 6), b.blind && x < 0 ? trueb : auge); a.position.set(x, 0.043, 0.258); k.kopf.add(a); k.augen.push(a); }
 
+  const sx = 0.52 * S * SCH, haarig = q => (x, y) => (y > 0.2 ? grund : q);
   for (const s of [-1, 1]) {
     const q = s < 0 ? 'L' : 'R';
-    n = new Netz(); fellGlied(n, z, 0.6, [0.2, 0.2, 0.17, 0.15], d, h);
-    k['arm' + q] = teil(n, k.rumpf, s * 0.52, 0.86, 0.14);
-    n = new Netz(); fellGlied(n, z, 0.56, [0.15, 0.17, 0.16, 0.11], d, h);
-    k['elle' + q] = teil(n, k['arm' + q], 0, -0.58, 0);
-    n = new Netz();
-    n.form(kasten(0.1, 0.18, 0.16), hautD, matrix(0, -0.08, 0));
-    for (let i = 0; i < 4; i++) n.form(kasten(0.05, 0.17, 0.036), haut, matrix(-s * 0.015, -0.23, -0.06 + i * 0.041, 0, 0, s * 0.14)), n.form(new T.ConeGeometry(0.017, 0.1, 4), F('#17100d'), matrix(-s * 0.032, -0.355, -0.06 + i * 0.041, Math.PI, 0, s * 0.14));
-    n.form(kasten(0.045, 0.12, 0.04), haut, matrix(-s * 0.03, -0.1, 0.1, -0.7, 0, 0));
-    k['hand' + q] = teil(n, k['elle' + q], 0, -0.52, 0);
+    /* Arme: lang, bis zu den Knien, mit zotteligen Unterarmen */
+    n = new Weich(); schlauch(n, [[0.06, 0.17 * S], [-0.16 * AL, 0.185 * S], [-0.4 * AL, 0.15 * S], [-0.6 * AL, 0.13 * S]], grund); pelz(n, 0, { lang: 0.14, ab: 0.18, dicht: 230 });
+    k['arm' + q] = teil(n, k.rumpf, s * sx, 0.86, 0.14);
+    n = new Weich(); schlauch(n, [[0.04, 0.13 * S], [-0.16 * AL, 0.15 * S], [-0.38 * AL, 0.12 * S], [-0.54 * AL, 0.09 * S]], grund); pelz(n, 0, { lang: 0.2, ab: 0.22, dicht: 250 });
+    k['elle' + q] = teil(n, k['arm' + q], 0, -0.58 * AL, 0);
+    n = new Weich();
+    kugel(n, grund, s * 0.02, -0.07, 0, 0.05, 0.1, 0.085, 0, 1); pelz(n, 0, { lang: 0.1, dicht: 300, breit: 0.03, wo: (p, N) => (N[0] * s > 0.1 ? 1 : 0) });
+    kugel(n, hautD, 0, -0.09, 0, 0.05, 0.105, 0.088, 0, 1);
+    for (let i = 0; i < 4; i++) {
+      const fz = -0.062 + i * 0.041, kurz = i === 0 || i === 3 ? 0.86 : 1;
+      n.form(walze(0.021, 0.018, 0.12 * kurz, 6), haut, matrix(-s * 0.012, -0.2 * kurz - 0.02, fz, 0, 0, s * 0.12));
+      n.form(walze(0.017, 0.012, 0.1 * kurz, 6), haut, matrix(-s * 0.04, -0.3 * kurz - 0.025, fz, 0, 0, s * 0.42));
+      n.form(kasten(0.012, 0.03, 0.022), nagel, matrix(-s * 0.066, -0.34 * kurz - 0.028, fz, 0, 0, s * 0.42), false);
+    }
+    n.form(walze(0.022, 0.015, 0.12, 6), haut, matrix(-s * 0.03, -0.11, 0.11, -0.75, 0, s * 0.2));
+    k['hand' + q] = teil(n, k['elle' + q], 0, -0.52 * AL, 0);
 
-    n = new Netz(); fellGlied(n, z, 0.58, [0.24, 0.25, 0.21, 0.17], d, h);
-    k['bein' + q] = teil(n, k.huefte, s * 0.2, -0.04, 0);
-    n = new Netz(); fellGlied(n, z, 0.5, [0.17, 0.19, 0.18, 0.15], d, h);
+    /* Beine: kurz und kräftig, die Knie leicht gebeugt */
+    n = new Weich(); schlauch(n, [[0.05, 0.22 * S], [-0.2, 0.245 * S], [-0.42, 0.19 * S], [-0.58, 0.16 * S]], grund); pelz(n, 0, { lang: 0.13, ab: 0.16, dicht: 230 });
+    k['bein' + q] = teil(n, k.huefte, s * 0.2 * S, -0.04, 0);
+    n = new Weich(); schlauch(n, [[0.03, 0.16 * S], [-0.16, 0.18 * S, 0.19 * S, 0, -0.015], [-0.38, 0.13 * S], [-0.52, 0.11 * S]], grund); pelz(n, 0, { lang: 0.14, ab: 0.18, dicht: 230 });
     k['wade' + q] = teil(n, k['bein' + q], 0, -0.56, 0);
-    n = new Netz();
-    n.form(kasten(0.2, 0.11, 0.46), haut, matrix(0, -0.03, 0.1));
-    zottel(n, z, { y0: 0.1, r0: 0.12, y1: 0.0, r1: 0.16, k: 6, sz: 1.3, cz0: 0.02, dunkel: d, hell: h });
-    for (let i = 0; i < 5; i++) n.form(knolle(0), hautD, matrix(-s * 0.08 + s * i * 0.04, -0.04, 0.35 - i * 0.018, 0, 0, 0, i === 0 ? 0.045 : 0.032));
+    n = new Weich();
+    kugel(n, grund, 0, 0.03, 0.02, 0.115, 0.07, 0.15, 0, 1); pelz(n, 0, { lang: 0.11, dicht: 260, wo: (p, N) => (N[1] > -0.2 ? 1 : 0) });
+    kugel(n, haarig(haut), 0, -0.03, 0.1, 0.108, 0.058, 0.245, 0, 2);
+    for (let i = 0; i < 5; i++) kugel(n, hautD, -s * 0.078 + s * i * 0.04, -0.045, 0.335 - i * 0.02, i === 0 ? 0.04 : 0.028, i === 0 ? 0.034 : 0.026, i === 0 ? 0.052 : 0.04, 0, 0);
     k['fuss' + q] = teil(n, k['wade' + q], 0, -0.5, 0);
   }
   k.teile = teile;
@@ -450,7 +522,7 @@ function bewegeBestie(k, zeit, dt, v, blick, nick) {
     k['wade' + q].rotation.x = misch(0.18 + heb * misch(0.75, 1.35, rennen) * gehen, 0.42, sitz);
     k['fuss' + q].rotation.x = misch(-0.12 + vor * amp * 0.4 - heb * 0.25 * gehen, -0.2, sitz);
     const seite = q === 'L' ? 1 : -1, wurfArm = q === 'R' ? wu : 0;
-    let ax = vor * amp * 0.95 - 0.12 + atem, az = -seite * (0.1 + 0.05 * rennen), el = -0.28 - Math.max(0, -vor) * 0.5 * amp - rennen * 0.5;
+    let ax = vor * amp * 0.95 - 0.16 + atem, az = -seite * (0.17 + 0.05 * rennen), el = -0.34 - Math.max(0, -vor) * 0.5 * amp - rennen * 0.5;
     ax = misch(ax, -2.5 + Math.sin(zeit * 19) * 0.05, br); az = misch(az, -seite * 0.62, br); el = misch(el, -0.55, br);
     ax = misch(ax, -2.9, wurfArm); el = misch(el, -0.7, wurfArm);
     ax = misch(ax, -1.05 + Math.sin(zeit * 6 + (q === 'L' ? 0 : 2)) * 0.22, fr); el = misch(el, -1.5, fr);
@@ -466,7 +538,7 @@ function bewegeBestie(k, zeit, dt, v, blick, nick) {
   k.rumpf.rotation.set(misch(0.2 + rennen * 0.36 + atem + fr * 0.35 - br * 0.42 - wu * 0.25, 0.34 + atem, sitz), -Math.sin(p) * 0.24 * gehen + wu * 0.35, 0);
   const b = klemm(blick, -1.35, 1.35);
   k.rumpf.rotation.x = misch(k.rumpf.rotation.x, 0.42, pk);
-  k.kopf.rotation.set(pk > 0.02 ? misch(-0.16, -0.36 + Math.sin(zeit * 37) * 0.05, pk) : misch(-0.16 - rennen * 0.28 + nick - br * 0.35 + fr * 0.3, 0.55 + atem, sitz), misch(b, 0.2, sitz), misch(b * -0.12, 0.22, sitz));
+  k.kopf.rotation.set(pk > 0.02 ? misch(-0.16, -0.36 + Math.sin(zeit * 37) * 0.05, pk) : misch(-0.09 - rennen * 0.3 + nick - br * 0.42 + fr * 0.3 + (1 - gehen) * Math.sin(zeit * 0.31) * 0.03, 0.55 + atem, sitz), misch(b, 0.2, sitz), misch(b * -0.12 + (1 - gehen) * (0.07 + Math.sin(zeit * 0.23) * 0.05), 0.22, sitz));
   k.kiefer.rotation.x = br * (0.62 + Math.sin(zeit * 23) * 0.06) + fr * (0.2 + Math.sin(zeit * 11) * 0.18) + sitz * 0.12 + pk * (0.85 + Math.sin(zeit * 29) * 0.09);
   for (const a of k.augen) a.scale.y = sitz > 0.6 ? 0.12 : (Math.sin(zeit * 0.9) > 0.985 ? 0.1 : 1);
 }

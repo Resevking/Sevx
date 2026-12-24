@@ -178,9 +178,9 @@ function schattenSetzen(o) { o.schatten.position.set(o.x, welt.hoehe(o.x, o.z) +
 /* Zwei Augen, die im Dunkeln leuchten */
 function augenPaar(farbe) {
   const g = new T.Group(), m = new T.SpriteMaterial({ map: punktBild, color: farbe, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false });
-  for (const x of [-0.075, 0.075]) { const s = new T.Sprite(m); s.position.x = x; s.renderOrder = 3; g.add(s); } g.userData.m = m; return g;
+  for (const x of [-0.066, 0.066]) { const s = new T.Sprite(m); s.position.x = x; s.renderOrder = 3; g.add(s); } g.userData.m = m; return g;
 }
-function augenSetzen(g, d, deck, gr = 1) { g.userData.m.opacity = deck; const s = (0.12 + d * 0.0085) / gr; for (const a of g.children) a.scale.setScalar(s); g.children[0].position.x = -(g.children[1].position.x = 0.075 + d * 0.0014); g.visible = deck > 0.01; }
+function augenSetzen(g, d, deck, gr = 1) { g.userData.m.opacity = deck * klemm(d / 7, 0.3, 1); const s = (0.045 + d * 0.0095) / gr; for (const a of g.children) a.scale.setScalar(s); g.children[0].position.x = -(g.children[1].position.x = 0.066 + d * 0.0015); g.visible = deck > 0.01; }
 
 /* ---------- Welt und Wesen aufbauen ---------- */
 function weltLaden(i, seed = (Math.random() * 1e9) | 0) {
@@ -189,7 +189,7 @@ function weltLaden(i, seed = (Math.random() * 1e9) | 0) {
   welt = baueWelt(r, seed, S.set.fein); welt.nr = i;
   const k = baueBestie(r);
   tier = { o: r, k, x: 64, z: 0, w: 0, v: 0, zustand: 'menu', zt: 0, leben: r.leben, max: r.leben, aufmerk: 0, phase: 0, seite: 1, sink: 0, opfer: null }; wesen = null; lagerListe = [];
-  welt.szene.add(k.wurzel); schattenAn(tier, 1.15 * r.groesse); tier.glanz = augenPaar(r.auge); tier.glanz.position.set(0, 0.05, 0.31); k.kopf.add(tier.glanz);
+  welt.szene.add(k.wurzel); schattenAn(tier, 1.15 * r.groesse); tier.glanz = augenPaar(r.auge); tier.glanz.position.set(0, 0.04, 0.33); k.kopf.add(tier.glanz);
   welt.abdruecke = baueAbdruecke();
   thermo = false; hitze(false);
   if (!offen(i)) { const s = new T.MeshBasicMaterial({ color: F(r.himmel[0]).multiplyScalar(0.35) }); for (const t of k.teile) t.material = s; }
