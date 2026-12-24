@@ -141,34 +141,38 @@ Schleich durch den dunklen Wald und fang den Bigfoot. Allein oder zu viert.
 <!--LANG-->
 Irgendwo hinter dir knackt ein Ast. Deine Lampe flackert. Und die Fußabdrücke vor dir sind noch frisch.
 
-In Bigfoot-Jagd ziehst du nachts durch fünf wilde Reviere und suchst Wesen, die es eigentlich nicht geben dürfte. Du folgst ihrer Fährte, betäubst sie mit dem Pfeilgewehr und legst ihnen einen Peilsender an. Das klingt einfach. Aber sie jagen auch dich.
+In Bigfoot-Jagd ziehst du nachts durch sechs wilde Reviere und suchst Wesen, die es eigentlich nicht geben dürfte. Du folgst ihrer Fährte, betäubst sie mit dem Pfeilgewehr und legst ihnen einen Peilsender an. Das klingt einfach. Aber sie jagen auch dich.
 
-FÜNF WESEN, JEDES DENKT ANDERS
+SECHS WESEN, JEDES DENKT ANDERS
 • Der Lauerer versteckt sich hinter den Tannen und schaut hervor.
 • Der Nebelschrat steht reglos im Nebel. Schau nicht weg, sonst steht er näher.
 • Der Moorschlinger taucht im schwarzen Wasser. Bleib weg vom Ufer.
 • Der Bleiche legt falsche Spuren und gräbt sich im Schnee ein.
 • Der Alpha ist drei Meter groß. Er kreist um dich und kommt, wenn du wegschaust.
+• Der Schattenläufer hasst Licht. Wo er hinkommt, gehen die Lampen aus.
 
-Sie weichen aus, wenn du zielst. Sie greifen an, wenn du nachlädst. Wer nur draufhält, verliert.
+Sie weichen aus, wenn du zielst. Sie greifen an, wenn du nachlädst. Die Schlauen klauen deinen Köder, zerreißen dein Netz und ahmen die Rufe deiner Freunde nach.
 
 JEDE JAGD IST ANDERS
 Jedes gefangene Wesen kommt eine Gefahrenstufe stärker zurück, bis Stufe 10. Dazu kommen Überraschungen: dichter Nebel, ein Riese, knappe Pfeile oder ein Glückstag mit doppelter Prämie. Aufträge bringen Extra-Geld und einen höheren Rang, vom Neuling bis zur Waldlegende.
 
-FÜNF GROSSE REVIERE
-Tannental, Nebelsee, Schwarzmoor, Frostkamm und Blutmondschlucht. Jede Karte ist anders gebaut, mit Sägewerk, Insel, Pfahlhaus, Flugzeugwrack, Höhlen und Stollen. Unterwegs findest du Kisten mit Pfeilen.
+SECHS GROSSE REVIERE
+Tannental, Nebelsee, Schwarzmoor, Frostkamm, Blutmondschlucht und das Geisterdorf. Jede Karte ist anders gebaut, mit Sägewerk, Insel, Pfahlhaus, Flugzeugwrack, Höhlen und einem verlassenen Dorf. Regen, Sturm, Schnee und Gewitter ziehen durch. Im Blitz siehst du ihn kurz.
 
 VERSCHANZ DICH
-In jedem Revier stehen Hütten. Schließ die Tür, verrammle sie mit Brettern und halte durch, während er dagegen hämmert. Aber steh nicht zu nah am Fenster.
+In jedem Revier stehen Hütten. Verrammle Tür und Fenster mit Brettern, mach das Licht aus oder versteck dich im Schrank, während er das Haus durchsucht.
 
 ALLEIN ODER ZU VIERT
 Eröffne eine Lobby, gib ihr einen Namen, schick deinen Freunden den Code und jagt zusammen. Es gibt keinen Chat, nur feste Zurufe wie „Hier ist er!“ oder „Hilfe!“.
+
+EINER SPIELT DEN BIGFOOT
+In der Lobby kann einer von euch den Bigfoot übernehmen. Er packt die Jäger, brüllt, wittert sie und schlägt Türen ein. Die anderen müssen ihn betäuben, bevor er alle erwischt.
 
 ACHT JÄGER ZUR AUSWAHL
 Waldläuferin, Förster, Fallenstellerin, Sprinter, Forscherin, Holzfäller, Sanitäter und Nachteule. Jede Figur kann eine Sache besser als die anderen.
 
 DEINE AUSRÜSTUNG
-Wärmebildkamera, Lockruf, Köder und Netzfallen. Mit den Prämien kaufst du stärkere Pfeile, leisere Stiefel, einen schnelleren Lader und eine Schutzweste.
+Wärmebildkamera, Lockruf, Köder, Netzfallen, Fotofallen und Leuchtfackeln. Mit den Prämien kaufst du stärkere Pfeile, leisere Stiefel, einen schnelleren Lader und eine Schutzweste.
 
 GRUSELIG, ABER OHNE BLUT
 Es wird dunkel und unheimlich, und du wirst dich erschrecken. Blut und rohe Gewalt gibt es nicht. Die Wesen werden betäubt, nicht verletzt.
@@ -187,7 +191,7 @@ Das Spiel ist auf Deutsch.
 Jede neue Fassung braucht eine höhere Nummer und muss mit demselben Schlüssel unterschrieben sein wie die erste:
 
 ```
-ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=12 VERSION=1.11 ./bauen.sh
+ANDROID_HOME=/pfad/zum/sdk BUNDLETOOL=/pfad/bundletool-all.jar SCHLUESSEL=/pfad/bigfoot.jks SCHLUESSEL_PASS=… NUMMER=13 VERSION=1.12 ./bauen.sh
 ```
 
 Das Bundle liegt danach in `bau/bigfoot-jagd.aab`. Die Schlüsseldatei gehört nie in dieses Projekt. Geht sie verloren, kann man bei Google einen neuen Upload-Schlüssel beantragen.

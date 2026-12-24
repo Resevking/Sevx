@@ -210,7 +210,7 @@ function tierZeigen(dt) {
   tier.blick = misch(tier.blick || 0, blick, klemm(dt * 5, 0, 1));
   const s = k.stand, zu = (n, z, t) => { s[n] += klemm(z - s[n], -dt / t, dt / t); };
   zu('sitz', tier.zustand === 'betaeubt' && !tier.ufer ? 1 : 0, 0.9); zu('bruell', tier.zustand === 'drohen' || (tier.zustand === 'menu' && tier.bruellt > zeit) ? 1 : 0, 0.22);
-  zu('pack', tier.zustand === 'packen' ? 1 : 0, 0.1); zu('wurf', tier.zustand === 'werfen' && tier.zt > 0.35 ? 1 : 0, 0.18); zu('fress', tier.zustand === 'koeder' && tier.frisst ? 1 : 0, 0.4);
+  zu('pack', tier.zustand === 'packen' || zeit < (tier.hiebBis || 0) ? 1 : 0, 0.1); zu('wurf', tier.zustand === 'werfen' && tier.zt > 0.35 ? 1 : 0, 0.18); zu('fress', tier.zustand === 'koeder' && tier.frisst ? 1 : 0, 0.4);
   s.phase = tier.phase; bewegeBestie(k, zeit, dt, tier.v, tier.blick, nick);
   k.wurzel.position.set(tier.x, fuss(), tier.z); k.wurzel.rotation.y = tier.w; if (zugedeckt) for (const a of k.augen) a.scale.y = 0.1;
   if (tier.zustand === 'falle') k.wurzel.rotation.y += Math.sin(zeit * 21) * 0.13;
@@ -333,7 +333,7 @@ function lampeRegeln() { if (wert('lampe') > 1) { welt.flacker = 1.35; return; }
 /* Wetter: Regen, Sturm, Schneetreiben und Gewitter wechseln während der Jagd. Im Blitz ist es kurz taghell. */
 function wetterSchritt() {
   const j = jagd, W = wetterBei(welt.seed, j.dauer, welt.revier.id), drin = !!welt.imHaus(sp.x, sp.z);
-  if (W.art !== j.wetter) { if (j.wetter !== undefined) melden(WETTER[W.art].text, 4.5); j.wetter = W.art; }
+  if (W.art !== j.wetter) { if (j.wetter !== undefined && !j.bestie) melden(WETTER[W.art].text, 4.5); j.wetter = W.art; }
   welt.dicht(tier.o.sichtMal * W.sicht); welt.wetter(W.art, drin ? 0 : W.kraft); Ton.wetter(W.nass, W.wind, drin);
   if (WETTER[W.art].blitz) for (const t of blitzZeiten(welt.seed, W.phase)) if (t > (j.blitzZeit || 0) && t <= j.dauer) {
     j.blitzZeit = t; if (j.dauer - t > 1.5) continue; j.blitzAn = zeit; const nah = streu(welt.seed, Math.round(t * 10)) < 0.4, pan = streu(welt.seed, Math.round(t * 7)) * 1.6 - 0.8;
@@ -380,7 +380,7 @@ function spuk(art = -1) {
   else { const q = hinten(-8, Math.random() * 6 - 3); kraehenLos(q.x, q.z); }
 }
 const naechsteKiste = () => welt.kisten.reduce((a, b) => (Math.hypot(b[0] - sp.x, b[1] - sp.z) < Math.hypot(a[0] - sp.x, a[1] - sp.z) ? b : a));
-const wachBalken = () => { $('#wBalken').style.width = klemm((tier.leben / tier.max) * 100, 0, 100) + '%'; $('#wName').textContent = tier.leben > 0 ? 'Wie wach: ' + tier.o.wesen : tier.o.wesen + ' schläft'; };
+const wachBalken = () => { $('#wBalken').style.width = klemm((tier.leben / tier.max) * 100, 0, 100) + '%'; $('#wName').textContent = jagd?.bestie ? (tier.leben > 0 ? 'Deine Kraft' : 'Du schläfst') : tier.leben > 0 ? 'Wie wach: ' + tier.o.wesen : tier.o.wesen + ' schläft'; };
 
 /* ---------- Spieler ---------- */
 function autsch(x, z, text, uebrig) {
@@ -404,6 +404,7 @@ function aufZiel() {
   return bester || false;
 }
 function schiessen() {
+  if (jagd?.bestie) return bestieTat(1);
   if (zustand !== 'jagd' || inKlauen() || sp.liegt || sp.versteck || menuAuf()) return;
   Ton.start();
   if (sp.lade < 1) return;
@@ -523,7 +524,7 @@ function jagdStart(alt, netz) {
     tipp: S.tipps ? 9 : 0, tippUhr: 0, grusel: S.tipps ? 22 : 40, tag: 0, schritte: 0, schrittUhr: 0, phantom: null, augen: null, hinweise: new Set(), lampeUhr: 0, dunst: 0, vonPos: kamera.position.clone(), vonQ: kamera.quaternion.clone(), warn: 0, herzUhr: 0 };
   Object.assign(sp, { x: LAGER.start[0], z: LAGER.start[1], blick: Math.PI / 2, nick: 0, herzen: wert('weste'), schleicht: false, puste: 1, laerm: 0, weg: 0, schonung: 0, stossX: 0, stossZ: 0, vx: 0, vz: 0, lade: 1, akku: 1, ruf: 1, erschoepft: false, gesamt: 0, da: true, liegt: false, gesehen: 0, schrank: null, versteck: null });
   zoom = false; thermo = false; hitze(false); schleichen(false); fahrt = 1; ruettel = 0;
-  angst = 0.1; flackerBis = dunkelBis = 0; $('#hud').classList.remove('pack', 'schrank'); welt.nebel(0); welt.dicht(o.sichtMal); welt.lampe.distance = 46 * wert('lampe') * o.lampeMal; lagerRaeumen(); $('#hud').classList.toggle('mit', !!netz);
+  angst = 0.1; flackerBis = dunkelBis = 0; $('#hud').classList.remove('pack', 'schrank'); welt.nebel(0); welt.dicht(o.sichtMal); welt.lampe.distance = 46 * wert('lampe') * o.lampeMal; lagerRaeumen(); $('#hud').classList.toggle('mit', !!netz); bestieKnoepfe(false); tier.hiebBis = 0;
   regie.anfang(!S.tipps, netz); if (wild) tiereSetzen(wild.liste); for (let i = 0; i < 6; i++) { const v = baueKraehe(); v.visible = false; welt.szene.add(v); jagd.kraehen.voegel.push(v); }
   if (alt) {
     fahrt = 0; Object.assign(jagd, alt.jagd); Object.assign(sp, alt.sp); tier.leben = alt.leben; if (tier.leben < tier.max) { $('#wach').hidden = false; wachBalken(); }
@@ -532,7 +533,13 @@ function jagdStart(alt, netz) {
   if (!netz && !o.pfeile && stufe('pfeil') + stufe('lader') >= 4) jagd.pfeile = Math.max(jagd.pfeile, 10);
   kamera.fov = W < H ? 76 : 62; $('#rohr').hidden = true; $('#hud').classList.remove('zoom'); $('#waerme').hidden = true; $('#kreuz').hidden = false; $('#ziel').classList.remove('an'); $('#wWaerme').classList.remove('an'); $('#hilfe').hidden = true;
   herzen(); anzeigePfeile(); stickRuhe(); groesse();
-  if (!alt) melden(`${welt.revier.name}: ${netz ? 'Findet' : 'Finde'} ${tier.o.wen}!`, 3.5);
+  if (!alt) startSpruch();
+}
+/* Der erste Satz der Jagd. Spielt einer den Bigfoot, erfahren es alle. */
+function startSpruch() {
+  if (jagd.bestie) melden(`Du bist ${tier.o.wesen.replace(/^Der /, 'der ')}. Erwisch alle Jäger, bevor sie dich betäuben!`, 6);
+  else if (jagd.mensch) melden(`${wer(jagd.gegner)} spielt ${tier.o.wen}. Passt auf, er denkt mit!`, 5);
+  else melden(`${welt.revier.name}: ${mit ? 'Findet' : 'Finde'} ${tier.o.wen}!`, 3.5);
 }
 function schnappschuss() {
   const w = tier.w + 0.35, g = tier.o.groesse, h = welt.hoehe(tier.x, tier.z), kp = kamera.position.clone(), kq = kamera.quaternion.clone(), f = kamera.fov;
@@ -546,22 +553,24 @@ function schnappschuss() {
 /* Wer hat was geschafft? */
 const teamTafel = () => `<ul class="lteam tafel">${(jagd.liste || []).map(([id, treffer, , geholfen]) => { const m = spielerVon(id); return m ? `<li><i style="background:${m.farbe}"></i><span><b>${esc(nameVon(m))}${id === mit.id ? ' (du)' : ''}</b>${treffer} Treffer${geholfen ? `, ${geholfen}× aufgeholfen` : ''}</span></li>` : ''; }).join('')}</ul>`;
 function jagdEnde(grund) {
-  if (zustand !== 'jagd') return;
+  if (zustand !== 'jagd') return; if (jagd.bestie) return bestieEnde(grund);
   const r = tier.o, nr = welt.nr, sieg = grund === 'sieg', q = S.reviere[r.id] ||= { fang: 0, stufe: 0, zeit: 0, sterne: 0, foto: '' }, zeilen = [], warFrei = frei(nr); let foto = '', sterne = 0, geld = 0;
   if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); $('#hud').classList.remove('pack'); flackerBis = dunkelBis = 0; welt.flacker = 1; angst = 0; Ton.angst(0); Ton.wetter(0, 0, false); welt.wetter('klar', 0); welt.blitz(0); $('#duester').style.opacity = 0.5; $('#hud').classList.remove('liegt', 'mit', 'schrank'); $('#zurufe').hidden = true; document.exitPointerLock?.();
   const plus = (t, n) => { if (n) { zeilen.push([t, (n < 0 ? '−' : '') + dollar(Math.abs(n))]); geld += n; } };
   if (sieg) {
     foto = schnappschuss(); const b = $('#blitz'); b.classList.add('an'); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('an'))); Ton.foto();
-    const schnell = jagd.fangZeit < 480; sterne = 1 + !jagd.verletzt + schnell; plus(r.stufe > 1 ? `Prämie Stufe ${r.stufe}` : 'Prämie', r.lohn); if (!jagd.verletzt) plus('Kein Kratzer', r.lohn * 0.3); if (schnell) plus('Unter 8 Minuten', r.lohn * 0.3);
-    q.fang++; q.stufe = Math.max(q.stufe || 0, r.stufe); delete stufenWahl[nr]; q.zeit = q.zeit ? Math.min(q.zeit, jagd.fangZeit) : jagd.fangZeit; q.sterne = Math.max(q.sterne, sterne); q.foto = foto || q.foto; S.tipps = 1;
+    /* War der Bigfoot ein Spieler, gibt es die halbe Prämie. Für die Akte und neue Reviere zählt nur der echte. */
+    if (jagd.mensch) plus('Spieler-Bigfoot gefangen', Math.round(r.lohn * 0.5));
+    const schnell = jagd.fangZeit < 480; if (!jagd.mensch) { sterne = 1 + !jagd.verletzt + schnell; plus(r.stufe > 1 ? `Prämie Stufe ${r.stufe}` : 'Prämie', r.lohn); if (!jagd.verletzt) plus('Kein Kratzer', r.lohn * 0.3); if (schnell) plus('Unter 8 Minuten', r.lohn * 0.3); }
+    if (!jagd.mensch) { q.fang++; q.stufe = Math.max(q.stufe || 0, r.stufe); delete stufenWahl[nr]; q.zeit = q.zeit ? Math.min(q.zeit, jagd.fangZeit) : jagd.fangZeit; q.sterne = Math.max(q.sterne, sterne); q.foto = foto || q.foto; } S.tipps = 1;
   }
   plus(`Spuren (${jagd.gefunden})`, jagd.gefunden * 40); plus('Falsches Tier', -Math.min(jagd.strafe, geld + S.geld));
   /* Aufträge: was in dieser Jagd dazukam */
-  const ich = mit && (jagd.liste || []).find(l => l[0] === mit.id), geschafft = auftraegeWerten({ sieg, nr, verletzt: jagd.verletzt, zeit: jagd.fangZeit, schuesse: jagd.schuesse, funde: jagd.meineFunde, doppelt: jagd.doppelt, bretter: jagd.bretter, belagert: jagd.belagert, fotos: jagd.fotoTreffer, stufe: r.stufe, umstand: r.umstand, team: mit ? mit.spieler.size : 1, geholfen: ich ? ich[3] : 0 });
+  const ich = mit && (jagd.liste || []).find(l => l[0] === mit.id), geschafft = auftraegeWerten({ sieg: sieg && !jagd.mensch, nr, verletzt: jagd.verletzt, zeit: jagd.fangZeit, schuesse: jagd.schuesse, funde: jagd.meineFunde, doppelt: jagd.doppelt, bretter: jagd.bretter, belagert: jagd.belagert, fotos: jagd.fotoTreffer, stufe: r.stufe, umstand: r.umstand, team: mit ? mit.spieler.size : 1, geholfen: ich ? ich[3] : 0 });
   for (const a of geschafft) plus(`Auftrag: ${a.text}`, a.lohn);
   S.geld = Math.max(0, S.geld + geld); sichern();
   zustand = 'ende'; $('#hud').hidden = true; if (sieg) Ton.sieg(); else Ton.verloren();
-  const neuFrei = sieg && q.fang === 1 && REVIERE[nr + 1], neueStufe = sieg && frei(nr) > warFrei ? frei(nr) : 0, titel = sieg ? `${r.wesen} hat jetzt einen Peilsender` : grund === 'zeit' ? 'Die Spur ist kalt' : mit ? 'Er hat euch alle erwischt' : 'Er hat dich erwischt';
+  const neuFrei = sieg && !jagd.mensch && q.fang === 1 && REVIERE[nr + 1], neueStufe = sieg && frei(nr) > warFrei ? frei(nr) : 0, titel = sieg ? `${r.wesen} hat jetzt einen Peilsender` : grund === 'zeit' ? 'Die Spur ist kalt' : mit ? 'Er hat euch alle erwischt' : 'Er hat dich erwischt';
   const text = sieg ? `Er schläft sich aus und darf weiterlaufen.${neuFrei ? ` Neues Revier offen: ${neuFrei.name}.` : ''}${neueStufe ? ` Beim nächsten Mal ist er gefährlicher: Stufe ${neueStufe} ist offen, mit mehr Prämie.` : ''}` : grund === 'zeit' ? 'Die Zeit ist um und er ist weg. Folge den Abdrücken und lausche auf sein Klopfen.' : mit ? 'Ihr wacht in der Hütte auf. Draußen kratzt etwas an der Tür. Bleibt zusammen und helft euch schnell auf.' : 'Du wachst in der Hütte auf. Draußen kratzt etwas an der Tür. ' + r.tipp;
   if (grund === 'ko') { $('#schwarz').classList.add('an'); Ton.atmen(0, 0.9); }
   setTimeout(() => {
@@ -573,6 +582,9 @@ function jagdEnde(grund) {
 }
 
 /* ---------- Werkzeuge ---------- */
+/* Dieselben Knöpfe tun beim Bigfoot etwas anderes: brüllen und wittern */
+function zielKnopf() { if (jagd?.bestie) bestieTat(2); else zielen(); }
+function schleichKnopf() { if (jagd?.bestie) bestieTat(3); else schleichen(); }
 function schleichen(an = !sp.schleicht) { sp.schleicht = an; $('#schleich').classList.toggle('an', an); }
 function zielen(an = !zoom) { zoom = an; $('#rohr').hidden = !an; $('#hud').classList.toggle('zoom', an); $('#kreuz').hidden = an; $('#ziel').classList.toggle('an', an); }
 function waermebild(an = !thermo) { if (an && sp.akku < 0.08) { Ton.leer(); return; } thermo = an; hitze(an); $('#waerme').hidden = !an; $('#wWaerme').classList.toggle('an', an); Ton.piep(an); if (an && jagd.tipp === 3) jagd.tippFertig = true; }
@@ -766,7 +778,7 @@ function drehen(dx, dy) {
 }
 leinwand.addEventListener('pointerdown', e => {
   Ton.start(); if (zustand === 'menu') { menuBruell(); return; } if (zustand !== 'jagd') return; e.preventDefault();
-  if (e.pointerType === 'mouse') { if (document.pointerLockElement === leinwand) { if (e.button === 2) zielen(); else schiessen(); return; } try { leinwand.requestPointerLock?.()?.catch?.(() => {}); } catch { /* dann eben ziehen */ } blicke.set(e.pointerId, [e.clientX, e.clientY]); return; }
+  if (e.pointerType === 'mouse') { if (document.pointerLockElement === leinwand) { if (e.button === 2) zielKnopf(); else schiessen(); return; } try { leinwand.requestPointerLock?.()?.catch?.(() => {}); } catch { /* dann eben ziehen */ } blicke.set(e.pointerId, [e.clientX, e.clientY]); return; }
   if (stick.id === null && e.clientX < W * 0.46 && e.clientY > H * 0.3) { stick.id = e.pointerId; stick.x = Math.max(70, e.clientX); stick.y = Math.min(H - 60, e.clientY); const s = $('#stick'); s.style.left = stick.x + 'px'; s.style.top = stick.y + 'px'; s.style.opacity = 1; stickBewegt(e); } else blicke.set(e.pointerId, [e.clientX, e.clientY]);
 });
 function stickBewegt(e) { let x = e.clientX - stick.x, y = e.clientY - stick.y; const l = Math.hypot(x, y), m = 46; stick.rennt = l > 68; if (l > m) { x *= m / l; y *= m / l; } $('#stick').firstElementChild.style.transform = `translate(${x}px,${y}px)`; const k = l < 7 ? 0 : 1; eingabe.x = (x / m) * k; eingabe.y = (-y / m) * k; }
@@ -779,11 +791,12 @@ addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('touchmove', e => { if (zustand === 'jagd') e.preventDefault(); }, { passive: false });
 function zurufeZeigen() { if (mit) $('#zurufe').hidden = !$('#zurufe').hidden; }
 const taste = (id, f, ziehen) => { const b = $(id); b.addEventListener('pointerdown', e => { e.preventDefault(); if (zustand !== 'jagd') return; Ton.start(); if (ziehen) blicke.set(e.pointerId, [e.clientX, e.clientY]); if (b.hasPointerCapture?.(e.pointerId)) b.releasePointerCapture(e.pointerId); f(); }); b.addEventListener('click', e => { if (e.detail === 0 && zustand === 'jagd') f(); }); };
-taste('#schuss', schiessen, true); taste('#ziel', () => { zielen(); Ton.klick(); }); taste('#schleich', () => { schleichen(); Ton.klick(); }); taste('#wWaerme', () => waermebild()); taste('#wRuf', rufen); taste('#wKoeder', () => ausrollen('koeder')); taste('#wNetz', () => ausrollen('netz')); taste('#wFoto', () => ausrollen('foto')); taste('#wFackel', () => ausrollen('fackel')); taste('#wZuruf', zurufeZeigen); taste('#aktion', () => aktion?.[1]()); taste('#aktion2', () => aktion2?.[1]()); taste('#pause', () => pausieren());
+taste('#schuss', schiessen, true); taste('#ziel', () => { zielKnopf(); Ton.klick(); }); taste('#schleich', () => { schleichKnopf(); Ton.klick(); }); taste('#wWaerme', () => waermebild()); taste('#wRuf', rufen); taste('#wKoeder', () => ausrollen('koeder')); taste('#wNetz', () => ausrollen('netz')); taste('#wFoto', () => ausrollen('foto')); taste('#wFackel', () => ausrollen('fackel')); taste('#wZuruf', zurufeZeigen); taste('#aktion', () => aktion?.[1]()); taste('#aktion2', () => aktion2?.[1]()); taste('#pause', () => pausieren());
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase(); if (e.target.matches?.('input,textarea')) return; if (zustand === 'jagd' && !menuAuf()) {
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); eingabe.tasten[k] = true; if (e.repeat) return;
-    ({ ' ': schiessen, q: zielen, c: schleichen, 1: waermebild, 2: rufen, 3: () => ausrollen('koeder'), 4: () => ausrollen('netz'), 5: zurufeZeigen, 6: () => ausrollen('foto'), 7: () => ausrollen('fackel'), e: () => aktion?.[1](), f: () => aktion2?.[1](), escape: pausieren, p: pausieren, m: pausieren })[k]?.();
+    if (jagd.bestie && !' qcpm'.includes(k) && k !== 'escape') return;
+    ({ ' ': schiessen, q: zielKnopf, c: schleichKnopf, 1: waermebild, 2: rufen, 3: () => ausrollen('koeder'), 4: () => ausrollen('netz'), 5: zurufeZeigen, 6: () => ausrollen('foto'), 7: () => ausrollen('fackel'), e: () => aktion?.[1](), f: () => aktion2?.[1](), escape: pausieren, p: pausieren, m: pausieren })[k]?.();
   } else if (k === 'escape' && !$('#blatt').hidden && $('#blatt [data-tu=zu]')) $('#blatt [data-tu=zu]').click(); else if (zustand === 'menu' && $('#blatt').hidden && (k === 'arrowleft' || k === 'arrowright')) blaettern(k === 'arrowleft' ? -1 : 1);
   else if (k === 'enter' && zustand === 'menu' && menuBild === 'revier' && $('#blatt').hidden && !e.target.closest?.('button')) $('#los').click();
 });
@@ -870,7 +883,9 @@ function schritt(dt) {
     if (jagd.umSagen && jagd.dauer > 4.5 && fahrt < 0.05) { jagd.umSagen = false; const o = tier.o; melden(`${o.stufe > 1 ? `Gefahrenstufe ${o.stufe}. ` : ''}${o.umstand ? `${o.umName}: ${o.umText}` : 'Er ist stärker und schlauer als beim letzten Mal.'}`, 7); }
     jagd.dauer += dt;
     if (jagd.zeit < 60 && !jagd.warn) { jagd.warn = 1; melden('Nur noch eine Minute!'); }
-    spielerSchritt(dt); kameraSetzen(dt); regie.schritt(dt); if (zustand !== 'jagd') return; pfeileFliegen(dt); if (zustand !== 'jagd') return; tiereZeigen(dt); kraehenSchritt(dt); tierZeigen(dt);
+    if (jagd.bestie) bestieLaufen(dt); else { spielerSchritt(dt); kameraSetzen(dt); } regie.schritt(dt); if (zustand !== 'jagd') return; pfeileFliegen(dt); if (zustand !== 'jagd') return; tiereZeigen(dt); kraehenSchritt(dt); tierZeigen(dt);
+    /* Wer den Bigfoot spielt, hat seine eigene Kamera und Anzeige */
+    if (jagd.bestie) { bestieKamera(dt); wetterSchritt(); fackelSchritt(dt); Ton.umwelt(zeit, welt.revier.id, 0.15); bestieAnzeigen(dt); return; }
     for (const f of jagd.funde) if (f.da) f.g.scale.setScalar(1.1 + Math.sin(zeit * 3) * 0.25);
     const d = zumSpieler(); jagd.herzUhr -= dt; if (d < 30 && tier.zustand !== 'betaeubt' && jagd.herzUhr < 0) { jagd.herzUhr = misch(0.55, 1.3, d / 30); Ton.herz(misch(0.5, 0.05, d / 30)); }
     /* Kommt man an einen besonderen Ort, steht sein Name da */
@@ -879,13 +894,13 @@ function schritt(dt) {
     gruseln(dt); Ton.umwelt(zeit, welt.revier.id, angst); anzeigen(dt);
   } else if (zustand === 'ende') {
     tierZeigen(dt); if (tier.zustand === 'betaeubt') { const a = tier.w + 0.35 + Math.sin(zeit * 0.12) * 0.5, g = tier.o.groesse, h = welt.hoehe(tier.x, tier.z), r = 3.6 * g; kamera.position.set(tier.x + Math.sin(a) * r, 0, tier.z + Math.cos(a) * r); kamera.position.y = Math.max(h, welt.hoehe(kamera.position.x, kamera.position.z)) + 1.4 * g; kamera.lookAt(tier.x, h + (W < H ? -0.5 : 0.7) * g, tier.z); if (kamera.fov !== 55) { kamera.fov = 55; kamera.updateProjectionMatrix(); } }
-    else { kamera.rotation.z = misch(kamera.rotation.z, 0.5, klemm(dt * 2, 0, 1)); kamera.position.y = misch(kamera.position.y, welt.hoehe(sp.x, sp.z) + 0.4, klemm(dt * 2.5, 0, 1)); }
+    else if (!jagd.bestie) { kamera.rotation.z = misch(kamera.rotation.z, 0.5, klemm(dt * 2, 0, 1)); kamera.position.y = misch(kamera.position.y, welt.hoehe(sp.x, sp.z) + 0.4, klemm(dt * 2.5, 0, 1)); }
   }
 }
 function malen(dt) {
   welt.scheu = jagd && tier && welt.revier.eigen === 'licht' && !['betaeubt', 'falle'].includes(tier.zustand) ? tier : null;
   kamera.updateMatrixWorld(); welt.schritt(zeit, kamera, H * dichte * (62 / Math.max(kamera.fov, 30))); maler.clear(); maler.render(welt.szene, kamera);
-  if (zustand === 'jagd' || zustand === 'pause') { waffeSetzen(dt); if (!zoom && !inKlauen() && !sp.liegt && !sp.versteck) { maler.clearDepth(); maler.render(waffenSzene, waffenKamera); } }
+  if (zustand === 'jagd' || zustand === 'pause') { waffeSetzen(dt); if (!zoom && !inKlauen() && !sp.liegt && !sp.versteck && !jagd.bestie) { maler.clearDepth(); maler.render(waffenSzene, waffenKamera); } }
 }
 function lauf(t) {
   requestAnimationFrame(lauf); const roh = t - letzte; letzte = t; if (!welt || !W) return; const dt = klemm(roh / 1000, 0, 0.05);
