@@ -54,47 +54,10 @@ const knolle = (n = 1) => new T.IcosahedronGeometry(1, n);
 
 /* ---------- Pflanzen und Steine ---------- */
 
-function kranz(n, z, y, r, h, k, innen, rand, unten) {
-  const p = [], spitze = [0, y + h, 0], bauch = [0, y + h * 0.22, 0];
-  for (let j = 0; j < k * 2; j++) {
-    const a = (j / (k * 2)) * TAU + z() * 0.12, aus = j % 2;
-    const rr = r * (aus ? 1 : 0.66) * (0.88 + z() * 0.24);
-    p.push([Math.cos(a) * rr, y + (aus ? -0.16 * r : 0.1 * r) + z() * 0.1, Math.sin(a) * rr]);
-  }
-  for (let j = 0; j < p.length; j++) {
-    const a = p[j], b = p[(j + 1) % p.length];
-    n.aussen([0, y, 0], spitze, a, b, innen, rand, rand);
-    n.aussen([0, y + h, 0], bauch, a, b, unten, unten, unten);
-  }
-}
-
-function baueTanne(z, f) {
-  const n = new Netz(), lagen = 6;
-  n.form(walze(0.13, 0.36, 4, 6), F(f.stamm), matrix(0, 1.8, 0));
-  for (let i = 0; i < lagen; i++) {
-    const t = i / (lagen - 1);
-    const r = misch(2.35, 0.75, t) * (0.92 + z() * 0.16);
-    kranz(n, z, 1.7 + i * 1.32, r, misch(2.5, 2.1, t), 7,
-      FM(f.innen, f.rand, 0.15 + t * 0.35), FM(f.rand, f.licht, t * 0.8), F(f.unten));
-  }
-  return n.bau();
-}
-
-function baueLaub(z, f) {
-  const n = new Netz();
-  n.form(walze(0.1, 0.24, 4.6, 6), (x, y) => (Math.sin(y * 9 + x * 20) > 0.72 ? F(f.fleck) : F(f.stamm)), matrix(0, 2.2, 0));
-  n.form(walze(0.05, 0.1, 1.8, 5), F(f.stamm), matrix(0.5, 3.7, 0.1, 0, 0, -0.8));
-  n.form(walze(0.05, 0.1, 1.6, 5), F(f.stamm), matrix(-0.5, 4.1, -0.1, 0, 0, 0.8));
-  const ballen = [[0, 5.9, 0, 1.55], [1.15, 4.9, 0.3, 1.15], [-1.1, 5.2, -0.3, 1.2], [0.1, 4.8, 1.0, 1.0], [-0.1, 5.1, -1.1, 1.0]];
-  for (const [x, y, zz, r] of ballen) {
-    n.form(knolle(1), (a, b) => FM(f.innen, f.licht, klemm(b * 0.5 + 0.45 + z() * 0.25, 0, 1)),
-      matrix(x, y, zz, z() * 3, z() * 3, 0, r, r * 0.86, r));
-  }
-  return n.bau();
-}
+/* Tannen, Laubbäume, Büsche, Farne und Gras stehen in pflanzen.js */
 
 function baueTot(z, f) {
-  const n = new Netz(), c = F(f.stamm), d = F(f.fleck);
+  const n = new Weich(), c = F(f.stamm), d = F(f.fleck);
   n.form(walze(0.09, 0.42, 6.4, 7), (x, y) => (y > 0 ? c : d), matrix(0, 3, 0, 0.04, 0, 0.06));
   for (let i = 0; i < 7; i++) {
     const h = 2.4 + i * 0.6, a = i * 2.4 + z(), l = 2.2 - i * 0.2;
@@ -109,38 +72,21 @@ function baueTot(z, f) {
   return n.bau();
 }
 
+/* Stein: eine verbeulte Kugel mit runden Kanten, obenauf Moos oder Schnee */
 function baueStein(z, f) {
-  const n = new Netz(), g = knolle(1), q = g.attributes.position, merk = {};
+  const n = new Weich(), g = knolle(2), q = g.attributes.position, merk = {}, r = rauschen(Math.floor(z() * 1e6));
   for (let i = 0; i < q.count; i++) {
-    const k = [q.getX(i), q.getY(i), q.getZ(i)].map(v => v.toFixed(2)).join();
-    const s = merk[k] ??= 0.78 + z() * 0.4;
-    q.setXYZ(i, q.getX(i) * s, q.getY(i) * s * 0.72, q.getZ(i) * s);
+    const x = q.getX(i), y = q.getY(i), zz = q.getZ(i), k = [x, y, zz].map(v => v.toFixed(2)).join();
+    /* grobe Beulen und ein paar Kanten: Wo das Rauschen umschlägt, knickt die Fläche */
+    const s = merk[k] ??= 0.74 + (r(x * 1.1 + 5, zz * 1.1 + y * 1.7) + 1) * 0.15 + Math.abs(r(x * 2.3 + y, zz * 2.3 - y)) * 0.2 + z() * 0.05;
+    q.setXYZ(i, x * s, y * s * 0.72, zz * s);
   }
-  n.form(g, (x, y) => (y > 0.34 ? F(f.oben) : FM(f.unten, f.stein, klemm(y + 0.8, 0, 1))), matrix(0, 0.28, 0));
-  return n.bau();
-}
-
-function baueBusch(z, f) {
-  const n = new Netz();
-  for (const [x, y, zz, r] of [[0, 0.5, 0, 0.72], [0.6, 0.36, 0.2, 0.5], [-0.5, 0.36, -0.25, 0.55], [0, 0.3, 0.6, 0.45]]) {
-    n.form(knolle(1), (a, b) => FM(f.innen, f.licht, klemm(b * 0.5 + 0.35 + z() * 0.3, 0, 1)), matrix(x, y, zz, z() * 3, z() * 3, 0, r));
-  }
-  return n.bau();
-}
-
-function baueGras(z, f) {
-  const n = new Netz();
-  for (let i = 0; i < 6; i++) {
-    const a = z() * TAU, r = z() * 0.16, x = Math.cos(a) * r, zz = Math.sin(a) * r;
-    const h = 0.24 + z() * 0.3, b = 0.022, k = z() * TAU, lx = (z() - 0.5) * 0.24, lz = (z() - 0.5) * 0.24;
-    n.dreieck([x - Math.cos(k) * b, -0.05, zz - Math.sin(k) * b], [x + Math.cos(k) * b, -0.05, zz + Math.sin(k) * b],
-      [x + lx, h, zz + lz], F(f.unten), F(f.unten), F(f.licht));
-  }
+  n.form(g, (x, y) => (y > 0.36 ? FM(f.oben, f.stein, klemm((0.52 - y) * 4, 0, 0.6)) : FM(f.unten, f.stein, klemm(y + 0.8, 0, 1))), matrix(0, 0.28, 0));
   return n.bau();
 }
 
 function baueStamm(z, f) {
-  const n = new Netz();
+  const n = new Weich();
   n.form(walze(0.34, 0.42, 5, 9), (x, y, zz) => (Math.abs(y) > 2.4 ? F('#c69a62') : x > 0.15 ? F(f.oben) : F(f.stamm)), matrix(0, 0.3, 0, 0, 0, Math.PI / 2));
   n.form(walze(0.05, 0.1, 0.8, 5), F(f.stamm), matrix(0.7, 0.75, 0.2, 0.5, 0, 0.3));
   return n.bau();

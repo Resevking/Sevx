@@ -3,7 +3,7 @@
    Jeder Ort schaut nach +z. y = 0 ist der Boden am Ort. */
 
 function baueStumpf(z, f) {
-  const n = new Netz(); n.form(walze(0.36, 0.46, 0.62, 9), (x, y) => (y > 0.3 ? F('#d3a468') : F(f.stamm)), matrix(0, 0.28, 0));
+  const n = new Weich(); n.form(walze(0.36, 0.46, 0.62, 9), (x, y) => (y > 0.3 ? F('#d3a468') : F(f.stamm)), matrix(0, 0.28, 0));
   n.form(walze(0.2, 0.2, 0.01, 8), F('#b98a50'), matrix(0.03, 0.597, 0)); for (let i = 0; i < 5; i++) { const a = i * 1.26 + z(); n.form(walze(0.04, 0.15, 0.6, 5), F(f.stamm), matrix(Math.cos(a) * 0.46, 0.08, Math.sin(a) * 0.46, 0, -a, 1.2)); } return n.bau();
 }
 function baueSchilf(z, f) {

@@ -194,7 +194,7 @@ function lobbyVomLink() {
 /* ---------- Mitspieler zeigen ---------- */
 const lichtScheibe = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 function kameradDazu(m) {
-  m.k = baueFigur(m.figur); m.teile = m.k.teile; welt.szene.add(m.k.wurzel); schattenAn(m, 0.55); m.schild = baueNamensschild(nameVon(m), m.farbe); welt.szene.add(m.schild);
+  m.k = baueFigur(m.figur); m.teile = m.k.teile; m.k.wurzel.traverse(q => { if (q.isMesh && !q.material.transparent) q.castShadow = true; }); welt.szene.add(m.k.wurzel); schattenAn(m, 0.55); m.schild = baueNamensschild(nameVon(m), m.farbe); welt.szene.add(m.schild);
   m.fleck = new T.Mesh(lichtScheibe, new T.MeshBasicMaterial({ map: punktBild, color: '#ffe0a0', transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })); m.fleck.renderOrder = 2; welt.szene.add(m.fleck);
   if (thermo) for (const t of m.teile) t.material = waermeStoff;
 }

@@ -98,6 +98,8 @@ const uhrzeit = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) 
 /* ---------- Bildfläche ---------- */
 const leinwand = $('#bild');
 const maler = new T.WebGLRenderer({ canvas: leinwand, antialias: true, powerPreference: 'high-performance' });
+/* Schatten gibt es nur von der Taschenlampe. Reicht die Kraft des Geräts nicht, schalten sie sich später von selbst ab. */
+maler.shadowMap.enabled = true; maler.shadowMap.type = T.BasicShadowMap;
 maler.autoClear = false;
 const kamera = new T.PerspectiveCamera(60, 1, 0.08, 900); kamera.rotation.order = 'YXZ';
 const waffenSzene = new T.Scene(), waffenKamera = new T.PerspectiveCamera(50, 1, 0.01, 10);
@@ -106,7 +108,7 @@ waffenSzene.add(waffenSonne, waffenHimmel);
 /* Ärmel und Hände gehören zur gewählten Figur */
 function gewehrBauen() { const a = aussehen(S.figur); if (gewehr) { waffenSzene.remove(gewehr); gewehr.traverse(m => { m.geometry?.dispose(); m.material?.dispose(); }); } gewehr = baueGewehr(a.aermel, a.hand); waffenSzene.add(gewehr); }
 gewehrBauen();
-let W = 0, H = 0, dichte = 1, bildMass = 16, seitWechsel = 0;
+let W = 0, H = 0, dichte = 1, bildMass = 16, seitWechsel = 0, schattenZuTeuer = false;
 function groesse() {
   W = innerWidth; H = innerHeight;
   /* Neu setzen leert das Bild, also nur, wenn sich etwas ändert */
@@ -190,6 +192,7 @@ function weltLaden(i, seed = (Math.random() * 1e9) | 0) {
   welt = baueWelt(r, seed, S.set.fein); welt.nr = i;
   const k = baueBestie(r);
   tier = { o: r, k, x: 64, z: 0, w: 0, v: 0, zustand: 'menu', zt: 0, leben: r.leben, max: r.leben, aufmerk: 0, phase: 0, seite: 1, sink: 0, opfer: null }; wesen = null; lagerListe = [];
+  k.wurzel.traverse(m => { if (m.isMesh) m.castShadow = true; });
   welt.szene.add(k.wurzel); schattenAn(tier, 1.15 * r.groesse); tier.glanz = augenPaar(r.auge); tier.glanz.position.set(0, 0.04, 0.33); k.kopf.add(tier.glanz);
   welt.abdruecke = baueAbdruecke();
   thermo = false; hitze(false);
@@ -906,7 +909,11 @@ function lauf(t) {
   requestAnimationFrame(lauf); const roh = t - letzte; letzte = t; if (!welt || !W) return; const dt = klemm(roh / 1000, 0, 0.05);
   if (zustand !== 'pause') schritt(dt); malen(dt);
   /* Ruckelt es, wird die Auflösung schrittweise gesenkt */
-  if (roh < 250) bildMass = misch(bildMass, roh, 0.04); if (t - seitWechsel > 2500) { if (bildMass > (dichte > 2 ? 21 : 27) && dichte > 0.75) { dichte = Math.max(0.75, dichte * 0.82); seitWechsel = t; bildMass = 18; groesse(); } }
+  if (roh < 250) bildMass = misch(bildMass, roh, 0.04); if (t - seitWechsel > 2500) {
+    /* Läuft es zu langsam, fallen zuerst die Schatten der Lampe weg (für den Rest der Sitzung), erst dann wird das Bild gröber */
+    if (bildMass > 27 && welt.schatten && zustand === 'jagd') { welt.schattenAus(); schattenZuTeuer = true; seitWechsel = t; bildMass = 20; }
+    else if (bildMass > (dichte > 2 ? 21 : 27) && dichte > 0.75) { dichte = Math.max(0.75, dichte * 0.82); seitWechsel = t; bildMass = 18; groesse(); }
+  }
 }
 
 /* Filmkorn */

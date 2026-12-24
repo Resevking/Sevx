@@ -30,6 +30,23 @@ function bodenStruktur() {
 /* Wie stark Körnung, Steinchen und Relief in jedem Revier sind. Schnee ist glatt und glitzert, Fels ist rau. */
 const BODENART = { tannental: [0.66, 0.32, 0.008, 0.85], nebelsee: [0.58, 0.26, 0.007, 0.8], schwarzmoor: [0.68, 0.3, 0.008, 0.85], frostkamm: [0.2, 0.1, 0.003, 0.5], blutmond: [0.74, 0.42, 0.011, 0.9], geisterdorf: [0.64, 0.3, 0.008, 0.85] };
 
+/* Stein: rund, mit Körnung und Rissen von allen Seiten (dieselbe Zeichnung wie am Fels im Boden) */
+function felsStoff() {
+  const m = new T.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = s => {
+    s.uniforms.felsBild = { value: bodenFein ||= bodenStruktur() };
+    s.vertexShader = 'varying vec3 felsOrt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n felsOrt = position;');
+    s.fragmentShader = 'uniform sampler2D felsBild; varying vec3 felsOrt;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 fn = abs(normalize(cross(dFdx(felsOrt), dFdy(felsOrt)))); fn /= fn.x + fn.y + fn.z;
+      vec3 fa = texture2D(felsBild, felsOrt.yz * .55).rgb, fb = texture2D(felsBild, felsOrt.xz * .55).rgb, fc = texture2D(felsBild, felsOrt.xy * .55).rgb;
+      float fels = fa.g * fn.x + fb.r * fn.y + fc.g * fn.z, klein = fa.b * fn.x + fb.b * fn.y + fc.b * fn.z;
+      diffuseColor.rgb *= (.55 + fels * .9) * (.86 + klein * .28);`);
+  };
+  m.extensions = { derivatives: true }; m.customProgramCacheKey = () => 'fels';
+  return m;
+}
+/* Bis zu dieser Entfernung (zur Mitte eines Waldstücks) stehen die Bäume in voller Pracht da */
+const NAH_BAUM = 66;
 function baueWelt(revier, seed, fein) {
   FEIN.an = fein; FEIN.stark.value = (BODENART[revier.id] || BODENART.tannental)[3];
   const w = baueGelaende(revier, seed), { zu, r1, r2, r3, H, hoehe, grund, liste, wegAbstand, x0, z0, nx, nz, breite, tiefe } = w;
@@ -39,10 +56,13 @@ function baueWelt(revier, seed, fein) {
   szene.fog = new T.Fog(nebelF.clone(), revier.sicht[0], revier.sicht[1]);
 
   const typen = {
-    tanneA: baueTanne(wuerfel(3), revier.tanne), tanneB: baueTanne(wuerfel(8), revier.tanne), laub: baueLaub(wuerfel(5), revier.laub),
-    tot: baueTot(wuerfel(6), revier.tot), stein: baueStein(wuerfel(9), revier.stein), busch: baueBusch(wuerfel(4), revier.busch),
+    tanneA: baueTanne(wuerfel(3), revier.tanne, fein), tanneB: baueTanne(wuerfel(8), revier.tanne, fein), laub: baueLaub(wuerfel(5), revier.laub, fein),
+    tot: baueTot(wuerfel(6), revier.tot), stein: baueStein(wuerfel(9), revier.stein), busch: baueBusch(wuerfel(4), revier.busch, fein),
+    /* Dieselben Bäume noch einmal einfach, für weit hinten */
+  }, typenFern = { tanneA: baueTanne(wuerfel(3), revier.tanne, fein, true), tanneB: baueTanne(wuerfel(8), revier.tanne, fein, true), laub: baueLaub(wuerfel(5), revier.laub, fein, true) };
+  Object.assign(typen, {
     stamm: baueStamm(wuerfel(2), { stamm: revier.tot.stamm, oben: revier.stein.oben }), stumpf: baueStumpf(wuerfel(7), { stamm: revier.tanne.stamm }), schilf: baueSchilf(wuerfel(11), { unten: revier.gras[0], licht: revier.gras[1] }),
-  };
+  });
 
   /* ---------- Boden: Farben, Weg und lange Schatten werden aufgemalt ---------- */
   const so = revier.sonne, el = so.h, sonne = new T.Vector3(-Math.cos(el) * Math.cos(so.a), Math.sin(el), -Math.cos(el) * Math.sin(so.a));
@@ -151,42 +171,52 @@ function baueWelt(revier, seed, fein) {
     st.customProgramCacheKey = () => art + kennung;
     return st;
   };
-  const baumStoff = wind(stoff(), 'position.y * position.y * .0016'), festStoff = stoff(), schilfStoff = wind(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'max(position.y, 0.) * .05');
+  /* Bäume und Büsche tragen Blätter mit Durchsicht, tote Bäume, Steine und Stämme sind rund und fest */
+  const blattSt = wind(blattStoff(), 'position.y * position.y * .0016'), baumStoff = wind(stoff({ flatShading: false }), 'position.y * position.y * .0016'), festStoff = stoff({ flatShading: false }), steinStoff = felsStoff(), schilfStoff = wind(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'max(position.y, 0.) * .05');
   w.stuecke = [];
   const STK = 48, o = new T.Object3D();
   for (const typ in liste) {
     const fach = {};
     for (const b of liste[typ]) (fach[Math.floor((b.x - x0) / STK) + ',' + Math.floor((b.z - z0) / STK)] ??= []).push(b);
     for (const k in fach) {
-      const l = fach[k], m = new T.InstancedMesh(typen[typ], typ[0] === 's' && typ !== 'schilf' ? festStoff : typ === 'schilf' ? schilfStoff : baumStoff, l.length);
+      const l = fach[k], blatt = typ === 'tanneA' || typ === 'tanneB' || typ === 'laub' || typ === 'busch', m = new T.InstancedMesh(typen[typ], blatt ? blattSt : typ === 'stein' ? steinStoff : typ[0] === 's' && typ !== 'schilf' ? festStoff : typ === 'schilf' ? schilfStoff : baumStoff, l.length);
       l.forEach((b, i) => {
         o.position.set(b.x, grund(b.x, b.z) - (typ === 'stein' ? 0.1 : 0.05), b.z); o.rotation.set(0, b.ry, 0); o.scale.setScalar(b.s); o.updateMatrix();
         m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.setScalar(b.t));
       });
       m.frustumCulled = false; g.add(m);
+      /* Für die Ferne dieselben Bäume als einfache Fassung: Es ist immer nur eine von beiden zu sehen */
+      let fern = null; if (typenFern[typ]) { fern = new T.InstancedMesh(typenFern[typ], blattSt, l.length); fern.instanceMatrix = m.instanceMatrix; fern.instanceColor = m.instanceColor; fern.frustumCulled = false; fern.userData.fern = true; g.add(fern); }
       const [a, b] = k.split(',').map(Number);
-      w.stuecke.push({ m, kugel: new T.Sphere(new T.Vector3(a * STK + x0 + STK / 2, 6, b * STK + z0 + STK / 2), 46) });
+      w.stuecke.push({ m, fern, kugel: new T.Sphere(new T.Vector3(a * STK + x0 + STK / 2, 6, b * STK + z0 + STK / 2), 46) });
     }
   }
 
-  /* ---------- Gras rund um den Spieler ---------- */
-  const GR = fein ? 1500 : 650, GF = fein ? 25 : 19;
-  const gras = new T.InstancedMesh(baueGras(wuerfel(12), { unten: revier.gras[0], licht: revier.gras[1] }),
-    wind(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), 'max(position.y, 0.) * .16'), GR);
-  const gp = Array.from({ length: GR }, () => [zu() * GF * 2, zu() * GF * 2, zu() * TAU, 0.7 + zu() * 0.8]);
-  gras.frustumCulled = false; g.add(gras);
+  /* ---------- Gras und Farn rund um den Spieler ---------- */
+  const GR = fein ? 1700 : 700, GF = fein ? 26 : 19, FN = fein ? 240 : 90, FF = 30, grasStoff = wind(blattStoff(), 'max(position.y, 0.) * .16');
+  const gras = new T.InstancedMesh(baueGras(wuerfel(12), { unten: revier.gras[0], licht: revier.gras[1] }), grasStoff, GR);
+  const farn = new T.InstancedMesh(baueFarn(wuerfel(13), { unten: revier.busch.innen, licht: revier.busch.licht }), grasStoff, FN);
+  const gp = Array.from({ length: GR }, () => [zu() * GF * 2, zu() * GF * 2, zu() * TAU, 0.7 + zu() * 0.8]), fp = Array.from({ length: FN }, () => [zu() * FF * 2, zu() * FF * 2, zu() * TAU, 0.75 + zu() * 0.7]);
+  gras.frustumCulled = farn.frustumCulled = false; g.add(gras, farn);
   let gx = 1e9, gz = 1e9;
+  const mod = (v, q) => ((v % q) + q) % q, belegt = (X, Z, h) => h < WASSER + 0.25 || w.eis.some(e => Math.hypot(X - e[0], Z - e[1]) < e[2]) || (w.stege.length && w.aufSteg(X, Z, 0.4) !== null) || Math.hypot(X - 80, Z + 1) < 6.5;
   w.graeser = (x, z) => {
     if (Math.hypot(x - gx, z - gz) < 1.2) return;
     gx = x; gz = z;
     gp.forEach(([a, b, ry, s], i) => {
-      const mod = (v, q) => ((v % q) + q) % q;
       const X = x - GF + mod(a - x, GF * 2), Z = z - GF + mod(b - z, GF * 2), h = hoehe(X, Z);
       let q = s * glatt(GF, GF * 0.7, Math.hypot(X - x, Z - z)) * (0.55 + klemm(r3(X / 5, Z / 5) + 0.4, 0, 1));
-      if (h < WASSER + 0.25 || w.eis.some(e => Math.hypot(X - e[0], Z - e[1]) < e[2]) || (w.stege.length && w.aufSteg(X, Z, 0.4) !== null) || wegAbstand(X, Z) < 1.3 || Math.hypot(X - 80, Z + 1) < 6.5 || Math.hypot(X - x, Z - z) < 1.3) q = 0;
+      if (belegt(X, Z, h) || wegAbstand(X, Z) < 1.3 || Math.hypot(X - x, Z - z) < 1.1 || w.imHaus(X, Z)) q = 0;
       o.position.set(X, h, Z); o.rotation.set(0, ry, 0); o.scale.setScalar(q || 0.0001); o.updateMatrix(); gras.setMatrixAt(i, o.matrix);
     });
-    gras.instanceMatrix.needsUpdate = true;
+    /* Farn wächst in Flecken, dort wo der Wald feucht ist, und nie auf dem Weg oder im Haus */
+    fp.forEach(([a, b, ry, s], i) => {
+      const X = x - FF + mod(a - x, FF * 2), Z = z - FF + mod(b - z, FF * 2), h = hoehe(X, Z);
+      let q = s * glatt(FF, FF * 0.75, Math.hypot(X - x, Z - z)) * glatt(0.05, 0.3, r2(X / 13 + 3, Z / 13));
+      if (belegt(X, Z, h) || wegAbstand(X, Z) < 2.2 || Math.hypot(X - x, Z - z) < 1.3 || w.imHaus(X, Z)) q = 0;
+      o.position.set(X, h - 0.03, Z); o.rotation.set(0, ry, 0); o.scale.setScalar(q || 0.0001); o.updateMatrix(); farn.setMatrixAt(i, o.matrix);
+    });
+    gras.instanceMatrix.needsUpdate = farn.instanceMatrix.needsUpdate = true;
   };
 
   /* ---------- Himmel, Berge, Wasser ---------- */
@@ -334,10 +364,17 @@ function baueWelt(revier, seed, fein) {
   w.fackelLicht = new T.PointLight('#ff4030', 0, 26, 1.3);
   w.lampe.target = new T.Object3D(); szene.add(w.sonnenLicht, w.himmelsLicht, w.lampe, w.lampe.target, w.feuerLicht, w.fackelLicht);
   w.flacker = 1; w.lampeSoll = 0;
+  /* Die Lampe wirft echte Schatten: hinter jedem Stamm wird es schwarz. Nur mit „Schöne Grafik“, und nur solange sie brennt. */
+  w.schatten = !!fein && kraeftig && !schattenZuTeuer;
+  if (w.schatten) {
+    const sh = w.lampe.shadow; w.lampe.castShadow = true; sh.mapSize.set(1024, 1024); sh.camera.near = 0.5; sh.camera.far = 46; sh.bias = -0.0022; sh.normalBias = 0.035; sh.autoUpdate = false;
+    szene.traverse(m => { if (!m.isMesh || !m.material.isMeshLambertMaterial) return; m.receiveShadow = true; m.castShadow = m.material !== bodenStoff && m !== gras && m !== farn && !m.userData.fern && !m.material.transparent; if (m.material.alphaTest) m.customDepthMaterial = blattSchatten(); });
+  }
+  w.schattenAus = () => { if (!w.schatten) return; w.schatten = false; w.lampe.castShadow = false; };
   /* Für die Fußabdrücke, die ihr Licht selbst ausrechnen */
   w.licht = { lp: { value: w.lampe.position }, ld: { value: new T.Vector3() }, li: { value: 0 }, umg: { value: 1 } };
 
-  const vorn = new T.Vector3(), frust = new T.Frustum(), pm = new T.Matrix4();
+  const vorn = new T.Vector3(), seite = new T.Vector3(), HOCH_W = new T.Vector3(0, 1, 0), frust = new T.Frustum(), pm = new T.Matrix4();
   w.schritt = (zeit, kamera, pxHoehe) => {
     w.zeit.value = zeit;
     const p = kamera.position;
@@ -346,16 +383,17 @@ function baueWelt(revier, seed, fein) {
     w.graeser(p.x, p.z);
     w.feuer.userData.flammen.forEach((f, i) => { f.scale.set(1 + Math.sin(zeit * 9 + i * 2) * 0.12, 0.9 + Math.sin(zeit * 13 + i * 1.7) * 0.2, 1 + Math.cos(zeit * 8 + i) * 0.12); f.rotation.y = zeit * (1 + i); });
     kamera.getWorldDirection(vorn);
-    w.lampe.position.copy(p).addScaledVector(vorn, -0.4); w.lampe.position.y += 0.15;
+    /* Die Lampe sitzt etwas rechts unter dem Auge, wie in der Hand gehalten: So sieht man die Schatten neben den Stämmen */
+    seite.crossVectors(vorn, HOCH_W).normalize(); w.lampe.position.copy(p).addScaledVector(vorn, -0.25).addScaledVector(seite, 0.3); w.lampe.position.y -= 0.22;
     w.lampe.target.position.copy(p).addScaledVector(vorn, 12);
-    w.lampe.intensity = w.lampeSoll * w.flacker; w.licht.ld.value.copy(vorn); w.licht.li.value = w.lampe.intensity;
+    w.lampe.intensity = w.lampeSoll * w.flacker; w.licht.ld.value.copy(vorn); w.licht.li.value = w.lampe.intensity; if (w.schatten) w.lampe.shadow.needsUpdate = w.lampe.intensity > 0.02;
     w.feuerLicht.intensity = w.feuerSoll * (0.85 + Math.sin(zeit * 11) * 0.08 + Math.sin(zeit * 17.3) * 0.07);
     frust.setFromProjectionMatrix(pm.multiplyMatrices(kamera.projectionMatrix, kamera.matrixWorldInverse));
     for (const l of w.lichter) l(zeit, heiss ? 0 : dunkel, p);
     const schwung = klemm(zeit - (w.zuletzt ?? zeit), 0, 1) * 5.5; w.zuletzt = zeit;
     for (const h of w.haeuser) { const b = h.bild, tr = h.tuer, soll = tr.zu ? 0 : 1.85; b.tuer.visible = !tr.kaputt; b.truemmer.visible = tr.kaputt; b.tuer.rotation.y += klemm(soll - b.tuer.rotation.y, -schwung, schwung); b.bretter.forEach((m, i) => { m.visible = tr.zu && tr.hp - 2 > i; }); b.vorrat.forEach((m, i) => { m.visible = h.bretter > i; }); b.fenster.forEach((l, i) => l.forEach((m, q) => { m.visible = h.fenster[i].zu && h.fenster[i].hp > q; })); } for (const [st, f] of glutStoffe) st.color.copy(f).multiplyScalar(0.75 + 0.25 * Math.sin(zeit * 1.3 + f.g * 9) * Math.sin(zeit * 0.7));
     const weit = revier.sicht[1] + 30;
-    for (const s of w.stuecke) s.m.visible = s.kugel.center.distanceTo(p) < weit && frust.intersectsSphere(s.kugel);
+    for (const s of w.stuecke) { const d = s.kugel.center.distanceTo(p), da = d < weit && frust.intersectsSphere(s.kugel); s.m.visible = da && (!s.fern || d < NAH_BAUM); if (s.fern) s.fern.visible = da && d >= NAH_BAUM; }
   };
 
   /* Alle Farben hängen von zwei Dingen ab: Wie dunkel ist es (0 bis 1), und läuft das Wärmebild? */
