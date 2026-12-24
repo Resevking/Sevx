@@ -223,24 +223,39 @@ function baueWelt(revier, seed, fein) {
   const hu = {
     oben: { value: F(revier.himmel[0]) }, mitte: { value: F(revier.himmel[1]) }, unten: { value: F(revier.himmel[2]) }, nebel: { value: nebelF.clone() },
     sonne: { value: sonne }, sf: { value: F(so.farbe) }, hof: { value: F(so.hof) }, r: { value: so.r }, mond: { value: so.mond || 0 },
-    wf: { value: F(revier.wolke) }, zeit: w.zeit, warm: { value: 0 },
+    wf: { value: F(revier.wolke) }, zeit: w.zeit, warm: { value: 0 }, nacht: { value: 0 },
   };
   const himmel = new T.Mesh(new T.SphereGeometry(420, 24, 16), new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, uniforms: hu,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
-    fragmentShader: `varying vec3 d; uniform vec3 oben, mitte, unten, nebel, sonne, sf, hof, wf; uniform float r, mond, zeit, warm;
+    fragmentShader: `varying vec3 d; uniform vec3 oben, mitte, unten, nebel, sonne, sf, hof, wf; uniform float r, mond, zeit, warm, nacht;
       float z(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(z(i),z(i+vec2(1,0)),f.x), mix(z(i+vec2(0,1)),z(i+vec2(1,1)),f.x), f.y); }
+      float fbm(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < ${fein ? 5 : 3}; i++) { s += a * n(p); p = p * 2.03 + vec2(17.3, 9.1); a *= .5; } return s; }
       void main(){ vec3 e = normalize(d); float y = e.y;
-        vec3 c = mix(unten, mitte, smoothstep(.02,.3,y)); c = mix(c, oben, smoothstep(.2,.8,y));
+        vec3 c = mix(unten, mitte, smoothstep(.0,.28,y)); c = mix(c, oben, smoothstep(.18,.8,y));
         float s = max(dot(e, sonne), 0.);
-        c += hof * (pow(s, 7.) * .28 + pow(s, 48.) * .4) * (1. - warm);
-        vec2 p = e.xz / (abs(y) + .16) * vec2(2.4, 1.1) + vec2(zeit * .006, 0.);
-        float w = n(p) * .55 + n(p * 2.3) * .3 + n(p * 5.1) * .15;
-        c = mix(c, wf + hof * pow(s, 5.) * .25, smoothstep(.5, .74, w) * smoothstep(.03, .2, y) * (1. - smoothstep(.45, .95, y)) * .62 * (1. - warm));
-        vec3 sc = sf; if (mond > .5) { vec3 q = (e - sonne) * 34.; sc *= .84 + .2 * n(q.yz * 1.1 + 3.) + .08 * n(q.yz * 3.); }
-        c = mix(c, sc, smoothstep(r, r + .0004, s) * (1. - warm));
-        c = mix(nebel, c, smoothstep(-.02, .13, y)); gl_FragColor = vec4(c, 1.); }`,
+        /* Nachts: feiner Sternenstaub, der funkelt, und das Band der Milchstraße */
+        if (nacht > .01 && y > .01) {
+          vec2 g = vec2(atan(e.z, e.x) * 92., y * 150.), zelle = floor(g), in_ = fract(g) - .5; float h = z(zelle);
+          float stern = step(.988, h) * smoothstep(.2, .0, length(in_ - (vec2(z(zelle + 3.1), z(zelle + 7.7)) - .5) * .6)) * (.35 + .65 * z(zelle + 1.3));
+          float band = exp(-pow(dot(e, vec3(.48, .52, -.7)) * 3.4, 2.));
+          c += nacht * (stern * (.72 + .28 * sin(zeit * (2. + h * 30.) + h * 90.)) + band * (.03 + .06 * fbm(g * .045))) * smoothstep(.02, .22, y) * vec3(.92, .95, 1.);
+        }
+        /* Wolken: zwei Schichten, die sich ineinander schieben. Zum Mond hin leuchten die dünnen Ränder. */
+        vec2 p = e.xz / (abs(y) + .18) * vec2(1.7, 1.);
+        float w1 = fbm(p * 1.1 + vec2(zeit * .008, 0.) + fbm(p * .7 + 3.) * .9), w2 = fbm(p * 2.7 - vec2(zeit * .013, zeit * .004));
+        float dicht = smoothstep(.44, .76, w1 * .78 + w2 * .3) * smoothstep(.02, .2, y) * (1. - smoothstep(.5, .98, y)) * (1. - warm);
+        vec3 wolke = wf * (.7 + .55 * w2) + hof * (pow(s, 4.) * .45 + pow(s, 22.) * .7) * (1. - dicht * .55);
+        c = mix(c, wolke, dicht * .72);
+        c += hof * (pow(s, 6.) * .2 + pow(s, 42.) * .32 + pow(s, 420.) * .5) * (1. - warm) * (1. - dicht * .5);
+        float scheibe = smoothstep(r, r + .0005, s) * (1. - warm);
+        if (scheibe > 0.) { vec3 sc = sf;
+          if (mond > .5) { vec3 a1 = normalize(cross(sonne, vec3(0., 1., 0.))), a2 = cross(a1, sonne); vec2 q = vec2(dot(e, a1), dot(e, a2)) / sqrt(1. - r * r);
+            sc *= (.6 + .52 * smoothstep(.36, .68, fbm(q * 2.3 + 4.))) * (.88 + .24 * fbm(q * 7. + 9.)) * (1. - .34 * pow(min(length(q), 1.), 3.)); }
+          c = mix(c, sc, scheibe * (1. - dicht * .7)); }
+        c = mix(nebel, c, smoothstep(-.02, .13, y));
+        gl_FragColor = vec4(c + (z(gl_FragCoord.xy) - .5) * .012, 1.); }`,
   }));
   himmel.renderOrder = -10; himmel.frustumCulled = false; g.add(himmel);
   let sterne = null;
@@ -253,28 +268,45 @@ function baueWelt(revier, seed, fein) {
   /* Die fernen Berge wandern mit, damit man nie bei ihnen ankommt */
   const bergStoff = new T.MeshBasicMaterial({ vertexColors: true, fog: false }), ferne = new T.Group(); g.add(ferne);
   [[370, 118, 0.3], [300, 82, 0.5], [225, 56, 0.72]].forEach(([R, hh, dunst], q) => {
-    const m = new Netz(), K = 84, fuss = nebelF, grat = F(revier.himmel[1]).lerp(F(revier.himmel[0]), 0.62 - q * 0.05).lerp(F(revier.tanne.innen), q * 0.24).lerp(nebelF, (1 - dunst) * 0.55);
-    const hz = i => { const a = (i % K) * 1.7; return hh * (0.5 + 0.5 * Math.abs(r1(a * 0.21 + q * 9, q * 5)) + 0.32 * r2(a * 0.9, q * 7) + (q === 2 ? 0.06 * (i % 2) : 0)); };
+    const m = new Netz(), K = fein ? 280 : 140, fuss = nebelF, grat = F(revier.himmel[1]).lerp(F(revier.himmel[0]), 0.62 - q * 0.05).lerp(F(revier.tanne.innen), q * 0.24).lerp(nebelF, (1 - dunst) * 0.55);
+    /* Das Rauschen läuft im Kreis, damit der Grat nirgends einen Sprung hat */
+    const ring = (rf, fq, k) => { const a = (k / K) * TAU; return rf(Math.cos(a) * fq + q * 9, Math.sin(a) * fq + q * 5); };
+    /* breite Rücken und wenige Gipfel, darauf nur feine Zacken: so sehen ferne Berge aus */
+    const hz = k => hh * (0.5 + 0.46 * Math.abs(ring(r1, 2.6, k)) ** 1.35 + 0.2 * ring(r2, 7, k) + 0.07 * ring(r3, 22, k) + 0.022 * ring(r1, 70, k) + 0.01 * ring(r2, 160, k));
+    const lichtW = Math.atan2(sonne.z, sonne.x), hellF = F(revier.wolke);
     for (let i = 0; i < K; i++) {
-      const a = (i / K) * TAU, b = ((i + 1) / K) * TAU, p1 = [Math.cos(a) * R, 0, Math.sin(a) * R], p2 = [Math.cos(b) * R, 0, Math.sin(b) * R];
-      const t1 = [p1[0], hz(i), p1[2]], t2 = [p2[0], hz(i + 1), p2[2]], hell = grat.clone().lerp(F(revier.wolke), i % 3 === 0 ? 0.1 : 0);
+      const a = (i / K) * TAU, b = ((i + 1) / K) * TAU, p1 = [Math.cos(a) * R, 0, Math.sin(a) * R], p2 = [Math.cos(b) * R, 0, Math.sin(b) * R], h1 = hz(i), h2 = hz(i + 1);
+      /* Steigt der Grat zum Licht hin an, liegt diese Flanke im Licht */
+      const zuLicht = Math.sin(lichtW - a) * (h2 - h1) / (hh * 0.06), hell = grat.clone().lerp(hellF, klemm(0.04 + zuLicht * 0.1, 0, 0.2)), t1 = [p1[0], h1, p1[2]], t2 = [p2[0], h2, p2[2]];
       m.aussen([p1[0] * 3, 0, p1[2] * 3], [p1[0], -10, p1[2]], [p2[0], -10, p2[2]], t1, fuss, fuss, hell);
       m.aussen([p1[0] * 3, 0, p1[2] * 3], [p2[0], -10, p2[2]], t2, t1, fuss, hell, hell);
     }
     const b = new T.Mesh(m.bau(), bergStoff); b.material.side = T.DoubleSide; b.renderOrder = -8 + q; b.frustumCulled = false; b.material.depthWrite = false; ferne.add(b);
   });
-  const wu = { zeit: w.zeit, tief: { value: F(revier.himmel[0]).lerp(F(revier.boden[2]), 0.45) }, hell: { value: F(revier.himmel[2]).lerp(F(revier.himmel[1]), 0.35) }, nebel: { value: szene.fog.color }, sicht: { value: new T.Vector2(...revier.sicht) }, sonne: hu.sonne, sf: hu.hof };
-  /* Eine einzige Wasserfläche: Zu sehen ist sie nur, wo der Boden tiefer liegt */
+  const wu = { zeit: w.zeit, tief: { value: F(revier.himmel[0]).lerp(F(revier.boden[2]), 0.45) }, hell: { value: F(revier.himmel[2]).lerp(F(revier.himmel[1]), 0.35) }, nebel: { value: szene.fog.color }, sicht: { value: new T.Vector2(...revier.sicht) }, sonne: hu.sonne, sf: hu.hof,
+    oben: hu.oben, mitte: hu.mitte, unten: hu.unten, ecke: { value: new T.Vector2(x0, z0) }, gitter: { value: new T.Vector2(nx + 1, nz + 1) }, zelle: { value: ZELLE }, grundBild: { value: null } };
+  /* Eine einzige Wasserfläche: Zu sehen ist sie nur, wo der Boden tiefer liegt. Sie weiß, wie tief es unter ihr ist:
+     Am Ufer läuft sie durchsichtig aus und schäumt, im Tiefen ist sie dunkel. Darauf spiegeln sich Himmel und Mond. */
   if (w.wasser.length) {
+    const tn = (nx + 1) * (nz + 1), td = new Uint8Array(tn * 4); for (let i = 0; i < tn; i++) { td[i * 4] = klemm((WASSER - H[i]) / 3, 0, 1) * 255; td[i * 4 + 3] = 255; }
+    const tt = new T.DataTexture(td, nx + 1, nz + 1, T.RGBAFormat); tt.magFilter = tt.minFilter = T.LinearFilter; tt.needsUpdate = true; wu.grundBild.value = tt;
     const m = new T.Mesh(new T.PlaneGeometry(breite, tiefe).rotateX(-Math.PI / 2), new T.ShaderMaterial({
       uniforms: wu, transparent: true,
       vertexShader: 'varying vec3 p; varying vec3 q; void main(){ vec4 w = modelMatrix * vec4(position,1.); p = w.xyz; q = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `varying vec3 p; varying vec3 q; uniform float zeit; uniform vec3 tief, hell, nebel, sonne, sf; uniform vec2 sicht;
+      fragmentShader: `varying vec3 p; varying vec3 q; uniform float zeit, zelle; uniform vec3 tief, hell, nebel, sonne, sf, oben, mitte, unten; uniform vec2 sicht, ecke, gitter; uniform sampler2D grundBild;
+        float hsh(vec2 v){ return fract(sin(dot(v, vec2(127.1,311.7))) * 43758.5); }
+        float rau(vec2 v){ vec2 i = floor(v), f = fract(v); f = f*f*(3.-2.*f); return mix(mix(hsh(i),hsh(i+vec2(1,0)),f.x), mix(hsh(i+vec2(0,1)),hsh(i+vec2(1,1)),f.x), f.y); }
         void main(){ float l = length(q); vec3 v = q / l;
-          float r = sin(p.x * 1.9 + zeit * 1.1 + sin(p.z * 1.3)) * sin(p.z * 2.6 - zeit * .8 + sin(p.x * .7) * 2.);
-          float f = pow(1. - abs(v.y), 2.2); vec3 c = mix(tief, hell, clamp(f + r * .08, 0., 1.));
-          vec3 rf = reflect(v, normalize(vec3(r * .1, 1., r * .07))); c += sf * pow(max(dot(rf, sonne), 0.), 60.) * .8;
-          c += step(.93, r) * .1; gl_FragColor = vec4(mix(c, nebel, smoothstep(sicht.x, sicht.y, l)), .92); }`,
+          float d = texture2D(grundBild, ((p.xz - ecke) / zelle + .5) / gitter).r * 3.;
+          vec2 w = vec2(.8, .6) * cos(dot(p.xz, vec2(.8, .6)) * 1.7 + zeit * 1.1) * .05 + vec2(-.5, .86) * cos(dot(p.xz, vec2(-.5, .86)) * 2.9 - zeit * 1.4) * .035 + vec2(.3, -.95) * cos(dot(p.xz, vec2(.3, -.95)) * 5.3 + zeit * 2.1) * .02;
+          w += (vec2(rau(p.xz * 3.1 + zeit * vec2(.3, .2)), rau(p.xz * 3.1 + 7. - zeit * vec2(.2, .3))) - .5) * .1 * smoothstep(45., 3., l);
+          vec3 nrm = normalize(vec3(-w.x, 1., -w.y)), rf = reflect(v, nrm); float ry = max(rf.y, 0.), fres = pow(1. - max(dot(-v, nrm), 0.), 4.) * .86 + .05;
+          vec3 himmel = mix(mix(unten, mitte, smoothstep(.0, .28, ry)), oben, smoothstep(.18, .8, ry));
+          vec3 c = mix(mix(tief * 1.8 + hell * .1, tief, smoothstep(.0, 1.4, d)), himmel, fres);
+          float gl = max(dot(rf, sonne), 0.); c += sf * (pow(gl, 240.) * 1.5 + pow(gl, 28.) * .1);
+          float schaum = smoothstep(.24, .03, d) * smoothstep(.38, .72, rau(p.xz * 2.3 + vec2(zeit * .25, -zeit * .18)) + .2 * sin(zeit * 1.3 + p.x * .7));
+          c = mix(c, hell * 1.25 + .12, schaum * .55);
+          gl_FragColor = vec4(mix(c, nebel, smoothstep(sicht.x, sicht.y, l)), smoothstep(.0, .28, d) * .95); }`,
     }));
     m.position.set(x0 + breite / 2, WASSER, z0 + tiefe / 2); m.renderOrder = 0.5; g.add(m);
   }
@@ -365,7 +397,8 @@ function baueWelt(revier, seed, fein) {
   w.lampe.target = new T.Object3D(); szene.add(w.sonnenLicht, w.himmelsLicht, w.lampe, w.lampe.target, w.feuerLicht, w.fackelLicht);
   w.flacker = 1; w.lampeSoll = 0;
   /* Die Lampe wirft echte Schatten: hinter jedem Stamm wird es schwarz. Nur mit „Schöne Grafik“, und nur solange sie brennt. */
-  w.schatten = !!fein && kraeftig && !schattenZuTeuer;
+  /* Am Handy nur auf starken Geräten: Wo es trotzdem ruckelt, schaltet das Spiel sie später selbst ab */
+  w.schatten = !!fein && kraeftig && !schattenZuTeuer && (!matchMedia('(pointer:coarse)').matches || navigator.deviceMemory >= 8);
   if (w.schatten) {
     const sh = w.lampe.shadow; w.lampe.castShadow = true; sh.mapSize.set(1024, 1024); sh.camera.near = 0.5; sh.camera.far = 46; sh.bias = -0.0022; sh.normalBias = 0.035; sh.autoUpdate = false;
     szene.traverse(m => { if (!m.isMesh || !m.material.isMeshLambertMaterial) return; m.receiveShadow = true; m.castShadow = m.material !== bodenStoff && m !== gras && m !== farn && !m.userData.fern && !m.material.transparent; if (m.material.alphaTest) m.customDepthMaterial = blattSchatten(); });
@@ -393,7 +426,7 @@ function baueWelt(revier, seed, fein) {
     const schwung = klemm(zeit - (w.zuletzt ?? zeit), 0, 1) * 5.5; w.zuletzt = zeit;
     for (const h of w.haeuser) { const b = h.bild, tr = h.tuer, soll = tr.zu ? 0 : 1.85; b.tuer.visible = !tr.kaputt; b.truemmer.visible = tr.kaputt; b.tuer.rotation.y += klemm(soll - b.tuer.rotation.y, -schwung, schwung); b.bretter.forEach((m, i) => { m.visible = tr.zu && tr.hp - 2 > i; }); b.vorrat.forEach((m, i) => { m.visible = h.bretter > i; }); b.fenster.forEach((l, i) => l.forEach((m, q) => { m.visible = h.fenster[i].zu && h.fenster[i].hp > q; })); } for (const [st, f] of glutStoffe) st.color.copy(f).multiplyScalar(0.75 + 0.25 * Math.sin(zeit * 1.3 + f.g * 9) * Math.sin(zeit * 0.7));
     const weit = revier.sicht[1] + 30;
-    for (const s of w.stuecke) { const d = s.kugel.center.distanceTo(p), da = d < weit && frust.intersectsSphere(s.kugel); s.m.visible = da && (!s.fern || d < NAH_BAUM); if (s.fern) s.fern.visible = da && d >= NAH_BAUM; }
+    for (const s of w.stuecke) { const d = s.kugel.center.distanceTo(p), da = d < weit && frust.intersectsSphere(s.kugel); s.m.visible = da && (!s.fern || d < NAH_BAUM); s.m.castShadow = w.schatten && d < 58; if (s.fern) s.fern.visible = da && d >= NAH_BAUM; }
   };
 
   /* Alle Farben hängen von zwei Dingen ab: Wie dunkel ist es (0 bis 1), und läuft das Wärmebild? */
@@ -404,7 +437,7 @@ function baueWelt(revier, seed, fein) {
     const an = heiss, bl = an ? 0 : blitzK, k = dunkel * (1 - bl * 0.95);
     ton.copy(weiss).lerp(nachtF, k); lichtTon.copy(weiss).lerp(nachtF.clone().multiplyScalar(1.75), k);
     const s = (u, f, kalt) => (an ? u.value.set(kalt) : u.value.set(f).multiply(ton));
-    hu.warm.value = an ? 1 : 0;
+    hu.warm.value = an ? 1 : 0; hu.nacht.value = an ? 0 : (revier.sterne || 0) * glatt(0.35, 0.85, k);
     s(hu.oben, revier.himmel[0], '#0a0620'); s(hu.mitte, revier.himmel[1], '#150b38'); s(hu.unten, revier.himmel[2], '#241255'); s(hu.nebel, revier.nebel, '#1d1048'); s(hu.wf, revier.wolke, '#150b38');
     if (so.mond) hu.hof.value.set(so.hof).multiplyScalar(1 - k * 0.55); else { hu.hof.value.set(so.hof).multiply(ton); hu.sf.value.set(so.farbe).multiply(ton); }
     szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * dicht * (1 - k * 0.6) * (1 - dunst * 0.6); szene.fog.far = an ? 90 : misch(misch(revier.sicht[1] * dicht, Math.min(revier.sicht[1] * dicht, 64), k), 34 * Math.min(1, dicht * 1.4), dunst) * (1 + bl); wu.sicht.value.set(szene.fog.near, szene.fog.far);
