@@ -39,6 +39,29 @@ function jagdWesen(r, stufe = 1, umstand = '') {
 /* Ab Stufe 2 hat jede Jagd einen Umstand, auf Stufe 1 jede zweite */
 const umstandWuerfeln = (stufe, zufall = Math.random) => (stufe >= 2 || zufall() < 0.5 ? UMSTAENDE[Math.floor(zufall() * UMSTAENDE.length)].id : '');
 
+/* ---------- Wetter ----------
+   Während der Jagd wechselt das Wetter, etwa alle 80 Sekunden. Der Verlauf folgt allein aus der Zahl der Jagd (seed) und der Zeit:
+   So sehen alle in einer Lobby dasselbe, und der Bigfoot auf dem Server hört und sieht genauso schlecht wie die Jäger.
+   taub: um wie viel schlechter er hört, sicht: wie weit man noch sieht (1 = normal). */
+const WETTER = {
+  klar: { name: 'Klar', text: 'Das Wetter beruhigt sich.', taub: 0, sicht: 1 },
+  regen: { name: 'Regen', text: 'Es fängt an zu regnen. Er hört dich jetzt schlechter.', taub: 0.3, sicht: 0.85, nass: 1 },
+  gewitter: { name: 'Gewitter', text: 'Ein Gewitter zieht auf. Achte auf die Blitze: Dann siehst du weit.', taub: 0.45, sicht: 0.75, nass: 1, wind: 0.6, blitz: true },
+  sturm: { name: 'Sturm', text: 'Sturm kommt auf. Er hört dich kaum, du ihn aber auch nicht.', taub: 0.55, sicht: 0.82, nass: 0.5, wind: 1 },
+  schnee: { name: 'Schneetreiben', text: 'Schneetreiben! Man sieht kaum noch die Hand vor Augen.', taub: 0.4, sicht: 0.58, wind: 0.8 },
+  asche: { name: 'Aschesturm', text: 'Ein Aschesturm fegt durch die Schlucht.', taub: 0.45, sicht: 0.55, wind: 0.9 },
+};
+const WETTERLAGE = { tannental: ['klar', 'klar', 'klar', 'regen', 'gewitter', 'sturm'], nebelsee: ['klar', 'klar', 'regen', 'gewitter'], schwarzmoor: ['klar', 'klar', 'regen', 'gewitter', 'gewitter'], frostkamm: ['klar', 'klar', 'schnee', 'sturm'], blutmond: ['klar', 'klar', 'asche', 'gewitter'] };
+const WETTER_DAUER = 80, streu = (a, b) => { let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul((b | 0) + 0x7f4a7c15, 0x85ebca6b)) >>> 0; h = Math.imul(h ^ (h >>> 15), 0xc2b2ae35); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
+function wetterBei(seed, t, id) {
+  const L = WETTERLAGE[id] || WETTERLAGE.tannental, n = Math.max(0, Math.floor(t / WETTER_DAUER)), wahl = k => (k < 1 ? 'klar' : L[Math.floor(streu(seed, k) * L.length)]);
+  const art = wahl(n), seit = t - n * WETTER_DAUER, davor = wahl(n - 1), danach = wahl(n + 1);
+  const kraft = art === 'klar' ? 0 : Math.min(1, davor === art ? 1 : seit / 12, danach === art ? 1 : (WETTER_DAUER - seit) / 10), W = WETTER[art];
+  return { art, kraft, phase: n, taub: W.taub * kraft, sicht: 1 - (1 - W.sicht) * kraft, nass: (W.nass || 0) * kraft, wind: (W.wind || 0) * kraft };
+}
+/* Wann es in einer Gewitter-Phase blitzt (Sekunden seit Jagdbeginn) */
+const blitzZeiten = (seed, n) => [0, 1, 2, 3, 4].map(i => n * WETTER_DAUER + 9 + i * 14 + streu(seed, n * 31 + i + 500) * 8);
+
 /* Jede Figur kann eine Sache besser als die anderen. mal = vervielfacht, plus = zusätzlich */
 const FIGUREN = [
   { id: 'mia', name: 'Mia', beruf: 'Waldläuferin', kann: 'Leise Sohlen', text: 'Sie geht wie ein Reh. Er hört sie viel später als alle anderen.', bild: 'schleich', mal: { stiefel: 0.62 } },

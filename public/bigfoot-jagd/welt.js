@@ -284,6 +284,24 @@ function baueWelt(revier, seed, fein) {
   }));
   luft.frustumCulled = false; g.add(luft);
 
+  /* ---------- Regen, Schneetreiben, Aschesturm: kurze Striche, die mit dem Wind um die Kamera herum fallen ---------- */
+  const NN = fein ? 1100 : 500, np = [], ne = [];
+  for (let i = 0; i < NN; i++) { const x = zu() * 34, y = zu() * 20, z = zu() * 34, q = zu(); np.push(x, y, z, x, y, z); ne.push(0, q, 1, q); }
+  const ng = new T.BufferGeometry(); ng.setAttribute('position', new T.Float32BufferAttribute(np, 3)); ng.setAttribute('e', new T.Float32BufferAttribute(ne, 2));
+  const nu = { zeit: w.zeit, auge: { value: new T.Vector3() }, fall: { value: new T.Vector3(1.5, -17, 0.6) }, lang: { value: 0.045 }, f: { value: F('#b9c8d8') }, kraft: { value: 0 }, deck: { value: 0.4 } };
+  const nieder = new T.LineSegments(ng, new T.ShaderMaterial({
+    uniforms: nu, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec2 e; uniform float zeit, lang, kraft; uniform vec3 auge, fall; varying float a;
+      void main(){ vec3 b = vec3(34., 20., 34.); vec3 p = position + fall * zeit * (.8 + e.y * .4); p = mod(p - auge, b) - b * .5; p += fall * lang * e.x;
+        a = smoothstep(17., 9., length(p.xz)) * smoothstep(.5, 1.6, length(p)) * step(e.y, kraft) * (1. - e.x * .6); gl_Position = projectionMatrix * viewMatrix * vec4(p + auge, 1.); }`,
+    fragmentShader: 'uniform vec3 f; uniform float deck; varying float a; void main(){ gl_FragColor = vec4(f, a * deck); }',
+  }));
+  nieder.frustumCulled = false; nieder.visible = false; nieder.renderOrder = 2; g.add(nieder);
+  const NIEDER = { regen: [[1.5, -17, 0.6], 0.05, '#b9c8d8', 0.5], gewitter: [[4, -20, 1.8], 0.055, '#c3d0e0', 0.58], sturm: [[9, -15, 4], 0.055, '#b9c8d8', 0.45], schnee: [[10, -3.4, 4.5], 0.03, '#ffffff', 0.8], asche: [[9, -1.2, 4], 0.035, '#ff9a4a', 0.6] };
+  /* art = Name aus WETTER, kraft = 0 bis 1 (so viele Striche sind zu sehen) */
+  const niederF = new T.Color();
+  w.wetter = (art, kraft) => { const q = NIEDER[art]; nieder.visible = !!q && kraft > 0.02; if (!nieder.visible) return; nu.fall.value.set(...q[0]); nu.lang.value = q[1]; niederF.set(q[2]); nu.deck.value = q[3]; nu.kraft.value = kraft; };
+
   /* ---------- Lager ---------- */
   const stelle = (m, x, z, ry = 0) => { m.position.set(x, hoehe(x, z), z); m.rotation.y = ry; g.add(m); return m; };
   /* Häuser: Die Tür schwingt, und die Bretter davor zeigen, wie viel sie noch aushält */
@@ -323,7 +341,7 @@ function baueWelt(revier, seed, fein) {
     w.zeit.value = zeit;
     const p = kamera.position;
     himmel.position.copy(p); ferne.position.set(p.x, 0, p.z); if (sterne) sterne.position.copy(p);
-    lu.auge.value.copy(p); lu.gr.value = pxHoehe / 900;
+    lu.auge.value.copy(p); lu.gr.value = pxHoehe / 900; nu.auge.value.copy(p); if (nieder.visible) nu.f.value.copy(niederF).multiplyScalar(0.45 + 0.55 * (1 - dunkel) + blitzK);
     w.graeser(p.x, p.z);
     w.feuer.userData.flammen.forEach((f, i) => { f.scale.set(1 + Math.sin(zeit * 9 + i * 2) * 0.12, 0.9 + Math.sin(zeit * 13 + i * 1.7) * 0.2, 1 + Math.cos(zeit * 8 + i) * 0.12); f.rotation.y = zeit * (1 + i); });
     kamera.getWorldDirection(vorn);
@@ -340,16 +358,17 @@ function baueWelt(revier, seed, fein) {
   };
 
   /* Alle Farben hängen von zwei Dingen ab: Wie dunkel ist es (0 bis 1), und läuft das Wärmebild? */
-  let heiss = false, dunkel = 0, dunst = 0, dicht = 1;
-  const weiss = F('#ffffff'), nachtF = F(revier.nacht), ton = new T.Color(), lichtTon = new T.Color(), tiefF = wu.tief.value.clone(), hellF = wu.hell.value.clone(), leuchtet = art === 'gluehwurm' || art === 'asche';
+  let heiss = false, dunkel = 0, dunst = 0, dicht = 1, blitzK = 0;
+  const weiss = F('#ffffff'), blitzF = F('#dfe8ff'), nachtF = F(revier.nacht), ton = new T.Color(), lichtTon = new T.Color(), tiefF = wu.tief.value.clone(), hellF = wu.hell.value.clone(), leuchtet = art === 'gluehwurm' || art === 'asche';
   const farben = () => {
-    const an = heiss, k = dunkel;
+    /* Im Blitz ist es für einen Augenblick taghell, und man sieht doppelt so weit */
+    const an = heiss, bl = an ? 0 : blitzK, k = dunkel * (1 - bl * 0.95);
     ton.copy(weiss).lerp(nachtF, k); lichtTon.copy(weiss).lerp(nachtF.clone().multiplyScalar(1.75), k);
     const s = (u, f, kalt) => (an ? u.value.set(kalt) : u.value.set(f).multiply(ton));
     hu.warm.value = an ? 1 : 0;
     s(hu.oben, revier.himmel[0], '#0a0620'); s(hu.mitte, revier.himmel[1], '#150b38'); s(hu.unten, revier.himmel[2], '#241255'); s(hu.nebel, revier.nebel, '#1d1048'); s(hu.wf, revier.wolke, '#150b38');
     if (so.mond) hu.hof.value.set(so.hof).multiplyScalar(1 - k * 0.55); else { hu.hof.value.set(so.hof).multiply(ton); hu.sf.value.set(so.farbe).multiply(ton); }
-    szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * dicht * (1 - k * 0.6) * (1 - dunst * 0.6); szene.fog.far = an ? 90 : misch(misch(revier.sicht[1] * dicht, Math.min(revier.sicht[1] * dicht, 64), k), 34 * Math.min(1, dicht * 1.4), dunst); wu.sicht.value.set(szene.fog.near, szene.fog.far);
+    szene.fog.color.copy(hu.nebel.value); szene.fog.near = an ? 4 : revier.sicht[0] * dicht * (1 - k * 0.6) * (1 - dunst * 0.6); szene.fog.far = an ? 90 : misch(misch(revier.sicht[1] * dicht, Math.min(revier.sicht[1] * dicht, 64), k), 34 * Math.min(1, dicht * 1.4), dunst) * (1 + bl); wu.sicht.value.set(szene.fog.near, szene.fog.far);
     bergStoff.color.copy(an ? F('#2a1f66') : ton);
     wu.tief.value.copy(tiefF).multiply(ton); wu.hell.value.copy(hellF).multiply(ton);
     if (an) {
@@ -358,11 +377,12 @@ function baueWelt(revier, seed, fein) {
       w.sonnenLicht.color.set(L[0]).multiply(lichtTon); w.sonnenLicht.intensity = L[1]; w.himmelsLicht.color.set(L[2]).multiply(lichtTon); w.himmelsLicht.groundColor.set(L[3]).multiply(lichtTon); w.himmelsLicht.intensity = L[4];
       w.lampeSoll = (revier.id === 'frostkamm' ? 1.05 : 1.75) * glatt(0.3, 0.72, k); w.feuerSoll = 1.7 * k;
     }
-    w.licht.umg.value = misch(1, 0.3, k); if (sterne) sterne.material.opacity = an ? 0.2 : 0.85 * revier.sterne * glatt(0.35, 0.85, k);
+    w.licht.umg.value = misch(1, 0.3, k) * (1 + bl * 3.4); if (bl) { w.himmelsLicht.intensity *= 1 + bl * 3.2; w.himmelsLicht.color.lerp(blitzF, bl * 0.8); w.sonnenLicht.intensity += bl * 1.6; w.sonnenLicht.color.lerp(blitzF, bl); for (const u of [hu.oben, hu.mitte, hu.unten, hu.nebel]) u.value.lerp(blitzF, bl * 0.72); szene.fog.color.copy(hu.nebel.value); } if (sterne) sterne.material.opacity = an ? 0.2 : 0.85 * revier.sterne * glatt(0.35, 0.85, k);
     if (an) lu.f.value.set('#4a3fb0'); else { lu.f.value.set(luftF); if (!leuchtet) lu.f.value.multiply(lichtTon).multiplyScalar(1 + k * 0.6); }
   };
   w.waerme = an => { heiss = an; farben(); };
   w.dunkelheit = k => { if (Math.abs(k - dunkel) > 0.004) { dunkel = k; farben(); } };
+  w.blitz = k => { if (Math.abs(k - blitzK) > 0.01) { blitzK = k; farben(); } };
   /* Umstand „Dichter Nebel“: Die Sicht reicht nur noch einen Teil so weit */
   w.dicht = k => { if (k !== dicht) { dicht = k; farben(); } };
   /* Zieht der Nebel zu? 0 = normal, 1 = ganz dicht */

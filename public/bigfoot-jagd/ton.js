@@ -2,7 +2,7 @@
 /* Bigfoot-Jagd – alle Geräusche werden live erzeugt (Web Audio), es gibt keine Tondateien. */
 
 const Ton = (() => {
-  let ac = null, haupt, echo, wind, windG, droehnG, schrillG, laut = 0.8, rausch, naechstesTier = 0;
+  let ac = null, haupt, echo, wind, windG, droehnG, schrillG, laut = 0.8, rausch, naechstesTier = 0, regenG, regenF, dachG, sturm = 0, nass = 0;
 
   function start() {
     if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return; }
@@ -20,6 +20,10 @@ const Ton = (() => {
     wind = ac.createBufferSource(); wind.buffer = rausch; wind.loop = true;
     const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 330; f.Q.value = 0.6;
     windG = ac.createGain(); windG.gain.value = 0.05; wind.connect(f); f.connect(windG); windG.connect(haupt); wind.start();
+    /* Regen: helles Rauschen, im Haus dumpf und mit Trommeln auf dem Dach */
+    const regen = ac.createBufferSource(); regen.buffer = rausch; regen.loop = true; const rh = ac.createBiquadFilter(); rh.type = 'highpass'; rh.frequency.value = 1300;
+    regenF = ac.createBiquadFilter(); regenF.type = 'lowpass'; regenF.frequency.value = 9000; regenG = ac.createGain(); regenG.gain.value = 0; regen.connect(rh); rh.connect(regenF); regenF.connect(regenG); regenG.connect(haupt); regen.start(0, 0.7);
+    const dach = ac.createBufferSource(); dach.buffer = rausch; dach.loop = true; const df = ac.createBiquadFilter(); df.type = 'bandpass'; df.frequency.value = 420; df.Q.value = 0.8; dachG = ac.createGain(); dachG.gain.value = 0; dach.connect(df); df.connect(dachG); dachG.connect(haupt); dach.start(0, 1.3);
     /* Dauerton, der mit der Angst anschwillt: unten ein Dröhnen, oben ein schiefer Akkord */
     droehnG = ac.createGain(); droehnG.gain.value = 0; droehnG.connect(haupt); schrillG = ac.createGain(); schrillG.gain.value = 0; schrillG.connect(echo); schrillG.connect(haupt);
     const tp = ac.createBiquadFilter(); tp.type = 'lowpass'; tp.frequency.value = 170; tp.connect(droehnG);
@@ -113,12 +117,29 @@ const Ton = (() => {
     blubbern(pan, v) { const z = weg(pan, v, 0.3), t = ac.currentTime; for (let i = 0; i < 7; i++) { const s = t + i * 0.09 + Math.random() * 0.08, f = 130 + Math.random() * 190; ton(z, s, 'sine', f, f * 2.1, 0.09, 0.5); } },
     platsch(pan, v) { const z = weg(pan, v, 0.5), t = ac.currentTime; stoss(z, t, 0.5, 'bandpass', 900, 0.6, 1.5); stoss(z, t + 0.05, 0.9, 'lowpass', 420, 0.7, 1); ton(z, t, 'sine', 120, 45, 0.25, 0.8); },
     schnee(pan, v) { const z = weg(pan, v, 0.3), t = ac.currentTime; for (const d of [0, 0.06, 0.13]) stoss(z, t + d, 0.28, 'bandpass', 1700 - d * 6000, 0.8, 1.3); ton(z, t, 'sine', 85, 38, 0.3, 0.9); },
+    /* Wetter: wie stark es regnet und stürmt (0 bis 1), und ob man unter einem Dach steht */
+    wetter(regen, wind, drinnen) { const t = ac.currentTime; nass = regen; sturm = wind; regenG.gain.setTargetAtTime(regen * (drinnen ? 0.035 : 0.075), t, 0.6); regenF.frequency.setTargetAtTime(drinnen ? 700 : 9000, t, 0.3); dachG.gain.setTargetAtTime(drinnen ? regen * 0.11 : 0, t, 0.4); },
+    /* Donner: erst ein Krachen (nur wenn der Blitz nah war), dann langes Grollen */
+    donner(pan, v, nah) {
+      const t = ac.currentTime, z = weg(pan, v, 0.6); if (nah) { stoss(z, t, 0.22, 'bandpass', 1400, 0.7, 1.6); stoss(z, t + 0.06, 0.3, 'bandpass', 700, 0.8, 1.2); }
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = rausch; f.type = 'lowpass'; f.frequency.setValueAtTime(nah ? 420 : 200, t); f.frequency.exponentialRampToValueAtTime(70, t + 3.4);
+      g.gain.setValueAtTime(0.0001, t); for (const [d, w] of [[0.06, 1.5], [0.5, 0.6], [0.9, 1.1], [1.5, 0.45], [2.1, 0.7], [2.9, 0.25], [4.2, 0.0001]]) g.gain.linearRampToValueAtTime(w, t + d);
+      s.connect(f); f.connect(g); g.connect(z); s.start(t, Math.random()); s.stop(t + 4.4); ton(z, t, 'sine', 55, 28, 1.6, 0.9, 0.05);
+    },
+    /* Tiefes Knurren aus der Kehle */
+    knurren(pan, v, tief = 1) {
+      const t = ac.currentTime, z = weg(pan, v, 0.25), d = 1.7, g = ac.createGain(), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(520, t + d * 0.6); f.frequency.linearRampToValueAtTime(220, t + d); huelle(g, t, 0.25, d - 0.75, 0.5, 0.9);
+      for (const [q, k] of [[1, 0.9], [1.5, 0.35], [2.02, 0.3]]) { const o = ac.createOscillator(), og = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(58 * q * tief, t); o.frequency.linearRampToValueAtTime(74 * q * tief, t + d * 0.6); o.frequency.linearRampToValueAtTime(52 * q * tief, t + d);
+        og.gain.value = k * 0.5; l.frequency.value = 24 + q * 3; lg.gain.value = k * 0.5; l.connect(lg); lg.connect(og.gain); o.connect(og); og.connect(f); o.start(t); l.start(t); o.stop(t + d + 0.1); l.stop(t + d + 0.1); }
+      f.connect(g); g.connect(z); const n = stoss(z, t + 0.1, d - 0.3, 'bandpass', 500, 1.2, 0.25); n.frequency.linearRampToValueAtTime(900, t + d * 0.6);
+    },
     lampe() { const z = weg(0.1, 0.12); for (const d of [0, 0.09, 0.3]) stoss(z, ac.currentTime + d, 0.03, 'bandpass', 3400, 6, 1.5); },
     /* Wind, Grillen, Eulen. Ist er in der Nähe, verstummt alles. */
     umwelt(zeit, art, angst = 0) {
-      windG.gain.setTargetAtTime(0.035 + 0.03 * Math.sin(zeit * 0.23) * Math.sin(zeit * 0.11 + 1) + (art === 'frostkamm' ? 0.06 : 0), ac.currentTime, 0.5);
+      /* Im Sturm heult der Wind in Böen */
+      windG.gain.setTargetAtTime(0.035 + 0.03 * Math.sin(zeit * 0.23) * Math.sin(zeit * 0.11 + 1) + (art === 'frostkamm' ? 0.06 : 0) + sturm * (0.14 + 0.1 * Math.sin(zeit * 0.9) * Math.sin(zeit * 0.37 + 2)), ac.currentTime, 0.5);
       if (zeit < naechstesTier) return;
-      naechstesTier = zeit + 2.5 + Math.random() * 6; if (angst > 0.36) return;
+      naechstesTier = zeit + 2.5 + Math.random() * 6; if (angst > 0.36 || nass > 0.3 || sturm > 0.4) return;
       const t = ac.currentTime, pan = Math.random() * 2 - 1;
       if (art === 'frostkamm' || art === 'blutmond') { if (Math.random() < 0.3) S.ast(pan, 0.05); return; }
       if (art === 'nebelsee') { const z = weg(pan, 0.05, 0.6); for (let i = 0; i < 4; i++) ton(z, t + i * 0.13, 'sine', 2300 + Math.random() * 900, 2900, 0.09, 0.7, 0.01); return; }

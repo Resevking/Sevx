@@ -17,7 +17,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* Wie schlau er ist (1 bis 5): Ab Stufe 2 weicht er aus, wenn man lange auf ihn zielt, und nutzt aus, wenn man nachlädt.
      Die Schlauesten lassen sich im Angriff von einem einzelnen Treffer nicht aufhalten und erholen sich, wenn man sie in Ruhe lässt. */
   const LV = o.schlau || 1, reaktion = [9, 0.95, 0.72, 0.55, 0.42][LV - 1], ausPause = [9, 4.2, 3.1, 2.3, 1.7][LV - 1], sturm = LV >= 4 ? 2 : 1, zick = [0, 0.7, 1.5, 2.3, 3][LV - 1], erholt = [0, 0, 38, 30, 22][LV - 1], ahnung = [0, 0.45, 0.6, 0.78, 0.92][LV - 1], panzer = [1, 1, 1, 0.6, 0.4][LV - 1], haerte = [1.6, 2.4, 3.4, 4.6, 6.5][LV - 1];
-  const j = { zeit: 0, koeder: [], fallen: [], sackgassen: [], steine: [], funde: [], nr: 1, eigen: 0, falschUhr: 0, treffer: 0, gefunden: 0, ruf: null, faktor: 1 };
+  const j = { zeit: 0, wetterUhr: 0, hoert: 1, trueb: 1, koeder: [], fallen: [], sackgassen: [], steine: [], funde: [], nr: 1, eigen: 0, falschUhr: 0, treffer: 0, gefunden: 0, ruf: null, faktor: 1 };
 
   /* ---------- Orte und Blicke ---------- */
   const boden = (x, z) => Math.max(welt.hoehe(x, z), WASSER - 0.9);
@@ -147,10 +147,10 @@ function neuesWesen(t, welt, jaeger, aus) {
     for (const p of jaeger) if (p.da) {
       const d = weit(p);
       if (neu) {
-        const w = Math.abs(winkelDiff(zu(p), t.w)), e = 30 * o.sinne * (p.schleicht ? 0.5 : 1) * (p.v < 0.3 ? 0.75 : 1);
+        const w = Math.abs(winkelDiff(zu(p), t.w)), e = 30 * o.sinne * j.trueb * (p.schleicht ? 0.5 : 1) * (p.v < 0.3 ? 0.75 : 1);
         p.gesehen = d < 4 ? 3 : d < e && w < 1.15 && siehtJaeger(p) ? 0.25 + 1.4 * (1 - d / e) : 0;
       }
-      const r = (p.gesehen || 0) + (p.laerm > 1 ? klemm(1 - d / (p.laerm * o.sinne), 0, 1) * 1.7 : 0); if (r > reiz) { reiz = r; wer = p; }
+      const r = (p.gesehen || 0) + (p.laerm > 1 ? klemm(1 - d / (p.laerm * o.sinne * j.hoert), 0, 1) * 1.7 : 0); if (r > reiz) { reiz = r; wer = p; }
     }
     if (t.frisst) reiz *= 0.4; if (wer && reiz > 0.1) t.opfer = wer;
     t.aufmerk = klemm(t.aufmerk + (reiz > 0.02 ? reiz * 0.75 : -0.09) * dt, 0, 1.2);
@@ -159,6 +159,8 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* ---------- Ein Zeitschritt ---------- */
   function schritt(dt) {
     j.zeit += dt; for (const p of jaeger) p.schonung = (p.schonung || 0) - dt;
+    /* Bei Regen und Sturm hört er schlechter, im Schneetreiben sieht er weniger weit */
+    j.wetterUhr -= dt; if (j.wetterUhr < 0) { j.wetterUhr = 1; const W = wetterBei(welt.seed, j.zeit, o.id); j.hoert = 1 - W.taub; j.trueb = 0.4 + 0.6 * W.sicht; }
     steineFliegen(dt); if (!jaeger.some(p => p.da)) return;
     if (!t.opfer?.da) { waehlen(); if (['angriff', 'packen', 'drohen', 'werfen'].includes(t.zustand)) fliehen(7); }
     rufAntwort(dt); sackgassen();

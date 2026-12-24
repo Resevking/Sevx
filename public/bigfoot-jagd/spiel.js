@@ -301,6 +301,17 @@ let angst = 0, flackerBis = 0, dunkelBis = 0;
 const hinten = (weit, seite = 0) => ({ x: sp.x + Math.sin(sp.blick) * weit + Math.cos(sp.blick) * seite, z: sp.z + Math.cos(sp.blick) * weit - Math.sin(sp.blick) * seite });
 function flackern(s) { if (wert('lampe') > 1 || welt.istDunkel() < 0.55 || thermo) return; flackerBis = zeit + s; Ton.lampe(); }
 function lampeRegeln() { if (wert('lampe') > 1) { welt.flacker = 1.35; return; } welt.flacker = zeit < dunkelBis ? 0 : zeit < flackerBis && !ruhig ? (Math.sin(zeit * 16) + Math.sin(zeit * 9.3) > -0.1 ? 1 : 0.18) : 1 - 0.05 * Math.sin(zeit * 3.1) * Math.sin(zeit * 1.3); }
+/* Wetter: Regen, Sturm, Schneetreiben und Gewitter wechseln während der Jagd. Im Blitz ist es kurz taghell. */
+function wetterSchritt() {
+  const j = jagd, W = wetterBei(welt.seed, j.dauer, welt.revier.id), drin = !!welt.imHaus(sp.x, sp.z);
+  if (W.art !== j.wetter) { if (j.wetter !== undefined) melden(WETTER[W.art].text, 4.5); j.wetter = W.art; }
+  welt.dicht(tier.o.sichtMal * W.sicht); welt.wetter(W.art, drin ? 0 : W.kraft); Ton.wetter(W.nass, W.wind, drin);
+  if (WETTER[W.art].blitz) for (const t of blitzZeiten(welt.seed, W.phase)) if (t > (j.blitzZeit || 0) && t <= j.dauer) {
+    j.blitzZeit = t; if (j.dauer - t > 1.5) continue; j.blitzAn = zeit; const nah = streu(welt.seed, Math.round(t * 10)) < 0.4, pan = streu(welt.seed, Math.round(t * 7)) * 1.6 - 0.8;
+    setTimeout(() => zustand === 'jagd' && Ton.donner(pan, nah ? 0.9 : 0.55, nah), nah ? 350 : 1500 + Math.random() * 1200); if (nah) ruettel = Math.max(ruettel, 0.25);
+  }
+  const b = zeit - (j.blitzAn ?? -9); welt.blitz(thermo ? 0 : b < 0.09 ? 1 : b < 0.17 ? 0.12 : b < 0.3 ? 0.75 : b < 0.65 ? 0.75 * (1 - (b - 0.3) / 0.35) : 0);
+}
 function gruseln(dt) {
   const z = tier.zustand, d = zumSpieler(), r = welt.revier, j = jagd; j.grusel -= dt;
   if (inKlauen()) ruettel = Math.max(ruettel, 0.72);
@@ -309,6 +320,13 @@ function gruseln(dt) {
   j.angstUhr = (j.angstUhr || 0) - dt; if (j.angstUhr < 0) { j.angstUhr = 0.2; Ton.angst(angst); $('#duester').style.opacity = (0.42 + 0.58 * angst).toFixed(2); }
   if (j.dauer > 32 && j.tag < 1) { j.tag = 1; melden('Es wird dunkel …'); } if (j.dauer > 85 && j.tag < 2) { j.tag = 2; melden('Jetzt ist es Nacht. Er sieht dich besser als du ihn.', 3.2); }
   j.dunst = klemm(j.dunst + (z === 'starren' && d < 60 ? dt * 0.45 : -dt * 0.3), 0, 1); welt.nebel(j.dunst);
+  wetterSchritt();
+  /* Ist er nah, knurrt er aus seiner Richtung. Steht er dicht hinter dir, hörst du ihn atmen. */
+  j.knurrUhr = (j.knurrUhr ?? 6) - dt;
+  if (j.knurrUhr < 0 && d < 26 && ['pirschen', 'kreisen', 'starren', 'lauern', 'jagen', 'belagern', 'verstecken'].includes(z)) {
+    j.knurrUhr = 4.5 + Math.random() * 5; const hinter = Math.abs(winkelDiff(Math.atan2(-(tier.x - sp.x), -(tier.z - sp.z)), sp.blick)) > 1.75, o = vonOrt(tier.x, tier.z);
+    if (d < 9 && hinter) Ton.atmen(o.pan, 0.65); else Ton.knurren(o.pan, Math.max(0.25, o.vol) * 1.1, tiefe());
+  }
   lampeRegeln(); if (z !== 'betaeubt' && z !== 'packen' && d < 20 && Math.random() < dt * 0.09) flackern(0.5);
   if (j.grusel < 0) { j.grusel = 20 + Math.random() * 22; if (z === 'wandern' || z === 'rast') spuk(); }
   const p = j.phantom; if (p) { p.t -= dt; p.x += p.vx * dt; p.z += p.vz * dt; p.m.position.set(p.x, welt.hoehe(p.x, p.z) + Math.abs(Math.sin(p.t * 11)) * 0.12, p.z); p.m.visible = !thermo; if (p.t < 0) { welt.szene.remove(p.m); p.stoff.dispose(); j.phantom = null; } }
@@ -495,7 +513,7 @@ const teamTafel = () => `<ul class="lteam tafel">${(jagd.liste || []).map(([id, 
 function jagdEnde(grund) {
   if (zustand !== 'jagd') return;
   const r = tier.o, nr = welt.nr, sieg = grund === 'sieg', q = S.reviere[r.id] ||= { fang: 0, stufe: 0, zeit: 0, sterne: 0, foto: '' }, zeilen = [], warFrei = frei(nr); let foto = '', sterne = 0, geld = 0;
-  if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); $('#hud').classList.remove('pack'); flackerBis = dunkelBis = 0; welt.flacker = 1; angst = 0; Ton.angst(0); $('#duester').style.opacity = 0.5; $('#hud').classList.remove('liegt', 'mit'); $('#zurufe').hidden = true; document.exitPointerLock?.();
+  if (thermo) waermebild(false); if (zoom) zielen(false); loslassen(); $('#hud').classList.remove('pack'); flackerBis = dunkelBis = 0; welt.flacker = 1; angst = 0; Ton.angst(0); Ton.wetter(0, 0, false); welt.wetter('klar', 0); welt.blitz(0); $('#duester').style.opacity = 0.5; $('#hud').classList.remove('liegt', 'mit'); $('#zurufe').hidden = true; document.exitPointerLock?.();
   const plus = (t, n) => { if (n) { zeilen.push([t, (n < 0 ? '−' : '') + dollar(Math.abs(n))]); geld += n; } };
   if (sieg) {
     foto = schnappschuss(); const b = $('#blitz'); b.classList.add('an'); requestAnimationFrame(() => requestAnimationFrame(() => b.classList.remove('an'))); Ton.foto();
@@ -751,7 +769,7 @@ let einbauen = null; addEventListener('beforeinstallprompt', e => { e.preventDef
 function mausFangen() { if (grob || document.pointerLockElement === leinwand) return; try { leinwand.requestPointerLock?.()?.catch?.(() => {}); } catch { /* dann eben nach dem ersten Klick ins Bild */ } }
 function pausieren() {
   if (zustand !== 'jagd') return;
-  const o = tier.o, lage = o.stufe > 1 || o.umstand ? `<p class="umstand">${o.stufe > 1 ? `<b>Gefahrenstufe ${o.stufe}</b>` : ''}${o.umstand ? `<b>${o.umName}</b>${o.umText}` : ''}</p>` : '';
+  const o = tier.o, wt = jagd.wetter && jagd.wetter !== 'klar' ? WETTER[jagd.wetter].name : '', lage = o.stufe > 1 || o.umstand || wt ? `<p class="umstand">${o.stufe > 1 ? `<b>Gefahrenstufe ${o.stufe}</b>` : ''}${o.umstand ? `<b>${o.umName}</b>${o.umText}` : ''}${wt ? `<b>Wetter: ${wt}</b>Er hört und sieht jetzt schlechter. Du aber auch.` : ''}</p>` : '';
   if (mit) { if (!$('#blatt').hidden) return; loslassen(); $('#zurufe').hidden = true; blatt('Kurze Pause', `${lage}${karteFeld}<p style="color:var(--matt);margin-bottom:14px">Die anderen jagen weiter, und er auch. Pass auf dich auf!</p><div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd und Lobby verlassen</button></div>${einstellungen()}`, false); karteFuellen(); document.exitPointerLock?.(); return; }
   zustand = 'pause'; Ton.angst(0); loslassen(); document.exitPointerLock?.(); blatt('Pause', `${lage}${karteFeld}<div class="knoepfe" style="padding:4px 0 18px"><button class="haupt" data-tu="fortsetzen">Weiterspielen</button><button class="zweit" data-tu="abbruch">Jagd abbrechen</button></div>${einstellungen()}`, false); karteFuellen(); }
 $('#blatt').addEventListener('click', e => {
