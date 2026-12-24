@@ -133,6 +133,7 @@ const Ton = (() => {
         og.gain.value = k * 0.5; l.frequency.value = 24 + q * 3; lg.gain.value = k * 0.5; l.connect(lg); lg.connect(og.gain); o.connect(og); og.connect(f); o.start(t); l.start(t); o.stop(t + d + 0.1); l.stop(t + d + 0.1); }
       f.connect(g); g.connect(z); const n = stoss(z, t + 0.1, d - 0.3, 'bandpass', 500, 1.2, 0.25); n.frequency.linearRampToValueAtTime(900, t + d * 0.6);
     },
+    zischen(pan, v) { const t = ac.currentTime, f = stoss(weg(pan, v * 0.5, 0.05), t, 0.5, 'highpass', 3800, 0.7, 0.9); f.frequency.linearRampToValueAtTime(5200, t + 0.25); },
     lampe() { const z = weg(0.1, 0.12); for (const d of [0, 0.09, 0.3]) stoss(z, ac.currentTime + d, 0.03, 'bandpass', 3400, 6, 1.5); },
     /* Wind, Grillen, Eulen. Ist er in der Nähe, verstummt alles. */
     umwelt(zeit, art, angst = 0) {

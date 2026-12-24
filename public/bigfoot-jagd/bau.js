@@ -658,6 +658,25 @@ function baueKoeder() {
   return new T.Mesh(n.bau(), stoff());
 }
 
+/* Fotofalle: ein Kästchen mit Linse an einem Pflock */
+function baueFotofalle() {
+  const n = new Netz(), gruen = F('#3d4a2c'), dunkel = F('#1c2216');
+  n.form(walze(0.035, 0.045, 0.62, 5), F('#5a4027'), matrix(0, 0.31, 0));
+  n.form(kasten(0.22, 0.26, 0.13), gruen, matrix(0, 0.66, 0.02));
+  n.form(kasten(0.25, 0.04, 0.16), dunkel, matrix(0, 0.8, 0.02));
+  n.form(walze(0.055, 0.055, 0.05, 8), dunkel, matrix(0, 0.69, 0.1, Math.PI / 2, 0, 0));
+  n.form(walze(0.03, 0.03, 0.06, 8), F('#8fb6c9'), matrix(0, 0.69, 0.105, Math.PI / 2, 0, 0));
+  n.form(kasten(0.05, 0.03, 0.02), F('#d43a2a'), matrix(0.06, 0.58, 0.09));
+  return new T.Mesh(n.bau(), stoff());
+}
+/* Leuchtfackel: ein roter Stab, der am Boden liegt und brennt (Schein und Funken macht das Spiel) */
+function baueFackel() {
+  const n = new Netz();
+  n.form(walze(0.028, 0.028, 0.34, 6), F('#c2302a'), matrix(0, 0.05, 0, 0, 0, Math.PI / 2 - 0.25));
+  n.form(walze(0.032, 0.032, 0.05, 6), F('#f1e3c0'), matrix(0.15, 0.09, 0, 0, 0, Math.PI / 2 - 0.25));
+  return new T.Mesh(n.bau(), stoff());
+}
+
 function baueSpur(art, f) {
   const n = new Netz(), z = wuerfel(5);
   if (art === 'haar') {

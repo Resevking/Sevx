@@ -17,7 +17,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* Wie schlau er ist (1 bis 5): Ab Stufe 2 weicht er aus, wenn man lange auf ihn zielt, und nutzt aus, wenn man nachlädt.
      Die Schlauesten lassen sich im Angriff von einem einzelnen Treffer nicht aufhalten und erholen sich, wenn man sie in Ruhe lässt. */
   const LV = o.schlau || 1, reaktion = [9, 0.95, 0.72, 0.55, 0.42][LV - 1], ausPause = [9, 4.2, 3.1, 2.3, 1.7][LV - 1], sturm = LV >= 4 ? 2 : 1, zick = [0, 0.7, 1.5, 2.3, 3][LV - 1], erholt = [0, 0, 38, 30, 22][LV - 1], ahnung = [0, 0.45, 0.6, 0.78, 0.92][LV - 1], panzer = [1, 1, 1, 0.6, 0.4][LV - 1], haerte = [1.6, 2.4, 3.4, 4.6, 6.5][LV - 1];
-  const j = { zeit: 0, wetterUhr: 0, hoert: 1, trueb: 1, koeder: [], fallen: [], sackgassen: [], steine: [], funde: [], nr: 1, eigen: 0, falschUhr: 0, treffer: 0, gefunden: 0, ruf: null, faktor: 1 };
+  const j = { zeit: 0, wetterUhr: 0, hoert: 1, trueb: 1, koeder: [], fallen: [], fotos: [], fackeln: [], sackgassen: [], steine: [], funde: [], nr: 1, eigen: 0, falschUhr: 0, treffer: 0, gefunden: 0, ruf: null, faktor: 1 };
 
   /* ---------- Orte und Blicke ---------- */
   const boden = (x, z) => Math.max(welt.hoehe(x, z), WASSER - 0.9);
@@ -169,7 +169,7 @@ function neuesWesen(t, welt, jaeger, aus) {
       t.ruheUhr = jaeger.some(q => q.da && weit(q) < 60) || j.zeit - (t.trefferZeit || 0) < 22 ? 0 : (t.ruheUhr || 0) + dt;
       if (t.ruheUhr > erholt) { t.ruheUhr = 0; t.leben = Math.min(t.max, t.leben + 1); aus('erholt', null, t.leben, t.max); }
     }
-    tierSchritt(dt);
+    werkzeuge(); tierSchritt(dt);
   }
   function tierSchritt(dt) {
     const p0 = naechster(), dn = weit(p0), muede = 1 - 0.15 * (1 - t.leben / t.max), renn = 7.9 * o.tempo * muede;
@@ -514,6 +514,18 @@ function neuesWesen(t, welt, jaeger, aus) {
 
   function koederLegen(x, z) { const k = { id: j.nr++, x, z, rest: 10 }; j.koeder.push(k); aus('koeder', null, k.id, x, z); return k; }
   function netzLegen(x, z) { const f = { id: j.nr++, x, z, offen: true }; j.fallen.push(f); aus('falle', null, f.id, x, z); return f; }
+  /* Fotofalle: meldet allen, wo er gerade vorbeigekommen ist. Leuchtfackel: Solange sie brennt, hält er Abstand. */
+  function fotoLegen(x, z) { const f = { id: j.nr++, x, z, bereit: 0 }; j.fotos.push(f); aus('fotofalle', null, f.id, x, z); return f; }
+  function fackelAn(x, z) { const f = { id: j.nr++, x, z, bis: j.zeit + FACKEL_DAUER }; j.fackeln.push(f); aus('fackel', null, f.id, x, z, FACKEL_DAUER); return f; }
+  function werkzeuge() {
+    for (const f of j.fotos) if (j.zeit > f.bereit && t.sink < 0.8 && Math.hypot(f.x - t.x, f.z - t.z) < FOTO_WEIT) { f.bereit = j.zeit + FOTO_PAUSE; aus('ausgeloest', null, f.id, t.x, t.z); }
+    if (j.fackeln.length && j.fackeln[0].bis < j.zeit) j.fackeln.shift();
+    const f = j.fackeln.find(q => q.bis > j.zeit && Math.hypot(q.x - t.x, q.z - t.z) < FACKEL_WEIT); if (!f || ['betaeubt', 'falle', 'packen', 'taumeln', 'tauchen'].includes(t.zustand) || (t.zustand === 'flucht' && t.scheut === f.id)) return;
+    /* Weg vom Licht: geradewegs in die andere Richtung, so weit es geht */
+    wechsel('flucht', 5 + zufall() * 2); const a = Math.atan2(t.x - f.x, t.z - f.z); let ziel = null;
+    for (const [b, l] of [[0, 36], [0.5, 34], [-0.5, 34], [1, 30], [-1, 30], [1.6, 26], [-1.6, 26]]) { const x = t.x + Math.sin(a + b) * l, z = t.z + Math.cos(a + b) * l; if (welt.aussen(x, z) < -6 && welt.tief(x, z) < 0.3) { ziel = { x, z }; break; } }
+    t.ziel = ziel || weitWeg(); t.scheut = f.id; t.schub = 2.6; t.aufmerk = 0.8; aus('scheu', null, f.id);
+  }
   function rufen(p) { j.ruf = { t: 1.9, p }; }
   function rufAntwort(dt) {
     const r = j.ruf; if (!r || (r.t -= dt) > 0) return; j.ruf = null; if (t.zustand === 'betaeubt') return; const p = r.p;
@@ -545,7 +557,7 @@ function neuesWesen(t, welt, jaeger, aus) {
   /* Kommt jemand dazu oder geht jemand, wird er im gleichen Verhältnis zäher oder schwächer */
   function menge(n) { const k = zaeher(n) / j.faktor; j.faktor = zaeher(n); if (t.max) { t.max *= k; t.leben *= k; } }
 
-  return Object.assign(j, { t, schritt, anfang, menge, schuss, tuer, belagernOderLassen, getroffen, einschlag, koederLegen, netzLegen, rufen, finden, wechsel, drohen, fliehen, packen, reagieren, waehlen, autsch, sichtbar, sieht, winkelZu, falscheFaehrte, EIGEN });
+  return Object.assign(j, { t, schritt, anfang, menge, schuss, tuer, belagernOderLassen, getroffen, einschlag, koederLegen, netzLegen, fotoLegen, fackelAn, rufen, finden, wechsel, drohen, fliehen, packen, reagieren, waehlen, autsch, sichtbar, sieht, winkelZu, falscheFaehrte, EIGEN });
 }
 
 /* ---------- Hirsche und Hasen ---------- */

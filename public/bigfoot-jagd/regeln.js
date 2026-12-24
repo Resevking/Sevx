@@ -11,7 +11,11 @@ const AUSRUESTUNG = [
   { id: 'netz', bild: 'netz', name: 'Mehr Netzfallen', text: 'Eine Falle mehr pro Jagd.', preis: [200, 450, 900, 1800, 3600], wert: [1, 2, 3, 4, 5, 6] },
   { id: 'koeder', bild: 'koeder', name: 'Mehr Köder', text: 'Ein Fischkorb mehr pro Jagd.', preis: [100, 250, 500, 1000, 2000], wert: [1, 2, 3, 4, 5, 6] },
   { id: 'weste', bild: 'weste', name: 'Schutzweste', text: 'Ein Herz mehr.', preis: [300, 700, 1400], wert: [3, 4, 5, 6] },
+  { id: 'foto', bild: 'foto', name: 'Mehr Fotofallen', text: 'Eine Fotofalle mehr pro Jagd. Sie meldet, wenn er vorbeikommt.', preis: [200, 450, 900], wert: [2, 3, 4, 5] },
+  { id: 'fackel', bild: 'fackel', name: 'Mehr Leuchtfackeln', text: 'Eine Fackel mehr pro Jagd. Ihr Licht vertreibt ihn kurz.', preis: [200, 450, 900], wert: [2, 3, 4, 5] },
 ];
+/* Fotofalle: löst aus, wenn er so nah vorbeikommt. Leuchtfackel: so lange brennt sie, und so weit hält er Abstand. */
+const FOTO_WEIT = 14, FOTO_PAUSE = 18, FACKEL_DAUER = 22, FACKEL_WEIT = 16;
 
 /* ---------- Gefahrenstufen und Umstände ----------
    Jedes gefangene Wesen kommt eine Stufe gefährlicher zurück: zäher, schlauer, schneller, mit mehr Prämie. Das geht bis Stufe 10.

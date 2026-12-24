@@ -71,14 +71,14 @@ class Lobby {
   }
   anfangen(p, amStart) {
     const i = p.id, w = p.werte; Object.assign(p, { x: G.LAGER.start[0] + (i % 2) * 1.6, z: G.LAGER.start[1] + (i - 1.5) * 1.5, blick: Math.PI / 2, nick: 0, hoch: 1.68, v: 0, laerm: 0, halb: 0.6, schleicht: false, dunkel: false, herzen: w.weste, schonung: 0, liegt: false, liegtUhr: 0, hilfe: 0, hilft: -1,
-      pfeile: this.t.o.pfeile || (p.stufen.pfeil + p.stufen.lader >= 4 ? 10 : G.PFEILE), koeder: w.koeder, netz: w.netz, nr: 0, schuesse: new Map(), letzterSchuss: 0, letzterRuf: 0, letzterZuruf: 0, strafe: 0, treffer: 0, geholfen: 0, verletzt: false, heilUhr: 0, letztes: Date.now(), da: false, bereit: false, aus: [] });
+      pfeile: this.t.o.pfeile || (p.stufen.pfeil + p.stufen.lader >= 4 ? 10 : G.PFEILE), koeder: w.koeder, netz: w.netz, foto: w.foto, fackel: w.fackel, nr: 0, schuesse: new Map(), letzterSchuss: 0, letzterRuf: 0, letzterZuruf: 0, strafe: 0, treffer: 0, geholfen: 0, verletzt: false, heilUhr: 0, letztes: Date.now(), da: false, bereit: false, aus: [] });
     if (!this.jaeger.includes(p)) this.jaeger.push(p); this.jaegerListe.push(p); if (!amStart) p.schonung = 3;
   }
   tierBild() { const t = this.t; return tiefRund([t.x, t.z, t.w, t.v, G.ZUSTAENDE.indexOf(t.zustand), Math.min(99, t.zt), t.sink, t.leben, t.max, t.aufmerk, (t.starr > 0 ? 1 : 0) | (t.guckt ? 2 : 0) | (t.erkannt ? 4 : 0) | (t.frisch ? 8 : 0) | (t.nass ? 16 : 0) | (t.ufer ? 32 : 0) | (t.frisst ? 64 : 0), t.opfer?.id ?? -1]); }
   schickeWelt(p) {
     this.an(p, 'los', { revier: this.revier, stufe: this.stufe, umstand: this.umstand, seed: this.seed, zeit: rund(this.zeit), dauer: rund(this.dauer), w: this.tierBild(), gefunden: this.wesen.gefunden, spuren: this.spuren.map(([x, z, w, s, t]) => tiefRund([x, z, w, s, this.dauer - t])), funde: this.wesen.funde.filter(f => f.da).map(f => tiefRund([f.id, f.art, f.x, f.z, f.w])),
-      haeuser: this.welt.haeuser.map(h => [h.tuer.zu ? 1 : 0, h.tuer.hp, h.tuer.kaputt ? 1 : 0, h.bretter]), koeder: this.wesen.koeder.filter(k => k.rest > 0).map(k => tiefRund([k.id, k.x, k.z])), fallen: this.wesen.fallen.filter(f => f.offen).map(f => tiefRund([f.id, f.x, f.z])), tiere: this.tiere.liste.map(q => tiefRund([q.art === 'hase' ? 1 : 0, q.x, q.z, q.w])),
-      du: { x: rund(p.x), z: rund(p.z), blick: rund(p.blick), herzen: p.herzen, pfeile: p.pfeile, koeder: p.koeder, netz: p.netz, nr: p.nr } });
+      haeuser: this.welt.haeuser.map(h => [h.tuer.zu ? 1 : 0, h.tuer.hp, h.tuer.kaputt ? 1 : 0, h.bretter]), koeder: this.wesen.koeder.filter(k => k.rest > 0).map(k => tiefRund([k.id, k.x, k.z])), fallen: this.wesen.fallen.filter(f => f.offen).map(f => tiefRund([f.id, f.x, f.z])), tiere: this.tiere.liste.map(q => tiefRund([q.art === 'hase' ? 1 : 0, q.x, q.z, q.w])), fotos: this.wesen.fotos.map(f => tiefRund([f.id, f.x, f.z])), fackeln: this.wesen.fackeln.filter(f => f.bis > this.wesen.zeit).map(f => tiefRund([f.id, f.x, f.z, f.bis - this.wesen.zeit])),
+      du: { x: rund(p.x), z: rund(p.z), blick: rund(p.blick), herzen: p.herzen, pfeile: p.pfeile, koeder: p.koeder, netz: p.netz, foto: p.foto, fackel: p.fackel, nr: p.nr } });
   }
   umgefallen(p) { p.liegt = true; p.da = false; p.liegtUhr = LIEGT; p.hilfe = 0; p.hilft = -1; this.allen(['liegt', p.id]); this.alleAmBoden(); }
   alleAmBoden() { if (this.zustand !== 'jagd') return; const l = this.jaeger.filter(p => p.ws); if (l.length && l.every(p => p.liegt)) this.koUhr = 1.6; }
@@ -168,6 +168,9 @@ Lobby.prototype.befehle = {
   w(p, [, i]) { const q = eintrag(this.tiere.liste, i); if (!q || q.schlaf > 0 || Date.now() - p.letzterSchuss > 2500) return; q.schlaf = 25; p.strafe += 50; },
   k(p, [, x, z]) { if (p.koeder > 0 && this.vorne(p, x, z)) { p.koeder--; this.wesen.koederLegen(x, z); } },
   n(p, [, x, z]) { if (p.netz > 0 && this.vorne(p, x, z)) { p.netz--; this.wesen.netzLegen(x, z); } },
+  /* o = Fotofalle aufstellen, l = Leuchtfackel zünden */
+  o(p, [, x, z]) { if (p.foto > 0 && this.vorne(p, x, z)) { p.foto--; this.wesen.fotoLegen(x, z); } },
+  l(p, [, x, z]) { if (p.fackel > 0 && this.vorne(p, x, z)) { p.fackel--; this.wesen.fackelAn(x, z); } },
   r(p) { const jetzt = Date.now(); if (jetzt - p.letzterRuf < 20000) return; p.letzterRuf = jetzt; this.wesen.rufen(p); },
   f(p, [, id]) { const f = this.wesen.funde.find(q => q.id === id); if (f && Math.hypot(f.x - p.x, f.z - p.z) < 4) this.wesen.finden(p, id); },
   a(p) { if (this.welt.kisten.some(k => Math.hypot(p.x - k[0], p.z - k[1]) < 4.5)) p.pfeile = Math.max(p.pfeile, this.t.o.pfeile || G.PFEILE); },

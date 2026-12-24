@@ -331,7 +331,8 @@ function baueWelt(revier, seed, fein) {
   w.himmelsLicht = new T.HemisphereLight(F(L[2]), F(L[3]), L[4]);
   w.lampe = new T.SpotLight('#ffe9c0', 0, 46, 0.5, 0.75, 1);
   w.feuerLicht = new T.PointLight('#ff8a3c', 0, 17, 1.4); w.feuerLicht.position.set(LAGER.feuer[0], hoehe(...LAGER.feuer) + 1, LAGER.feuer[1]);
-  w.lampe.target = new T.Object3D(); szene.add(w.sonnenLicht, w.himmelsLicht, w.lampe, w.lampe.target, w.feuerLicht);
+  w.fackelLicht = new T.PointLight('#ff4030', 0, 26, 1.3);
+  w.lampe.target = new T.Object3D(); szene.add(w.sonnenLicht, w.himmelsLicht, w.lampe, w.lampe.target, w.feuerLicht, w.fackelLicht);
   w.flacker = 1; w.lampeSoll = 0;
   /* Für die Fußabdrücke, die ihr Licht selbst ausrechnen */
   w.licht = { lp: { value: w.lampe.position }, ld: { value: new T.Vector3() }, li: { value: 0 }, umg: { value: 1 } };

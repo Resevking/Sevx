@@ -153,6 +153,8 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 #werkzeug .rund:disabled{opacity:.42}
 #werkzeug .akku{position:absolute;left:11px;right:11px;bottom:8px;height:4px;border-radius:2px;background:rgba(255,255,255,.2)}#werkzeug .akku b{display:block;height:100%;background:currentColor;border-radius:2px}
 #werkzeug svg{margin-top:-2px}
+/* Mit sechs oder sieben Werkzeugen wird es auf kurzen Bildschirmen eng: dann sind die Knöpfe kleiner */
+@media(orientation:portrait) and (max-height:760px){#werkzeug{gap:6px;bottom:calc(138px + var(--u))}#werkzeug .rund{width:46px;height:46px}#werkzeug .rund svg{width:21px;height:21px}#werkzeug .zahl{min-width:20px;height:20px;line-height:20px;font-size:13px;padding:0 5px}}
 #aktion,#aktion2{position:absolute;left:calc(50% - 30px);bottom:calc(33% + var(--u));transform:translateX(-50%);min-height:52px;padding:8px 20px;border-radius:9px;background:var(--creme);color:#2b2413;font-weight:800;font-size:17px;box-shadow:0 5px 0 rgba(0,0,0,.4);white-space:nowrap}
 #aktion2{bottom:calc(33% + 66px + var(--u));background:var(--orange);color:var(--dunkel)}
 @media(orientation:landscape) and (max-height:560px){
@@ -211,7 +213,7 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
 .pc #aktion,.pc #aktion2{left:50%}.pc #aktion{bottom:104px}.pc #aktion2{bottom:168px}.pc #hilfe{bottom:104px;right:24px}
 .pc #werkzeug .rund::before,.pc #ziel::before,.pc #schleich::before,.pc #aktion::before,.pc #aktion2::before{min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:#0e221d;color:var(--creme);font-weight:800;font-size:13px;line-height:22px;text-align:center;box-shadow:inset 0 0 0 1.5px rgba(248,232,189,.6)}
 .pc #werkzeug .rund::before,.pc #ziel::before,.pc #schleich::before{position:absolute;left:-7px;top:-8px}
-.pc #wWaerme::before{content:"1"}.pc #wRuf::before{content:"2"}.pc #wKoeder::before{content:"3"}.pc #wNetz::before{content:"4"}.pc #wZuruf::before{content:"5"}.pc #ziel::before{content:"Q"}.pc #schleich::before{content:"C"}
+.pc #wWaerme::before{content:"1"}.pc #wRuf::before{content:"2"}.pc #wKoeder::before{content:"3"}.pc #wNetz::before{content:"4"}.pc #wZuruf::before{content:"5"}.pc #wFoto::before{content:"6"}.pc #wFackel::before{content:"7"}.pc #ziel::before{content:"Q"}.pc #schleich::before{content:"C"}
 .pc #aktion::before,.pc #aktion2::before{display:inline-block;margin-right:10px;vertical-align:1px}.pc #aktion::before{content:"E"}.pc #aktion2::before{content:"F"}
 /* Auf großen Bildschirmen alles größer zeigen. Das Zielfernrohr rechnet in Bildschirmmaßen und wird zurückgerechnet. */
 @media(min-width:1500px) and (min-height:820px){.pc #menu,.pc #hud,.pc #blatt{zoom:1.25}.pc #rohr{zoom:.8}}
@@ -228,6 +230,8 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
   <symbol id="i-schleich" viewBox="0 0 24 24"><circle cx="16.500" cy="6" r="2.700" fill="currentColor"/><path d="M13.500 9.500L7 12l5 3.500L8.500 21M12 15.500l5.500.500L17 21M13.500 9.500L16 13l4 .500"/></symbol>
   <symbol id="i-waerme" viewBox="0 0 24 24"><path d="M3 9h12v10H3zM15 12.500l6-3v9l-6-3"/><path d="M6 6c-1-1.500 1-2 0-3.500M10 6c-1-1.500 1-2 0-3.500M14 6c-1-1.500 1-2 0-3.500"/></symbol>
   <symbol id="i-koeder" viewBox="0 0 24 24"><path d="M2.500 12c3-5 9.500-6 14-1.500L21 6.500v11l-4.500-4C12 18 5.500 17 2.500 12Z"/><circle cx="7.500" cy="11.200" r=".8" fill="currentColor"/><path d="M11.500 9.500c1 1.600 1 3.400 0 5"/></symbol>
+  <symbol id="i-foto" viewBox="0 0 24 24"><path d="M3.500 8h3.500l1.500-2.500h7L17 8h3.500v11h-17Z"/><circle cx="12" cy="13.200" r="3.400"/></symbol>
+  <symbol id="i-fackel" viewBox="0 0 24 24"><path d="M9 21l1.500-9h3L15 21ZM12 12c-3-2-2.500-5 0-9 .5 2.500 3 3.500 2.500 6.500-.2 1.200-1 2-2.500 2.500Z"/></symbol>
   <symbol id="i-netz" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M4.500 7.500h15M3 12h18M4.500 16.500h15M7.500 4.500v15M12 3v18M16.500 4.500v15" stroke-width="1.500"/></symbol>
   <symbol id="i-ruf" viewBox="0 0 24 24"><path d="M3 10v4h4l8 5V5L7 10H3Z" fill="currentColor"/><path d="M18 9c1.500 2 1.500 4 0 6M20.500 6.500c3 3.500 3 7.500 0 11"/></symbol>
   <symbol id="i-herz" viewBox="0 0 24 24"><path d="M12 20.500C5 15.500 2.500 12 2.500 8.500a4.800 4.800 0 0 1 9.500-1.300 4.800 4.800 0 0 1 9.500 1.300c0 3.500-2.500 7-9.500 12Z"/></symbol>
@@ -313,6 +317,8 @@ h1{font-size:clamp(28px,8.8vw,52px);white-space:nowrap;line-height:1;font-weight
     <button class="rund" id="wRuf" aria-label="Lockruf"><svg class="i"><use href="#i-ruf"/></svg><span class="akku"><b></b></span></button>
     <button class="rund" id="wKoeder" aria-label="Köder auslegen"><svg class="i"><use href="#i-koeder"/></svg><span class="zahl"></span></button>
     <button class="rund" id="wNetz" aria-label="Netzfalle auslegen"><svg class="i"><use href="#i-netz"/></svg><span class="zahl"></span></button>
+    <button class="rund" id="wFoto" aria-label="Fotofalle aufstellen"><svg class="i"><use href="#i-foto"/></svg><span class="zahl"></span></button>
+    <button class="rund" id="wFackel" aria-label="Leuchtfackel zünden"><svg class="i"><use href="#i-fackel"/></svg><span class="zahl"></span></button>
     <button class="rund" id="wZuruf" aria-label="Den anderen etwas zurufen"><svg class="i"><use href="#i-zuruf"/></svg></button>
   </div>
   <button class="rund" id="schleich" aria-label="Schleichen"><svg class="i"><use href="#i-schleich"/></svg></button>
