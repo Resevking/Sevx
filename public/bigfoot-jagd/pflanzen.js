@@ -140,9 +140,9 @@ function baueTanne(z, f, fein = true, fern = false) {
       const a = n.ecke(p0, einheit([p0[0], 0.5, p0[2]]), u0, v1, kf), b = n.ecke(p1, einheit([p1[0], 0.5, p1[2]]), u1, v1, kf), c = n.ecke(spitze, [0, 1, 0], (u0 + u1) / 2, v0, kf); n.i.push(a, b, c); } }
   const W = fern ? 6 : fein ? 11 : 8, innen = FM(f.innen, f.unten, 0.2);
   for (let i = 0; i < W; i++) {
-    const t = i / (W - 1), y = 1.75 + t * (hoch - 2.7) + (z() - 0.5) * 0.2, L = (2.6 * (1 - t) ** 0.8 + 0.45) * (0.9 + z() * 0.2) * (fern ? 1.12 : 1), N = fern ? 4 : t > 0.82 ? 4 : fein ? 6 : 5, dreh = z() * TAU, m = mitte(y);
+    const t = i / (W - 1), y = 2.05 + t * (hoch - 3) + (z() - 0.5) * 0.2, L = (2.6 * (1 - t) ** 0.8 + 0.45) * (0.9 + z() * 0.2) * (fern ? 1.12 : 1) * (i ? 1 : 0.86), N = fern ? 4 : t > 0.82 ? 4 : fein ? 6 : 5, dreh = z() * TAU, m = mitte(y);
     for (let j = 0; j < N; j++) {
-      const a = dreh + (j / N) * TAU + (z() - 0.5) * 0.5, l = L * (0.8 + z() * 0.36), haeng = 0.1 + (1 - t) * 0.4 + (z() - 0.5) * 0.16, ca = Math.cos(a), sa = Math.sin(a), ch = Math.cos(haeng), sh = Math.sin(haeng);
+      const a = dreh + (j / N) * TAU + (z() - 0.5) * 0.5, l = L * (0.8 + z() * 0.36), haeng = 0.08 + (1 - t) * 0.24 + (z() - 0.5) * 0.14, ca = Math.cos(a), sa = Math.sin(a), ch = Math.cos(haeng), sh = Math.sin(haeng);
       const aus = [ca * ch, -sh, sa * ch], runter = [-ca * sh, -ch, -sa * sh], roll = (z() - 0.5) * 1.1, cr = Math.cos(roll), sr = Math.sin(roll), seit = [-sa * cr + runter[0] * sr, runter[1] * sr, ca * cr + runter[2] * sr];
       const p0 = plus(m, aus, 0.04), p1 = plus(p0, aus, l), b = l * 0.5, nI = einheit([ca * 0.3, 0.95, sa * 0.3]), nA = einheit([ca * 0.8, 0.6, sa * 0.8]);
       const fI = heller(FM(innen, f.unten, (1 - t) * 0.5)), fA = heller(FM(f.rand, f.licht, klemm(0.12 + t * 0.5 + z() * 0.3, 0, 1)));
@@ -150,7 +150,8 @@ function baueTanne(z, f, fein = true, fern = false) {
       const [u0, v0, u1, v1] = FELD.ast, um = (u0 + u1) / 2, pm = plus(plus(p0, aus, l * 0.5), [0, 1, 0], l * (0.05 + z() * 0.07)), fM = fI.clone().lerp(fA, 0.5), nM = einheit(plus(nI, nA));
       if (fern || t > 0.6) { n.karte(plus(p0, seit, -b), plus(p0, seit, b), plus(p1, seit, b), plus(p1, seit, -b), nI, nA, FELD.ast, fI, fA); if (fern) continue; }
       else { n.karte(plus(p0, seit, -b), plus(p0, seit, b), plus(pm, seit, b), plus(pm, seit, -b), nI, nM, [u0, v0, um, v1], fI, fM); n.karte(plus(pm, seit, -b), plus(pm, seit, b), plus(p1, seit, b), plus(p1, seit, -b), nM, nA, [um, v0, u1, v1], fM, fA); }
-      if (j % 2 === i % 2) n.karte(p0, plus(p0, runter, b * 0.8), plus(p1, runter, b * 0.6), p1, nI, nA, FELD.astUnten, fI, fA.clone().multiplyScalar(0.86));
+      /* Hängende Zweige nur weiter oben, damit unter dem Baum der Blick frei bleibt */
+      if (i > 1 && j % 2 === i % 2) n.karte(p0, plus(p0, runter, b * 0.6), plus(p1, runter, b * 0.45), p1, nI, nA, FELD.astUnten, fI, fA.clone().multiplyScalar(0.86));
     }
   }
   /* Die Spitze: zwei aufrechte Karten über Kreuz */
@@ -191,12 +192,12 @@ function baueGras(z, f) {
     n.hoch(plus([0, -0.05, 0], s, -1), plus([0, -0.05, 0], s), plus(kipp, s), plus(kipp, s, -1), auf, auf, FELD.gras, unten, oben); }
   return n.bau();
 }
-/* Farn: fünf Wedel, die erst ansteigen und sich dann nach außen neigen */
+/* Farn: sieben Wedel, die steil aufsteigen und sich dann nach außen neigen */
 function baueFarn(z, f) {
-  const n = new Laubwerk(), unten = heller(FM(f.unten, f.licht, 0.25), 1.5), oben = heller(FM(f.unten, f.licht, 0.8), 1.5), [u0, v0, u1, v1] = FELD.farn, vm = (v0 + v1) / 2;
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * TAU + z() * 0.6, l = 0.85 + z() * 0.4, b = 0.25, ca = Math.cos(a), sa = Math.sin(a), s = [-sa * b, 0, ca * b], p0 = [0, 0, 0], p1 = [ca * l * 0.42, l * 0.5, sa * l * 0.42], p2 = [ca * l, l * 0.42 + (z() - 0.5) * 0.2, sa * l], nrm = einheit([ca * 0.4, 1, sa * 0.4]);
-    const e = [n.ecke(plus(p0, s, -1), nrm, u0, v1, unten), n.ecke(plus(p0, s), nrm, u1, v1, unten), n.ecke(plus(p1, s, -1), nrm, u0, vm, oben), n.ecke(plus(p1, s), nrm, u1, vm, oben), n.ecke(plus(p2, s, -1), nrm, u0, v0, oben), n.ecke(plus(p2, s), nrm, u1, v0, oben)];
+  const n = new Laubwerk(), unten = heller(f.unten, 1.35), oben = heller(f.licht, 1.3), [u0, v0, u1, v1] = FELD.farn, vm = (v0 + v1) / 2;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * TAU + z() * 0.7, l = 0.7 + z() * 0.45, b = 0.2, ca = Math.cos(a), sa = Math.sin(a), s = [-sa * b, 0, ca * b], aus = 0.5 + z() * 0.35, p0 = [ca * 0.04, -0.03, sa * 0.04], p1 = [ca * l * 0.3 * aus, l * 0.62, sa * l * 0.3 * aus], p2 = [ca * l * aus, l * (0.68 + (z() - 0.5) * 0.2), sa * l * aus], nrm = einheit([ca * 0.45, 1, sa * 0.45]);
+    const e = [n.ecke(plus(p0, s, -0.5), nrm, u0, v1, unten), n.ecke(plus(p0, s, 0.5), nrm, u1, v1, unten), n.ecke(plus(p1, s, -1), nrm, u0, vm, oben), n.ecke(plus(p1, s), nrm, u1, vm, oben), n.ecke(plus(p2, s, -1), nrm, u0, v0, oben), n.ecke(plus(p2, s), nrm, u1, v0, oben)];
     n.i.push(e[0], e[1], e[3], e[0], e[3], e[2], e[2], e[3], e[5], e[2], e[5], e[4]);
   }
   return n.bau();

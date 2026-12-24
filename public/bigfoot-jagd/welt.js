@@ -195,7 +195,7 @@ function baueWelt(revier, seed, fein) {
   /* ---------- Gras und Farn rund um den Spieler ---------- */
   const GR = fein ? 1700 : 700, GF = fein ? 26 : 19, FN = fein ? 240 : 90, FF = 30, grasStoff = wind(blattStoff(), 'max(position.y, 0.) * .16');
   const gras = new T.InstancedMesh(baueGras(wuerfel(12), { unten: revier.gras[0], licht: revier.gras[1] }), grasStoff, GR);
-  const farn = new T.InstancedMesh(baueFarn(wuerfel(13), { unten: revier.busch.innen, licht: revier.busch.licht }), grasStoff, FN);
+  const farn = new T.InstancedMesh(baueFarn(wuerfel(13), { unten: FM(revier.gras[0], revier.tanne.innen, 0.35), licht: FM(revier.gras[1], revier.tanne.licht, 0.5) }), grasStoff, FN);
   const gp = Array.from({ length: GR }, () => [zu() * GF * 2, zu() * GF * 2, zu() * TAU, 0.7 + zu() * 0.8]), fp = Array.from({ length: FN }, () => [zu() * FF * 2, zu() * FF * 2, zu() * TAU, 0.75 + zu() * 0.7]);
   gras.frustumCulled = farn.frustumCulled = false; g.add(gras, farn);
   let gx = 1e9, gz = 1e9;
