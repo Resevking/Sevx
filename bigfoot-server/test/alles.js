@@ -83,6 +83,18 @@ fall('Fotofalle und Leuchtfackel: alle erfahren es, die Fackel vertreibt ihn, de
   a.senden('l', a.x - 2, a.z); a.senden('l', a.x - 2, a.z); a.senden('l', a.x - 2, a.z); await warte(80); assert.equal(p.fackel, 0); assert.equal(L.wesen.fackeln.length, 2);
   const c = neuer(); await c.rein('rein', a.code, brief(3)); await c.bis(() => c.zustand === 'jagd'); assert.equal(c.anfang.fotos.length, 1); assert.equal(c.anfang.fackeln.length, 2); assert(c.anfang.fackeln[0][3] > 10); zu([...l, c]);
 });
+fall('Hinterhältig: Köder klauen, Netz zerreißen, Fotofalle zertrümmern, Stimmen nachahmen', async () => {
+  const l = await jagd(2, 3), [a, b] = l, L = l.lobby, t = L.t, W = L.wesen, pa = L.spieler.get(a.id), pb = L.spieler.get(b.id); assert(t.o.schlau >= 4);
+  /* Köder: Die Jäger verstecken sich weit weg. Er schnappt ihn sich und läuft damit davon. */
+  a.senden('k', a.x - 2, a.z); await b.bis(() => b.hat('koeder')); const k = W.koeder[0]; k.klaut = true; pa.x += 70; pb.x += 70; t.x = k.x - 1; t.z = k.z; t.sink = 0; W.wechsel('koeder', 60); t.ziel = k; t.aufmerk = 0;
+  await b.bis(() => b.hat('koederWeg'), 5000, 'Köder geklaut'); assert.equal(k.rest, 0); assert(!b.hat('koederLeer'));
+  /* Netz: in Ruhe bemerkt und zerrissen, im Angriff läuft er hinein */
+  a.senden('n', pa.x - 2, pa.z); await b.bis(() => b.hat('falle')); const f = W.fallen[0]; f.bemerkt = true; t.x = f.x - 1.5; t.z = f.z; W.wechsel('rast', 9); await b.bis(() => b.hat('fallKaputt'), 3000, 'Netz zerrissen'); assert.equal(f.offen, false); assert(!b.hat('fallZu'));
+  /* Fotofalle */
+  t.x = pa.x - 90; a.senden('o', pa.x - 2, pa.z + 1); await b.bis(() => b.hat('fotofalle')); const c = W.fotos[0]; c.kaputt = true; c.bereit = 1e9; t.x = c.x - 1; t.z = c.z; W.wechsel('rast', 9); await b.bis(() => b.hat('fotoKaputt'), 3000, 'Fotofalle zertrümmert'); assert.equal(W.fotos.length, 0);
+  /* Stimme: aus der Ferne, mit dem Namen des anderen Jägers */
+  t.x = pa.x - 60; t.z = pa.z; t.aufmerk = 0; W.wechsel('rast', 30); t.nachUhr = 0; await b.bis(() => b.hat('nachruf'), 3000, 'Nachruf'); const n = b.ereignisse.find(q => q[0] === 'nachruf'); assert([a.id, b.id].includes(n[1])); assert([1, 2].includes(n[2])); assert(t.nachUhr > 60); zu(l);
+});
 fall('Unsinn im Steckbrief schadet nicht', async () => { const a = neuer(); await a.rein('neu', -5, { name: ['<b>', 1e9], eigen: { toString: 1 }, figur: 'x', stufen: [99, -1, null, 'a', {}, [], 2.5] }); await a.bis(() => a.stand); assert.deepEqual(a.stand.spieler, [[a.id, 0, 0, 0, 0, '']]); const p = lobbys.get(a.code).spieler.get(a.id); for (const k in p.werte) assert(p.werte[k] === undefined || Number.isFinite(p.werte[k]), k); a.senden('ich', null); a.senden('ich', brief(7)); await a.bis(() => a.stand.spieler[0][3] === 7); a.schluss(); });
 fall('Eigenschaften statt Nummern bringen nichts durcheinander, zwei Fenster streiten nicht', async () => {
   const a = neuer(); await a.rein('neu', 'length', { name: ['length', 'map'], figur: 'constructor', stufen: 'ab' }); await a.bis(() => a.stand); assert.deepEqual([a.stand.revier, ...a.stand.spieler[0]], [0, a.id, 0, 0, 0, 0, '']); a.senden('revier', 'map'); a.senden('los'); await a.bis(() => a.ich); for (const m of [['z', 'map'], ['w', 'length'], ['constructor', 1], ['hasOwnProperty', 'x'], ['f', {}], ['h', 'x']]) a.senden(...m); await warte(80); assert.equal(a.zustand, 'jagd'); assert(!a.hat('zuruf'));

@@ -257,6 +257,14 @@ const EREIGNIS = {
   stein(id, x, y, z, vx, vy, vz) { const m = new T.Mesh(baueStein(wuerfel(3), tier.o.stein), stoff()); m.scale.setScalar(0.34 * tier.o.groesse); m.position.set(x, y, z); welt.szene.add(m); jagd.steine.push({ id, m, v: new T.Vector3(vx, vy, vz) }); },
   steinWeg(id, art) { const s = jagd.steine.find(q => q.id === id); if (!s) return; const q = s.m.position; if (art) { funken(q, welt.revier.boden[0], 10); ortTon('stampf', q.x, q.z, 0.8); } welt.szene.remove(s.m); jagd.steine = jagd.steine.filter(k => k !== s); },
   koeder(id, x, z) { const m = baueKoeder(); jagd.koeder.push({ id, m, x, z, rest: 1 }); hinlegen(m, x, z); }, koederLeer(id) { const k = jagd.koeder.find(q => q.id === id); if (k) { k.rest = 0; k.m.visible = false; } },
+  /* Hinterhältig: Er klaut Köder, zerreißt Netze, zertrümmert Fotofallen und ahmt Stimmen nach */
+  koederWeg(id) { const k = jagd.koeder.find(q => q.id === id); if (k) { k.rest = 0; k.m.visible = false; } },
+  fallKaputt(id) { const f = jagd.fallen.find(q => q.id === id); if (f) { f.offen = false; f.m.visible = false; v3.set(f.x, welt.hoehe(f.x, f.z) + 0.3, f.z); funken(v3, '#c9a06a', 8); } },
+  fotoKaputt(id) { const i = jagd.fotos.findIndex(q => q.id === id); if (i < 0) return; const f = jagd.fotos[i]; jagd.fotos.splice(i, 1); welt.szene.remove(f.m); v3.set(f.x, welt.hoehe(f.x, f.z) + 0.6, f.z); funken(v3, '#7f9a5a', 8); },
+  nachruf(wen, n, x, z) {
+    const m = mit ? spielerVon(wen) : null; melden(wen === sp.id && mit ? 'Etwas ruft mit deiner Stimme …' : `${m ? nameVon(m) : 'Jemand'}: ${ZURUFE[n]}`, 3);
+    ortTon('ruf2', x, z, 1, true); marke('laut', x, z, 5); jagd.nachruf = { x, z, zeit: jagd.dauer };
+  },
   /* Fotofalle und Leuchtfackel */
   fotofalle(id, x, z) { const m = baueFotofalle(); jagd.fotos.push({ id, m, x, z }); hinlegen(m, x, z); m.quaternion.identity(); m.rotation.y = Math.atan2(sp.x - x, sp.z - z) + Math.PI; },
   ausgeloest(id, x, z) {
@@ -334,6 +342,8 @@ function gruseln(dt) {
   if (j.dauer > 32 && j.tag < 1) { j.tag = 1; melden('Es wird dunkel …'); } if (j.dauer > 85 && j.tag < 2) { j.tag = 2; melden('Jetzt ist es Nacht. Er sieht dich besser als du ihn.', 3.2); }
   j.dunst = klemm(j.dunst + (z === 'starren' && d < 60 ? dt * 0.45 : -dt * 0.3), 0, 1); welt.nebel(j.dunst);
   wetterSchritt(); fackelSchritt(dt);
+  /* Wer einem nachgeahmten Ruf folgt und ihn dort findet, erfährt einmal, was los war */
+  const nr = j.nachruf; if (nr && !j.nachGesagt && j.dauer - nr.zeit < 90 && Math.hypot(nr.x - sp.x, nr.z - sp.z) < 16 && d < 22) { j.nachGesagt = true; melden('Das war gar kein Mensch. Er ahmt Stimmen nach!', 4); }
   /* Ist er nah, knurrt er aus seiner Richtung. Steht er dicht hinter dir, hörst du ihn atmen. */
   j.knurrUhr = (j.knurrUhr ?? 6) - dt;
   if (j.knurrUhr < 0 && d < 26 && ['pirschen', 'kreisen', 'starren', 'lauern', 'jagen', 'belagern', 'verstecken'].includes(z)) {

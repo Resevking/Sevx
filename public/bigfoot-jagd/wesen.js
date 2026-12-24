@@ -192,6 +192,14 @@ function neuesWesen(t, welt, jaeger, aus) {
     }
     /* Unterwegs überlegt er sich immer wieder, wer sein nächstes Ziel ist */
     t.opferUhr -= dt; if (t.opferUhr < 0 && ['wandern', 'rast', 'jagen', 'kreisen'].includes(t.zustand)) waehlen(0.5);
+    /* Er ahmt Stimmen nach: Aus dem Wald ruft es „Hilfe!“ mit dem Namen eines Mitspielers. Wer hinläuft, findet ihn. */
+    if (LV >= 2) {
+      t.nachUhr = (t.nachUhr ?? 45 + zufall() * 45) - dt;
+      if (t.nachUhr < 0 && ['wandern', 'rast', 'pirschen', 'verstecken', 'lauern'].includes(t.zustand) && dn > 26 && dn < 110 && t.aufmerk < 1) {
+        t.nachUhr = 70 + zufall() * 70; const andere = dabei().filter(q => q !== p0), wen = andere.length ? andere[Math.floor(zufall() * andere.length)].id : -1;
+        aus('nachruf', null, wen, zufall() < 0.65 ? 2 : 1, t.x, t.z); if (t.zustand === 'wandern') { t.ziel = null; wechsel('rast', 12 + zufall() * 6); }
+      }
+    }
     if (['angriff', 'jagen'].includes(t.zustand) && p0 !== t.opfer && dn + 4 < weit(t.opfer)) t.opfer = p0;
     if (['wandern', 'lauschen', 'koeder'].includes(t.zustand)) {
       wahrnehmen(dt); const d = weit(t.opfer);
@@ -207,6 +215,13 @@ function neuesWesen(t, welt, jaeger, aus) {
       if (k && t.zustand === 'wandern') { wechsel('koeder', 60); t.ziel = k; }
       t.naechsterRuf -= dt;
       if (t.naechsterRuf < 0) { t.naechsterRuf = 24 + zufall() * 18; ton(zufall() < 0.5 ? 'klopfen' : 'heulen', t.x, t.z, 0.8); marke(t.x + streu(14), t.z + streu(14), 6); }
+    }
+    /* Die Schlauen bemerken ein Netz, wenn sie in Ruhe daran vorbeikommen, und zerreißen es. Im Angriff und auf der Flucht sehen sie es nicht. */
+    const gemach = ['wandern', 'rast', 'lauschen', 'koeder', 'pirschen', 'kreisen', 'jagen'].includes(t.zustand);
+    if (LV >= 3 && gemach) for (const f of j.fallen) if (f.offen) {
+      const e = Math.hypot(f.x - t.x, f.z - t.z); if (e > 7) continue; f.bemerkt ??= zufall() < [0, 0, 0.4, 0.6, 0.8][LV - 1]; if (!f.bemerkt) continue;
+      if (e < 2.3) { f.offen = false; aus('fallKaputt', null, f.id); ton('holzbruch', f.x, f.z, 0.9); aus('melden', null, 'Er hat dein Netz zerrissen!'); if (t.zustand === 'wandern') { t.ziel = null; wechsel('rast', 1.2); } }
+      else if (t.zustand === 'wandern') t.ziel = f;
     }
     for (const f of j.fallen) if (f.offen && t.zustand !== 'betaeubt' && t.zustand !== 'packen' && Math.hypot(f.x - t.x, f.z - t.z) < 1.5) {
       f.offen = false; aus('fallZu', null, f.id); wechsel('falle', Math.max(1.3, 9 - o.leben * 0.35)); t.v = 0;
@@ -224,6 +239,11 @@ function neuesWesen(t, welt, jaeger, aus) {
       case 'koeder': {
         const k = t.ziel, q = Math.hypot(k.x - t.x, k.z - t.z);
         if (q > 1.3) { laufen(k.x, k.z, 2.3 * o.tempo, 2.5, dt); if (t.fest > 1.5) wechsel('wandern'); }
+        else if (LV >= 3 && !t.frisst && (k.klaut ??= zufall() < [0, 0, 0.5, 0.7, 0.85][LV - 1])) {
+          /* Die Schlauen fressen nicht vor deiner Nase: Sie schnappen sich den Korb und verschwinden damit */
+          stehen(dt, 6); drehen(Math.atan2(k.x - t.x, k.z - t.z), dt, 3); k.griff = (k.griff || 0) + dt;
+          if (k.griff > 1.5) { k.rest = 0; aus('koederWeg', null, k.id); aus('melden', null, 'Er hat deinen Köder geklaut!'); t.ziel = null; fliehen(6); }
+        }
         else { stehen(dt, 6); t.frisst = true; drehen(Math.atan2(k.x - t.x, k.z - t.z), dt, 2); k.rest -= dt; if (k.rest <= 0) { aus('koederLeer', null, k.id); t.ziel = null; wechsel('wandern'); } }
         break;
       }
@@ -519,6 +539,8 @@ function neuesWesen(t, welt, jaeger, aus) {
   function fackelAn(x, z) { const f = { id: j.nr++, x, z, bis: j.zeit + FACKEL_DAUER }; j.fackeln.push(f); aus('fackel', null, f.id, x, z, FACKEL_DAUER); return f; }
   function werkzeuge() {
     for (const f of j.fotos) if (j.zeit > f.bereit && t.sink < 0.8 && Math.hypot(f.x - t.x, f.z - t.z) < FOTO_WEIT) { f.bereit = j.zeit + FOTO_PAUSE; aus('ausgeloest', null, f.id, t.x, t.z); }
+    /* Die Schlauesten zertrümmern eine Fotofalle, wenn sie in Ruhe direkt daran vorbeikommen */
+    if (LV >= 4 && ['wandern', 'rast', 'pirschen'].includes(t.zustand)) { const f = j.fotos.find(q => Math.hypot(q.x - t.x, q.z - t.z) < 3 && (q.kaputt ??= zufall() < 0.55)); if (f) { j.fotos.splice(j.fotos.indexOf(f), 1); aus('fotoKaputt', null, f.id); ton('holzbruch', f.x, f.z, 0.8); aus('melden', null, 'Er hat deine Fotofalle zertrümmert!'); } }
     if (j.fackeln.length && j.fackeln[0].bis < j.zeit) j.fackeln.shift();
     const f = j.fackeln.find(q => q.bis > j.zeit && Math.hypot(q.x - t.x, q.z - t.z) < FACKEL_WEIT); if (!f || ['betaeubt', 'falle', 'packen', 'taumeln', 'tauchen'].includes(t.zustand) || (t.zustand === 'flucht' && t.scheut === f.id)) return;
     /* Weg vom Licht: geradewegs in die andere Richtung, so weit es geht */
